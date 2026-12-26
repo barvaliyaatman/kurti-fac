@@ -168,8 +168,8 @@ Addresses the Task 7D security warnings without executing SQL, applying migratio
      - `20261226122531_phase1_foundation.sql`
      - `20261226130344_phase1_security_remediation.sql`
      - `20261226173300_phase1_ledger_trigger_fixes.sql` *(forward runtime bug fixes — see section below)*
-   - Edge Function `admin-create-user` **DEPLOYED** (`ACTIVE`, v1, pure JS entrypoint `index.js`, `verify_jwt = true`, `ALLOWED_ORIGINS=http://localhost:5173`; 6/6 live CORS/JWT checks PASS).
-   - Live Cloud Auth verified: `AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`, `AUTH_EXTERNAL_PHONE: False` *(NO OTP — EVER; Phone/password provider enablement awaiting approval while keeping global signup & SMS delivery disabled; `app_private` NOT exposed — HTTP `406` on both `anon` and `publishable` keys)*.
+   - Edge Functions `admin-create-user` (`ACTIVE`, v1) and `admin-reset-password` (`ACTIVE`, v1) **DEPLOYED** (pure JS entrypoint `index.js`, `verify_jwt = true`, `ALLOWED_ORIGINS=http://localhost:5173`; live CORS/JWT checks PASS).
+   - Live Cloud Auth verified (**NO OTP — EVER**): `disable_signup: True`, `external.phone: True` (for `signInWithPassword({ phone, password })`), `external.email: False`, `external.anonymous_users: False`, `phone_autoconfirm: False`, SMS provider disabled with no credentials, `POST /auth/v1/signup` → `422 signup_disabled`, `POST /auth/v1/otp` → `422 otp_disabled`, `app_private` NOT exposed (`406`).
 
 ---
 
@@ -205,5 +205,5 @@ During live rollback-safe PostgreSQL 17.12 testing (`BEGIN ... ROLLBACK`) on `ba
 1. **V-06 (WARNING):** Transfer RPCs must verify `source_location <> destination_location` and omit `created_txid`; cross-transaction post-commit append test pending on a disposable DB.
 2. **V-11 (WARNING):** Future `SECURITY DEFINER` RPCs updating `profiles` must verify `app_private.is_active_admin()`.
 3. **Bootstrap `ADMIN`:** Not created yet (`auth.users = 0`, `profiles = 0`).
-4. **Phone/Password Auth Policy (FINAL — NO OTP EVER):** Phone/SMS/Email OTP, magic links, and self-service recovery are permanently excluded. `external_phone_enabled = true` (with global `disable_signup = true` and SMS delivery disabled) is proposed only — **not pushed yet**. `admin-reset-password` Edge Function is implemented locally — **not deployed yet**.
+4. **Phone/Password Auth Policy (FINAL — NO OTP EVER):** Phone/SMS/Email OTP, magic links, and self-service recovery are permanently excluded. `external.phone = true` is live with `disable_signup = true` and SMS delivery disabled (`signup_disabled` & `otp_disabled` confirmed via HTTP `422`). Both `admin-create-user` and `admin-reset-password` are deployed (`ACTIVE`, v1). Remaining: local bootstrap `ADMIN` via `scripts/bootstrap-admin.ps1` and live Auth JWT verification.
 5. **Vercel live deploy:** Skipped (no CLI, no verified production URL; `vercel.json` SPA rewrite verified).
