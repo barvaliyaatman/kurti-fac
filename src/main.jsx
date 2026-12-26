@@ -1,11 +1,25 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { ThemeProvider } from '@mui/material/styles';
 import App from './App.jsx';
+import AuthGate from './features/auth/AuthGate.jsx';
+import theme from './app/theme.js';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ThemeProvider theme={theme}>
+      <AuthGate>
+        {({ user, profile, role, onSignOut }) => (
+          <App
+            user={user}
+            profile={profile}
+            role={role}
+            onSignOut={onSignOut}
+          />
+        )}
+      </AuthGate>
+    </ThemeProvider>
   </React.StrictMode>
 );
 

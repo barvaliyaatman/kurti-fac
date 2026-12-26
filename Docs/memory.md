@@ -6,7 +6,17 @@
   - Node.js (`v22.16.0`), Express `^4.21.2`, experimental `node:sqlite` (`data/kurti_factory.db`), React 18, Vite 5, `lucide-react`, plain CSS. Pure JavaScript/JSX.
   - Only basic Program/Color/Size CRUD and Color-level `fabric_entries` exist.
   - **NOT yet implemented:** Supabase, Material UI, Auth/RLS, Program separation (`2005-2`), Owner requests, multi-Program bills, Pending Stock, Embroidery/Khatli, Neck/Dupatta, Combined Production Handoff, Cutting, Reports, Audit/History ledger, Recycle Bin, or PWA/IndexedDB.
-- **Phase Status:** **Phase 0 Complete** (all six docs reconciled, build + isolated tests verified, lint tooling deferred, Phase 1 blocking decisions finalized). Phase 1 has **not** started.
+- **Phase Status:** **Phase 0 Complete**; **Phase 1 Core Live Cloud Rollout Complete — INCOMPLETE pending Bootstrap Admin, Phone Auth/OTP, and Vercel Deploy** (Phase 2 has **not** started):
+  - **Applied & live-verified on Cloud (`bavjqbckftydjpxsemdt`, PG 17.12):**
+    1. `20261226122531_phase1_foundation.sql` (`app_private`, 4 enums, 5 RLS tables, `v_stock_balances`, functions with `search_path=""`, triggers, 6 RLS policies).
+    2. `20261226130344_phase1_security_remediation.sql` (`rpc_admin_create_profile_with_audit` `service_role`-only + `audit_profile_full_name_update` trigger).
+    3. `20261226173300_phase1_ledger_trigger_fixes.sql` (fixes negative-delta `ON CONFLICT` CHECK bug and cross-table transfer trigger field-binding bug caught during live PG 17.12 testing).
+  - **Live Cloud Auth & PostgREST verified:** `AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`, `AUTH_EXTERNAL_PHONE: False`, `app_private` NOT exposed (`406`), `rpc_admin_create_profile_with_audit` NOT exposed to `anon`/publishable (`404`).
+  - **Deployed Edge Function:** `admin-create-user` (`ACTIVE`, v1, pure JS `index.js`, `verify_jwt: true`, `ALLOWED_ORIGINS=http://localhost:5173`; 6/6 live HTTPS CORS/JWT checks PASS).
+  - **Live rollback-safe PG 17.12 test matrix:** All applicable security, bootstrap, audit immutability, negative stock issue, insufficient-balance block, case-normalized `'  CORAL  '` reversal, duplicate reversal block, valid balanced transfer, unbalanced/mismatched transfer blocks, zero-drift `v_stock_balances`, and RLS assertions **PASS** (`0` rows remain across all 6 tables).
+  - **Built locally:** MUI theme & responsive navigation shell (`App.jsx`), Supabase client, mobile + password Auth (`authService.js`, `LoginScreen.jsx`), mobile OTP password reset code (`shouldCreateUser: false`, `ForgotPasswordScreen.jsx`), `profileService.js`, role-aware `AuthGate.jsx`, role-gated `ProgramList`/`ProgramDetail`, `UsersScreen.jsx` + `userManagementService.js`, `vercel.json`, and regression tests (`tests/ledger-trigger-fixes-tests.js`).
+  - **Still pending/deferred before closing Phase 1:** Seed single bootstrap `ADMIN`, toggle Phone Auth ON (keeping `enable_signup = false`), configure SMS/OTP provider for password reset, live Vercel deployment (verify domain & env vars), cross-transaction post-commit ledger append test, and live Auth JWT HTTP tests.
+  - **Deferred beyond Phase 1 foundation:** Account activation/deactivation & role-change Edge Functions; removing legacy `src/index.css` & migrating Program/Fabric screens from Express+SQLite to Supabase (Phases 2–3).
 - **Database Decision:** **Supabase PostgreSQL** is the only final application database. Do **not** migrate existing SQLite prototype data. Preserve `data/kurti_factory.db` (and `-shm`/`-wal`) unchanged for now — do not delete. SQLite must **not** be used for new application features.
 - **Lint Decision:** Do not install ESLint or additional lint packages in Phase 0; lint tooling can be considered separately later.
 

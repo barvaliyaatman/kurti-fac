@@ -245,12 +245,25 @@ AS $$
 $$;
 
 -- -----------------------------------------------------------------------------
--- 5. Profile Sensitive-Field & Last-Admin Lockout Guard (F-04, F-08)
+-- 5. Profile Sensitive-Field & Last-Admin Lockout Guard (F-04, F-08, V-11)
 -- -----------------------------------------------------------------------------
--- Protects id, created_by, created_at universally (immutable even for Admin).
--- Blocks direct client (`authenticated`) changes to role, is_active, and
--- mobile_number — those MUST go through the protected Admin Edge Function so
--- auth.users (phone/ban/sessions) and public.profiles stay strictly in sync.
+-- Protects id, created_by, created_at universally (immutable even for Admin /
+-- service_role / postgres).
+-- Uses `current_user` (NOT `current_setting('role', true)`) to distinguish
+-- direct client updates (`authenticated` / `anon`) from trusted server-side
+-- execution (`service_role` Edge Function, `postgres`, or SECURITY DEFINER RPC
+-- owned by `postgres`):
+--   - `current_setting('role', true)` stays 'authenticated' inside a SECURITY
+--     DEFINER RPC owned by `postgres`, which would wrongly block trusted RPCs.
+--   - `current_user` switches to the function owner inside SECURITY DEFINER.
+--
+-- TRUSTED EXECUTION ASSUMPTION:
+--   Any future SECURITY DEFINER RPC owned by `postgres` that updates
+--   public.profiles bypasses the direct-client check below. Therefore, EVERY
+--   such RPC MUST explicitly verify `app_private.is_active_admin()`, declare
+--   `SET search_path = ''`, validate all inputs, log to public.audit_logs, and
+--   revoke EXECUTE from PUBLIC/anon.
+--
 -- Prevents disabling or demoting the last active ADMIN under advisory lock.
 CREATE OR REPLACE FUNCTION app_private.guard_profile_sensitive_fields()
 RETURNS trigger
@@ -260,15 +273,15 @@ AS $$
 DECLARE
   v_remaining_admins integer;
 BEGIN
-  -- Immutable identity/ownership columns (even for service_role)
+  -- Immutable identity/ownership columns (even for service_role / postgres)
   IF NEW.id IS DISTINCT FROM OLD.id
      OR NEW.created_by IS DISTINCT FROM OLD.created_by
      OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
     RAISE EXCEPTION 'Columns id, created_by, and created_at on public.profiles are immutable.';
   END IF;
 
-  -- Direct client session cannot alter sensitive auth/permission fields
-  IF pg_catalog.current_setting('role', true) = 'authenticated' THEN
+  -- Direct client roles cannot alter sensitive auth/permission fields
+  IF current_user IN ('anon', 'authenticated') THEN
     IF NEW.role IS DISTINCT FROM OLD.role
        OR NEW.is_active IS DISTINCT FROM OLD.is_active
        OR NEW.mobile_number IS DISTINCT FROM OLD.mobile_number THEN
@@ -357,6 +370,7 @@ CREATE TABLE public.ledger_transactions (
   reference_id     uuid,
   reason           text,
   created_by       uuid        NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_txid     xid8        NOT NULL DEFAULT pg_catalog.pg_current_xact_id(), -- Seals header to creating transaction (V-06)
   created_at       timestamptz NOT NULL DEFAULT now(),
 
   CONSTRAINT ledger_txns_movement_type_not_blank CHECK (btrim(movement_type) <> ''),
@@ -551,7 +565,9 @@ BEGIN
 
   IF NEW.program_id IS DISTINCT FROM v_orig.program_id
      OR NEW.program_color_id IS DISTINCT FROM v_orig.program_color_id
-     OR NEW.fabric_type_key IS DISTINCT FROM v_orig.fabric_type_key
+     -- V-07: In BEFORE INSERT, generated column NEW.fabric_type_key is still NULL
+     -- (PostgreSQL computes stored generated columns after BEFORE triggers run).
+     OR pg_catalog.lower(pg_catalog.btrim(NEW.fabric_type)) IS DISTINCT FROM v_orig.fabric_type_key
      OR NEW.location IS DISTINCT FROM v_orig.location
      OR NEW.component IS DISTINCT FROM v_orig.component THEN
     RAISE EXCEPTION 'Reversal row key/location/component must exactly match original ledger entry %.',
@@ -616,7 +632,65 @@ CREATE TRIGGER trg_stock_ledger_apply_balance
   FOR EACH ROW
   EXECUTE FUNCTION app_private.apply_stock_ledger_to_balances();
 
--- 10c. Enforce balanced zero-sum multi-leg transfers at COMMIT (F-02)
+-- 10c. Seal ledger_transactions headers & enforce balanced transfers (F-02, V-06)
+-- Lock ordering guarantee (deadlock avoidance):
+--   guard_stock_ledger_txn_open() runs BEFORE INSERT on stock_ledger — BEFORE
+--   apply_stock_ledger_to_balances() locks public.stock_balances.
+--   Therefore every leg insert acquires locks strictly in order:
+--     ledger_transactions (FOR UPDATE) -> stock_balances (row lock).
+--
+-- Sealing guarantee:
+--   Compares ledger_transactions.created_txid (xid8) against
+--   pg_catalog.pg_current_xact_id(). Any attempt to append stock_ledger rows to
+--   an already-committed transaction header (transfer or non-transfer) fails
+--   immediately before touching stock_balances.
+--
+-- KNOWN LIMITATION (PostgreSQL subtransactions):
+--   If a future RPC inserts ledger_transactions in the outer transaction and
+--   then inserts stock_ledger inside a SAVEPOINT or PL/pgSQL EXCEPTION block,
+--   pg_current_xact_id() returns the child subtransaction xid8 (different from
+--   the outer header's created_txid) and will be rejected. Future RPCs MUST
+--   insert the header and all its legs within the same transaction scope
+--   without an intervening SAVEPOINT / EXCEPTION block.
+--
+-- Additional RPC responsibility (not enforced by this trigger):
+--   Transfer RPCs must also verify source and destination locations differ
+--   (to avoid no-op same-location transfers summing to 0).
+CREATE OR REPLACE FUNCTION app_private.guard_stock_ledger_txn_open()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_created_txid xid8;
+BEGIN
+  SELECT lt.created_txid
+    INTO v_created_txid
+  FROM public.ledger_transactions AS lt
+  WHERE lt.id = NEW.transaction_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Referenced ledger_transactions header % does not exist.',
+      NEW.transaction_id;
+  END IF;
+
+  IF v_created_txid IS DISTINCT FROM pg_catalog.pg_current_xact_id() THEN
+    RAISE EXCEPTION 'Cannot append stock_ledger rows to closed/committed transaction header %.',
+      NEW.transaction_id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_stock_ledger_guard_txn_open
+  BEFORE INSERT ON public.stock_ledger
+  FOR EACH ROW
+  EXECUTE FUNCTION app_private.guard_stock_ledger_txn_open();
+
+-- Enforces balanced zero-sum multi-leg transfers at COMMIT.
 -- Catches 0-leg transfer headers, missing credit/debit legs, mismatched
 -- fabric_type_key, and duplicated/lost meters across PENDING_STOCK -> GODOWN
 -- or any future is_transfer = true transaction.
@@ -639,10 +713,12 @@ BEGIN
     ELSE NEW.transaction_id
   END;
 
+  -- Re-lock the header row (already locked by creating transaction during INSERT)
   SELECT lt.is_transfer
     INTO v_is_transfer
   FROM public.ledger_transactions AS lt
-  WHERE lt.id = v_txn_id;
+  WHERE lt.id = v_txn_id
+  FOR UPDATE;
 
   IF NOT COALESCE(v_is_transfer, false) THEN
     RETURN NULL;
@@ -682,8 +758,7 @@ CREATE CONSTRAINT TRIGGER trg_ledger_txns_transfer_balanced
   FOR EACH ROW
   EXECUTE FUNCTION app_private.check_transfer_transaction_balanced();
 
--- Also re-verify if any leg is later inserted against an existing transfer header
--- (prevents adding an unbalanced 3rd leg after the transfer header committed).
+-- Also re-verify at COMMIT if legs were inserted in the same transaction scope.
 CREATE CONSTRAINT TRIGGER trg_stock_ledger_transfer_balanced
   AFTER INSERT ON public.stock_ledger
   DEFERRABLE INITIALLY DEFERRED
@@ -809,7 +884,154 @@ CREATE POLICY stock_balances_select_admin_only
 -- checking app_private.is_active_admin().
 
 -- -----------------------------------------------------------------------------
--- 12. Soft-Delete / Recycle Bin Pattern (For Eligible Phase 2–7 Tables ONLY)
+-- 12. Phase 1 Security Warning Remediation (Task 8 — NOT yet applied to Cloud)
+-- -----------------------------------------------------------------------------
+-- 12a. Server-only atomic profile + audit creation RPC (callable ONLY by service_role)
+CREATE OR REPLACE FUNCTION public.rpc_admin_create_profile_with_audit(
+  p_user_id       uuid,
+  p_mobile_number text,
+  p_full_name     text,
+  p_role          public.app_role,
+  p_created_by    uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_trimmed_name   text;
+  v_clean_mobile   text;
+  v_caller_profile public.profiles%ROWTYPE;
+  v_created        public.profiles%ROWTYPE;
+BEGIN
+  IF COALESCE(pg_catalog.current_setting('role', true), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Forbidden: server-side service_role execution required.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'p_user_id is required.' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_created_by IS NULL THEN
+    RAISE EXCEPTION 'p_created_by is required (bootstrap ADMIN is not created via this RPC).'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT p.*
+    INTO v_caller_profile
+  FROM public.profiles AS p
+  WHERE p.id = p_created_by;
+
+  IF NOT FOUND
+     OR v_caller_profile.is_active IS NOT TRUE
+     OR v_caller_profile.role <> 'ADMIN'::public.app_role THEN
+    RAISE EXCEPTION 'Only an active ADMIN can create user accounts.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_role IS NULL OR p_role NOT IN ('OWNER'::public.app_role, 'CUTTING_MASTER'::public.app_role) THEN
+    RAISE EXCEPTION 'Role must be OWNER or CUTTING_MASTER. ADMIN creation is not allowed.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_trimmed_name := pg_catalog.btrim(COALESCE(p_full_name, ''));
+  IF pg_catalog.char_length(v_trimmed_name) < 2
+     OR pg_catalog.char_length(v_trimmed_name) > 120 THEN
+    RAISE EXCEPTION 'Full name must be between 2 and 120 characters.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  v_clean_mobile := pg_catalog.btrim(COALESCE(p_mobile_number, ''));
+  IF v_clean_mobile !~ '^\+[1-9][0-9]{7,14}$' THEN
+    RAISE EXCEPTION 'Mobile number must be in canonical E.164 format (e.g., +919876543210).'
+      USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.profiles (
+    id, mobile_number, full_name, role, is_active, created_by
+  )
+  VALUES (
+    p_user_id, v_clean_mobile, v_trimmed_name, p_role, true, p_created_by
+  )
+  RETURNING * INTO v_created;
+
+  INSERT INTO public.audit_logs (
+    entity_type, entity_id, action, old_value, new_value, reason, user_id
+  )
+  VALUES (
+    'profiles',
+    v_created.id::text,
+    'CREATE'::public.audit_action,
+    NULL,
+    pg_catalog.jsonb_build_object(
+      'id',            v_created.id,
+      'full_name',     v_created.full_name,
+      'mobile_number', v_created.mobile_number,
+      'role',          v_created.role,
+      'is_active',     v_created.is_active,
+      'created_by',    v_created.created_by
+    ),
+    'Admin created user account',
+    p_created_by
+  );
+
+  RETURN pg_catalog.jsonb_build_object(
+    'id',            v_created.id,
+    'full_name',     v_created.full_name,
+    'mobile_number', v_created.mobile_number,
+    'role',          v_created.role,
+    'is_active',     v_created.is_active,
+    'created_at',    v_created.created_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.rpc_admin_create_profile_with_audit(
+  uuid, text, text, public.app_role, uuid
+) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.rpc_admin_create_profile_with_audit(
+  uuid, text, text, public.app_role, uuid
+) TO service_role;
+
+-- 12b. Database-level audit trigger for public.profiles.full_name updates
+CREATE OR REPLACE FUNCTION app_private.audit_profile_full_name_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  INSERT INTO public.audit_logs (
+    entity_type, entity_id, action, old_value, new_value, reason, user_id
+  )
+  VALUES (
+    'profiles',
+    NEW.id::text,
+    'UPDATE'::public.audit_action,
+    pg_catalog.jsonb_build_object('full_name', OLD.full_name),
+    pg_catalog.jsonb_build_object('full_name', NEW.full_name),
+    'Profile full_name updated',
+    auth.uid()
+  );
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION app_private.audit_profile_full_name_update()
+  FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER trg_profiles_audit_full_name_update
+  AFTER UPDATE ON public.profiles
+  FOR EACH ROW
+  WHEN (NEW.full_name IS DISTINCT FROM OLD.full_name)
+  EXECUTE FUNCTION app_private.audit_profile_full_name_update();
+
+-- -----------------------------------------------------------------------------
+-- 13. Soft-Delete / Recycle Bin Pattern (For Eligible Phase 2–7 Tables ONLY)
 -- -----------------------------------------------------------------------------
 -- Eligible mutable business tables (NOT stock_ledger, ledger_transactions,
 -- stock_balances, or audit_logs) include:

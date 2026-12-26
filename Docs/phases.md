@@ -18,15 +18,23 @@
 
 ## Phase 1 — Foundation Migration: Supabase, Auth/RLS, MUI Shell & Core Schema
 - [x] SQLite data disposition confirmed in Phase 0 (do not migrate; preserve `data/kurti_factory.db*` unchanged; Supabase PostgreSQL only).
-- [ ] Set up Supabase project (PostgreSQL + Auth + SMS/OTP provider for mobile OTP password reset) and Vercel environment configuration (never expose `service_role` credentials in frontend code).
-- [ ] Install/configure Material UI (MUI) and remove/replace legacy styling only after approval.
-- [ ] Configure mobile-number + password login via Supabase Auth (**no public registration**; **Admin-only account creation** via protected server-side/Edge Function; **mobile OTP password reset**).
-- [ ] Implement roles: `ADMIN`, `OWNER`, `CUTTING_MASTER` with `profiles` table and deny-by-default **RLS policies**.
-- [ ] Admin user account & permission management screen.
-- [ ] Core ledger, `audit_logs` (old value, new value, reason, user, timestamp), and soft-delete (`deleted_at`, `deleted_by`, `delete_reason`) schema foundation.
-- [ ] Mobile-first responsive MUI navigation shell (role-scoped for Admin, Owner, Cutting Master).
-- [ ] Set up isolated test environment and verify RLS boundaries.
-**Done:** All three roles log in securely, RLS blocks unauthorized mutations at DB level, and base shell runs on phone/PC and Vercel.
+- [x] Supabase Cloud project `bavjqbckftydjpxsemdt` (`PostgreSQL 17.12`) created, linked, client configured (`src/lib/supabaseClient.js`), `.env.example` cleaned to placeholders, and `vercel.json` SPA rewrite added.
+- [x] **Live infra security checks completed:** Verified `Enable sign ups = OFF` (`AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`), `app_private` unexposed (`406` on both `anon` and `publishable` keys), and `vercel.json` SPA rewrite.
+- [ ] **Deferred / pending before full production use:** Configure SMS/OTP provider & toggle Phone Auth ON in Supabase Dashboard (keeping `enable_signup = false`), seed the single bootstrap `ADMIN` account, set Vercel env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), and deploy live Vercel build once domain is verified.
+- [x] Install and configure Material UI (`@mui/material`, `@mui/icons-material`, `@emotion/react`, `@emotion/styled`, `src/app/theme.js`, `<ThemeProvider>`). *Legacy `src/index.css` preserved pending explicit removal approval.*
+- [x] Mobile-number + password login (`authService.js`, `LoginScreen.jsx`, role-aware `AuthGate.jsx`), **no public registration**, and mobile OTP password reset code (`requestPasswordResetOtp` with `shouldCreateUser: false`, `verifyPasswordResetOtp`, `updatePassword`, `ForgotPasswordScreen.jsx`).
+- [x] Admin-only account creation Edge Function & remediation/fix migrations **applied & deployed on Cloud (`bavjqbckftydjpxsemdt`)**:
+  - `20261226130344_phase1_security_remediation.sql` (`rpc_admin_create_profile_with_audit` + `audit_profile_full_name_update`) — **APPLIED & live verified**.
+  - `20261226173300_phase1_ledger_trigger_fixes.sql` (fixes negative-delta `ON CONFLICT` bug and cross-table transfer trigger bug caught in live PG 17.12 testing) — **APPLIED & live verified**.
+  - `admin-create-user` Edge Function (pure JS `index.js`, `verify_jwt = true`, `ALLOWED_ORIGINS=http://localhost:5173`) — **DEPLOYED (`ACTIVE`, v1)**; **6/6 live HTTPS CORS & JWT checks PASS**.
+- [ ] **Deferred live auth items:** SMS/OTP provider configuration, Phone Auth toggle for live mobile + password login, live bootstrap `ADMIN` creation, and live multi-role Auth JWT tests against PostgREST/Edge Function.
+- [x] Roles (`ADMIN`, `OWNER`, `CUTTING_MASTER`), `profiles` table, and deny-by-default **RLS policies** applied to Supabase Cloud (`20261226122531_phase1_foundation.sql`, live verified).
+- [x] Admin user account listing & creation screen (`UsersScreen.jsx`, `userManagementService.js`, `ADMIN`-only nav; `OWNER`/`CUTTING_MASTER` creation only). *Account activation/deactivation and role-edit Edge Functions are deferred.*
+- [x] Core ledger, `ledger_transactions`, `stock_balances`, `v_stock_balances`, `audit_logs`, and immutability triggers applied & **live rollback-safe tested** on PostgreSQL 17.12 (`0` rows left in all 6 tables). Soft-delete (`deleted_at`, `deleted_by`, `delete_reason`) pattern documented for eligible Phase 2–7 tables.
+- [x] Mobile-first responsive MUI navigation shell (`AppBar`, desktop `Drawer`, mobile `BottomNavigation`), role-scoped across `ADMIN`, `OWNER`, and `CUTTING_MASTER` (plus role-gated `ProgramList`/`ProgramDetail` UI).
+- [x] Local automated test suites passing (`auth-profile-tests.js`, `password-reset-tests.js`, `user-management-tests.js`, `ledger-trigger-fixes-tests.js`, isolated SQLite `phase1-tests.js` & `api-e2e-tests.js`).
+- [ ] **Remaining deferred runtime checks:** Live cross-transaction post-commit ledger append test, live Auth JWT multi-role HTTP tests (after bootstrap `ADMIN` + Phone Auth toggle), live SMS/OTP password-reset test, and live Vercel deployment smoke test.
+**Done:** Code foundation, all 3 Cloud migrations (including 2 live PG 17.12 trigger bug fixes), Cloud Auth signup lockdown, `admin-create-user` deployment, and rollback-safe DB security matrix are verified. Phase 1 remains **INCOMPLETE** solely until bootstrap `ADMIN`, Phone Auth/SMS OTP, live Vercel deployment, and live Auth JWT smoke tests are executed.
 
 ---
 

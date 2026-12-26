@@ -11,9 +11,17 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "test": "node tests/phase1-tests.js",
-    "test:e2e": "node tests/api-e2e-tests.js"
+    "test:e2e": "node tests/api-e2e-tests.js",
+    "test:auth": "node tests/auth-profile-tests.js",
+    "test:reset": "node tests/password-reset-tests.js",
+    "test:users": "node tests/user-management-tests.js",
+    "test:ledger-sql": "node tests/ledger-trigger-fixes-tests.js"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
     "@supabase/supabase-js": "^2.121.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",

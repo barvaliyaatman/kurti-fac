@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 
-export default function ProgramList({ onSelectProgram, onNewProgram, onEditProgram }) {
+export default function ProgramList({
+  canManagePrograms = false,
+  onSelectProgram,
+  onNewProgram,
+  onEditProgram,
+}) {
   const [programs, setPrograms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -47,6 +52,7 @@ export default function ProgramList({ onSelectProgram, onNewProgram, onEditProgr
 
   const handleDelete = async (id, designNo, e) => {
     e.stopPropagation();
+    if (!canManagePrograms) return;
     if (!window.confirm(`Are you sure you want to delete Design ${designNo}?`)) return;
 
     try {
@@ -89,10 +95,12 @@ export default function ProgramList({ onSelectProgram, onNewProgram, onEditProgr
           </p>
         </div>
 
-        <button className="btn-primary" onClick={onNewProgram}>
-          <Plus size={16} />
-          <span>New Program</span>
-        </button>
+        {canManagePrograms && typeof onNewProgram === 'function' && (
+          <button className="btn-primary" onClick={onNewProgram}>
+            <Plus size={16} />
+            <span>New Program</span>
+          </button>
+        )}
       </div>
 
       {/* Quick Summary Pill Bar */}
@@ -218,17 +226,21 @@ export default function ProgramList({ onSelectProgram, onNewProgram, onEditProgr
           <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
             {hasFilters
               ? 'No design matched your search/filter criteria.'
-              : 'Create your first Design & Program to start production planning.'}
+              : canManagePrograms
+                ? 'Create your first Design & Program to start production planning.'
+                : 'No Design & Program records are available yet.'}
           </p>
           {hasFilters ? (
             <button className="btn-secondary" onClick={handleClearFilters}>
               Clear Filters
             </button>
           ) : (
-            <button className="btn-primary" onClick={onNewProgram}>
-              <Plus size={15} />
-              <span>Create New Program</span>
-            </button>
+            canManagePrograms && typeof onNewProgram === 'function' && (
+              <button className="btn-primary" onClick={onNewProgram}>
+                <Plus size={15} />
+                <span>Create New Program</span>
+              </button>
+            )
           )}
         </div>
       ) : (
@@ -394,22 +406,26 @@ export default function ProgramList({ onSelectProgram, onNewProgram, onEditProgr
                         >
                           <Eye size={13} />
                         </button>
-                        <button
-                          className="btn-secondary btn-sm"
-                          onClick={() => onEditProgram(p.id)}
-                          title="Edit Program"
-                          style={{ padding: '4px 6px' }}
-                        >
-                          <Edit size={13} />
-                        </button>
-                        <button
-                          className="btn-danger btn-sm"
-                          onClick={(e) => handleDelete(p.id, p.design_no, e)}
-                          title="Delete Program"
-                          style={{ padding: '4px 6px' }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {canManagePrograms && typeof onEditProgram === 'function' && (
+                          <button
+                            className="btn-secondary btn-sm"
+                            onClick={() => onEditProgram(p.id)}
+                            title="Edit Program"
+                            style={{ padding: '4px 6px' }}
+                          >
+                            <Edit size={13} />
+                          </button>
+                        )}
+                        {canManagePrograms && (
+                          <button
+                            className="btn-danger btn-sm"
+                            onClick={(e) => handleDelete(p.id, p.design_no, e)}
+                            title="Delete Program"
+                            style={{ padding: '4px 6px' }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

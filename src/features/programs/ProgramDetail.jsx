@@ -17,7 +17,12 @@ import { api } from '../../services/api';
 import AddColorModal from './AddColorModal';
 import AddFabricModal from './AddFabricModal';
 
-export default function ProgramDetail({ programId, onBack, onEdit }) {
+export default function ProgramDetail({
+  canManagePrograms = false,
+  programId,
+  onBack,
+  onEdit,
+}) {
   const [program, setProgram] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -44,6 +49,7 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
   }, [programId]);
 
   const handleDeleteFabricEntry = async (entryId) => {
+    if (!canManagePrograms) return;
     if (!window.confirm('Are you sure you want to delete this fabric receipt?')) return;
     try {
       await api.deleteFabricEntry(entryId);
@@ -97,23 +103,27 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
           <span>Back to List</span>
         </button>
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            className="btn-secondary btn-sm"
-            onClick={() => setShowAddColorModal(true)}
-          >
-            <Plus size={14} />
-            <span>+ Add Color</span>
-          </button>
+        {canManagePrograms && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => setShowAddColorModal(true)}
+            >
+              <Plus size={14} />
+              <span>+ Add Color</span>
+            </button>
 
-          <button
-            className="btn-primary btn-sm"
-            onClick={() => onEdit(program.id)}
-          >
-            <Edit size={14} />
-            <span>Edit Program</span>
-          </button>
-        </div>
+            {typeof onEdit === 'function' && (
+              <button
+                className="btn-primary btn-sm"
+                onClick={() => onEdit(program.id)}
+              >
+                <Edit size={14} />
+                <span>Edit Program</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Program Summary Card */}
@@ -223,13 +233,15 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
             Colors Breakdown ({program.colors.length})
           </h2>
 
-          <button
-            className="btn-secondary btn-sm"
-            onClick={() => setShowAddColorModal(true)}
-          >
-            <Plus size={13} />
-            <span>+ Add Color</span>
-          </button>
+          {canManagePrograms && (
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => setShowAddColorModal(true)}
+            >
+              <Plus size={13} />
+              <span>+ Add Color</span>
+            </button>
+          )}
         </div>
 
         {/* Color Cards List */}
@@ -297,14 +309,16 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
                       {color.pcs} PCS
                     </div>
 
-                    <button
-                      className="btn-secondary btn-sm"
-                      onClick={() => setActiveFabricColor(color)}
-                      title="Add a new fabric receipt for this color"
-                    >
-                      <Plus size={13} />
-                      <span>+ Fabric</span>
-                    </button>
+                    {canManagePrograms && (
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => setActiveFabricColor(color)}
+                        title="Add a new fabric receipt for this color"
+                      >
+                        <Plus size={13} />
+                        <span>+ Fabric</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -406,14 +420,16 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
                       </span>
                     </div>
 
-                    <button
-                      className="btn-secondary btn-sm"
-                      onClick={() => setActiveFabricColor(color)}
-                      style={{ fontSize: 11, padding: '3px 8px' }}
-                    >
-                      <Plus size={12} />
-                      <span>+ Add Receipt</span>
-                    </button>
+                    {canManagePrograms && (
+                      <button
+                        className="btn-secondary btn-sm"
+                        onClick={() => setActiveFabricColor(color)}
+                        style={{ fontSize: 11, padding: '3px 8px' }}
+                      >
+                        <Plus size={12} />
+                        <span>+ Add Receipt</span>
+                      </button>
+                    )}
                   </div>
 
                   {color.fabric_entries.length === 0 ? (
@@ -431,7 +447,7 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
                             <th style={{ padding: '6px 8px', textAlign: 'right' }}>Consumed</th>
                             <th style={{ padding: '6px 8px', textAlign: 'right' }}>Available</th>
                             <th style={{ padding: '6px 8px' }}>Remarks</th>
-                            <th style={{ padding: '6px 8px', width: 30 }}></th>
+                            {canManagePrograms && <th style={{ padding: '6px 8px', width: 30 }}></th>}
                           </tr>
                         </thead>
                         <tbody>
@@ -462,17 +478,19 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
                               <td style={{ padding: '6px 8px', color: 'var(--color-text-muted)' }}>
                                 {fe.remarks || '—'}
                               </td>
-                              <td style={{ padding: '6px 8px', textAlign: 'center' }}>
-                                {fe.consumed_meter === 0 && (
-                                  <button
-                                    onClick={() => handleDeleteFabricEntry(fe.id)}
-                                    style={{ color: 'var(--color-text-muted)', padding: 3 }}
-                                    title="Delete receipt"
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                )}
-                              </td>
+                              {canManagePrograms && (
+                                <td style={{ padding: '6px 8px', textAlign: 'center' }}>
+                                  {fe.consumed_meter === 0 && (
+                                    <button
+                                      onClick={() => handleDeleteFabricEntry(fe.id)}
+                                      style={{ color: 'var(--color-text-muted)', padding: 3 }}
+                                      title="Delete receipt"
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  )}
+                                </td>
+                              )}
                             </tr>
                           ))}
                         </tbody>
@@ -509,7 +527,7 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
       </div>
 
       {/* Modals */}
-      {showAddColorModal && (
+      {canManagePrograms && showAddColorModal && (
         <AddColorModal
           programId={program.id}
           onClose={() => setShowAddColorModal(false)}
@@ -520,7 +538,7 @@ export default function ProgramDetail({ programId, onBack, onEdit }) {
         />
       )}
 
-      {activeFabricColor && (
+      {canManagePrograms && activeFabricColor && (
         <AddFabricModal
           programColor={activeFabricColor}
           onClose={() => setActiveFabricColor(null)}
