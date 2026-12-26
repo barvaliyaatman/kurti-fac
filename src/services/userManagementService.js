@@ -12,10 +12,61 @@ export const USER_LIST_SELECT_COLUMNS =
   'id, full_name, mobile_number, role, is_active, created_at';
 
 export const ADMIN_CREATE_USER_FUNCTION = 'admin-create-user';
+export const ADMIN_RESET_PASSWORD_FUNCTION = 'admin-reset-password';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_FULL_NAME_LENGTH = 2;
 const MAX_FULL_NAME_LENGTH = 120;
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_REASON_LENGTH = 200;
+
+/**
+ * Validates Admin password reset input before calling the protected Edge Function.
+ * Never logs or persists passwords.
+ */
+export function validateResetPasswordInput({
+  userId,
+  newPassword,
+  reason = '',
+} = {}) {
+  const errors = {};
+  const trimmedId = typeof userId === 'string' ? userId.trim() : '';
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+
+  if (!UUID_REGEX.test(trimmedId)) {
+    errors.userId = 'A valid user must be selected.';
+  }
+
+  if (typeof newPassword !== 'string' || newPassword.length === 0) {
+    errors.newPassword = 'New password is required.';
+  } else if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    errors.newPassword = `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+
+  if (trimmedReason.length > MAX_REASON_LENGTH) {
+    errors.reason = `Reason must be ${MAX_REASON_LENGTH} characters or fewer.`;
+  } else if (
+    typeof newPassword === 'string' &&
+    newPassword.length >= MIN_PASSWORD_LENGTH &&
+    trimmedReason.includes(newPassword)
+  ) {
+    errors.reason = 'Reason must not contain the password.';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { valid: false, errors, sanitized: null };
+  }
+
+  return {
+    valid: true,
+    errors: {},
+    sanitized: {
+      userId: trimmedId,
+      newPassword,
+      ...(trimmedReason ? { reason: trimmedReason } : {}),
+    },
+  };
+}
 
 /**
  * Validates Admin user creation input before calling the trusted Edge Function.
@@ -198,9 +249,77 @@ export function createUserManagementService({ client = null, env = null } = {}) 
     }
   }
 
+  async function resetUserPassword(input) {
+    const validation = validateResetPasswordInput(input);
+    if (!validation.valid) {
+      return {
+        success: false,
+        fieldErrors: validation.errors,
+        error: 'Please correct the highlighted fields.',
+        data: null,
+      };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyProfileError(err).message,
+        data: null,
+      };
+    }
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        ADMIN_RESET_PASSWORD_FUNCTION,
+        {
+          body: validation.sanitized,
+        }
+      );
+
+      if (error) {
+        return {
+          success: false,
+          fieldErrors: {},
+          error:
+            error.message ||
+            'Unable to reset password. Confirm the admin-reset-password Edge Function is deployed.',
+          data: null,
+        };
+      }
+
+      if (!data?.success || !data?.data) {
+        return {
+          success: false,
+          fieldErrors: data?.fieldErrors || {},
+          error: data?.error || 'Unable to reset user password.',
+          data: null,
+        };
+      }
+
+      return {
+        success: true,
+        fieldErrors: {},
+        error: null,
+        data: data.data,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyProfileError(err).message,
+        data: null,
+      };
+    }
+  }
+
   return {
     listUserProfiles,
     createUserAccount,
+    resetUserPassword,
   };
 }
 
@@ -208,5 +327,6 @@ const defaultUserManagementService = createUserManagementService();
 
 export const listUserProfiles = defaultUserManagementService.listUserProfiles;
 export const createUserAccount = defaultUserManagementService.createUserAccount;
+export const resetUserPassword = defaultUserManagementService.resetUserPassword;
 
 export default defaultUserManagementService;

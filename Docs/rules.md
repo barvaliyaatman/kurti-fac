@@ -33,8 +33,8 @@ Inspect the actual repository before modifying it. Note that the current repo is
 
 ## Roles, Auth & Security
 - Only three roles: `ADMIN`, `OWNER`, `CUTTING_MASTER`.
-- Individual **mobile-number + password** login via Supabase Auth. **No public registration.** **Only Admin can create user accounts.**
-- **Password reset** uses **mobile OTP verification**.
+- Individual **mobile-number + password** login via Supabase Auth. **No public registration.** **No OTP — EVER** (no Phone/SMS/Email OTP, no magic links, no self-service password recovery).
+- **Only Admin can create user accounts and reset passwords** (via protected server-side Edge Functions `admin-create-user` and `admin-reset-password`; never store or log plaintext passwords).
 - Enforce permissions on the **server/database via Supabase RLS** and protected RPCs — never only in the UI.
 - `ADMIN`: full access, user management, request approval, Recycle Bin restore & permanent delete of eligible records, offline sync.
 - `OWNER`: View Only + create Order/Job Card requests (Admin approves before active). Requires Internet.

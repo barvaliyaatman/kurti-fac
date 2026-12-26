@@ -6,7 +6,7 @@
   - Node.js (`v22.16.0`), Express `^4.21.2`, experimental `node:sqlite` (`data/kurti_factory.db`), React 18, Vite 5, `lucide-react`, plain CSS. Pure JavaScript/JSX.
   - Only basic Program/Color/Size CRUD and Color-level `fabric_entries` exist.
   - **NOT yet implemented:** Supabase, Material UI, Auth/RLS, Program separation (`2005-2`), Owner requests, multi-Program bills, Pending Stock, Embroidery/Khatli, Neck/Dupatta, Combined Production Handoff, Cutting, Reports, Audit/History ledger, Recycle Bin, or PWA/IndexedDB.
-- **Phase Status:** **Phase 0 Complete**; **Phase 1 Core Live Cloud Rollout Complete — INCOMPLETE pending Bootstrap Admin, Phone Auth/OTP, and Vercel Deploy** (Phase 2 has **not** started):
+- **Phase Status:** **Phase 0 Complete**; **Phase 1 Live Cloud Rollout & No-OTP Auth Cleanup Done — INCOMPLETE pending Phone Auth enablement, `admin-reset-password` deploy, Bootstrap Admin, and Vercel Deploy** (Phase 2 has **not** started):
   - **Applied & live-verified on Cloud (`bavjqbckftydjpxsemdt`, PG 17.12):**
     1. `20261226122531_phase1_foundation.sql` (`app_private`, 4 enums, 5 RLS tables, `v_stock_balances`, functions with `search_path=""`, triggers, 6 RLS policies).
     2. `20261226130344_phase1_security_remediation.sql` (`rpc_admin_create_profile_with_audit` `service_role`-only + `audit_profile_full_name_update` trigger).
@@ -14,8 +14,8 @@
   - **Live Cloud Auth & PostgREST verified:** `AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`, `AUTH_EXTERNAL_PHONE: False`, `app_private` NOT exposed (`406`), `rpc_admin_create_profile_with_audit` NOT exposed to `anon`/publishable (`404`).
   - **Deployed Edge Function:** `admin-create-user` (`ACTIVE`, v1, pure JS `index.js`, `verify_jwt: true`, `ALLOWED_ORIGINS=http://localhost:5173`; 6/6 live HTTPS CORS/JWT checks PASS).
   - **Live rollback-safe PG 17.12 test matrix:** All applicable security, bootstrap, audit immutability, negative stock issue, insufficient-balance block, case-normalized `'  CORAL  '` reversal, duplicate reversal block, valid balanced transfer, unbalanced/mismatched transfer blocks, zero-drift `v_stock_balances`, and RLS assertions **PASS** (`0` rows remain across all 6 tables).
-  - **Built locally:** MUI theme & responsive navigation shell (`App.jsx`), Supabase client, mobile + password Auth (`authService.js`, `LoginScreen.jsx`), mobile OTP password reset code (`shouldCreateUser: false`, `ForgotPasswordScreen.jsx`), `profileService.js`, role-aware `AuthGate.jsx`, role-gated `ProgramList`/`ProgramDetail`, `UsersScreen.jsx` + `userManagementService.js`, `vercel.json`, and regression tests (`tests/ledger-trigger-fixes-tests.js`).
-  - **Still pending/deferred before closing Phase 1:** Seed single bootstrap `ADMIN`, toggle Phone Auth ON (keeping `enable_signup = false`), configure SMS/OTP provider for password reset, live Vercel deployment (verify domain & env vars), cross-transaction post-commit ledger append test, and live Auth JWT HTTP tests.
+  - **Built locally:** MUI theme & responsive navigation shell (`App.jsx`), Supabase client, mobile + password Auth ONLY (`authService.js`, `LoginScreen.jsx` showing `"Password reset માટે Admin નો સંપર્ક કરો."`, **no OTP anywhere**), `profileService.js`, role-aware `AuthGate.jsx`, role-gated `ProgramList`/`ProgramDetail`, `UsersScreen.jsx` (with Admin-only Reset Password dialog) + `userManagementService.js`, `admin-reset-password` Edge Function (**not deployed yet**), `vercel.json`, and regression tests (`tests/ledger-trigger-fixes-tests.js`, `tests/password-reset-tests.js`).
+  - **Still pending before closing Phase 1:** Approve enabling Phone Auth provider (`external_phone_enabled = true`) while keeping global signup disabled and SMS delivery disabled, deploy `admin-reset-password`, seed single bootstrap `ADMIN` locally, live Vercel deployment (verify domain & env vars), cross-transaction post-commit ledger append test, and live Auth JWT HTTP tests.
   - **Deferred beyond Phase 1 foundation:** Account activation/deactivation & role-change Edge Functions; removing legacy `src/index.css` & migrating Program/Fabric screens from Express+SQLite to Supabase (Phases 2–3).
 - **Database Decision:** **Supabase PostgreSQL** is the only final application database. Do **not** migrate existing SQLite prototype data. Preserve `data/kurti_factory.db` (and `-shm`/`-wal`) unchanged for now — do not delete. SQLite must **not** be used for new application features.
 - **Lint Decision:** Do not install ESLint or additional lint packages in Phase 0; lint tooling can be considered separately later.
@@ -30,8 +30,8 @@
 
 ## Approved Roles & Auth
 - **Roles ONLY:** `ADMIN`, `OWNER`, `CUTTING_MASTER` (old Manager, Production Manager, Stitching Supervisor, Production Staff, and Worker login removed).
-- Individual **mobile number + password** login via Supabase Auth; **no public registration**; **only Admin can create user accounts**.
-- **Password reset:** Uses **mobile OTP verification**. Never expose Supabase `service_role` credentials in frontend code.
+- Individual **mobile number + password** login via Supabase Auth; **no public registration**; **NO OTP — EVER** (no Phone/SMS/Email OTP, no magic links, no self-service password recovery).
+- **Only Admin can create user accounts and reset passwords** (via protected server-side Edge Functions `admin-create-user` and `admin-reset-password`). Never expose Supabase `service_role` credentials in frontend code. Never log or store plaintext passwords in audit records.
 - **Admin:** Full permissions, creates/manages users & permissions, approves Owner requests, restores soft-deleted records and permanently deletes eligible records in Recycle Bin, offline entry/sync.
 - **Owner:** View Only + create Order/Job Card requests (Admin must approve before active).
 - **Cutting Master:** View relevant Job Cards & cutting readiness; cannot change stock or issue cutting.

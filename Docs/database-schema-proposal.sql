@@ -6,7 +6,7 @@
 -- TARGET DB:     Supabase PostgreSQL 15+ (required for security_invoker = true
 --                and UNIQUE NULLS NOT DISTINCT). Single-factory; NO multi-tenancy.
 -- AUTH:          Supabase Auth (mobile number + password; NO public signup;
---                Admin-only account creation; mobile OTP password reset).
+--                NO OTP EVER; Admin-only account creation & password reset).
 -- SECURITY:      Never expose Supabase service_role credentials in frontend
 --                code or VITE_* env vars. Enforce RLS on every exposed table.
 -- LEGACY NOTE:   Existing SQLite data (data/kurti_factory.db*) is NOT migrated.
@@ -20,8 +20,8 @@
 -- applying any future migration to a Supabase project:
 --   1. Disable public signups in Supabase Auth ("Enable sign ups" = OFF /
 --      enable_signup = false) and verify unauthenticated signup is rejected.
---   2. Configure an SMS/OTP provider in Supabase Auth for mobile OTP password
---      reset with rate limiting enabled.
+--   2. Enable Phone/password login with global signup disabled
+--      (enable_signup = false) and SMS delivery disabled (NO OTP — EVER).
 --   3. Create the FIRST bootstrap ADMIN once via a protected server-side/CLI
 --      script (never via frontend code or public HTTP route; never commit
 --      credentials). That sole row has created_by = NULL (enforced by
@@ -149,7 +149,7 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 3. Profiles (linked 1:1 to Supabase Auth auth.users) — F-04, F-05
 -- -----------------------------------------------------------------------------
--- Passwords and OTP verification live strictly inside auth.users / Supabase Auth.
+-- Passwords live strictly inside auth.users / Supabase Auth (NO OTP EVER).
 -- mobile_number is stored in canonical E.164 format (+<country><number>) so
 -- duplicate formatting variants cannot bypass uniqueness or drift from Auth.
 -- created_by is NULL ONLY for the single initial bootstrap ADMIN.

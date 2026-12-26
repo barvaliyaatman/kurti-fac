@@ -19,7 +19,6 @@ import defaultProfileService, {
   shouldRefreshProfileOnAuthEvent,
 } from '../../services/profileService.js';
 import LoginScreen from './LoginScreen.jsx';
-import ForgotPasswordScreen from './ForgotPasswordScreen.jsx';
 
 function AccessStateCard({
   icon,
@@ -136,15 +135,9 @@ export default function AuthGate({
   const [profileRefreshTick, setProfileRefreshTick] = useState(0);
   const [authError, setAuthError] = useState('');
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
 
   const sessionUserIdRef = useRef(session?.user?.id ?? null);
   const profileRequestIdRef = useRef(0);
-  const passwordResetActiveRef = useRef(false);
-
-  useEffect(() => {
-    passwordResetActiveRef.current = isForgotPasswordOpen;
-  }, [isForgotPasswordOpen]);
 
   useEffect(() => {
     sessionUserIdRef.current = session?.user?.id ?? null;
@@ -165,10 +158,6 @@ export default function AuthGate({
     try {
       unsubscribe = authService.onAuthStateChange((event, nextSession) => {
         if (!isMounted) return;
-        // Do not redirect into the app mid-OTP password reset recovery session.
-        if (passwordResetActiveRef.current) {
-          return;
-        }
         const previousUserId = sessionUserIdRef.current;
         const validNext = nextSession ?? null;
 
@@ -345,25 +334,6 @@ export default function AuthGate({
   }
 
   if (viewState === 'UNAUTHENTICATED') {
-    if (isForgotPasswordOpen) {
-      return (
-        <ForgotPasswordScreen
-          authService={authService}
-          configured={configured}
-          onBackToLogin={() => {
-            passwordResetActiveRef.current = false;
-            setIsForgotPasswordOpen(false);
-          }}
-          onResetComplete={() => {
-            passwordResetActiveRef.current = false;
-            setIsForgotPasswordOpen(false);
-            setSession(null);
-            setProfileResult(null);
-          }}
-        />
-      );
-    }
-
     return (
       <>
         {authError && (
@@ -379,10 +349,6 @@ export default function AuthGate({
           configured={configured}
           signIn={authService.signInWithMobilePassword}
           onLoginSuccess={handleLoginSuccess}
-          onForgotPassword={() => {
-            passwordResetActiveRef.current = true;
-            setIsForgotPasswordOpen(true);
-          }}
         />
       </>
     );

@@ -25,6 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined';
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -32,6 +33,7 @@ import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined
 import defaultUserManagementService, {
   CREATABLE_ROLES,
   validateCreateUserInput,
+  validateResetPasswordInput,
 } from '../../services/userManagementService.js';
 
 const FIELD_SX = {
@@ -100,6 +102,14 @@ export default function UsersScreen({
   const [successMessage, setSuccessMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const [resetTarget, setResetTarget] = useState(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetReason, setResetReason] = useState('');
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const [resetFieldErrors, setResetFieldErrors] = useState({});
+  const [resetError, setResetError] = useState('');
+  const [resetSubmitting, setResetSubmitting] = useState(false);
 
   const loadUsers = useCallback(async () => {
     if (!isAdmin) return;
@@ -207,6 +217,61 @@ export default function UsersScreen({
     }
   };
 
+  const handleOpenReset = (user) => {
+    setResetTarget(user);
+    setResetPassword('');
+    setResetReason('');
+    setResetShowPassword(false);
+    setResetFieldErrors({});
+    setResetError('');
+  };
+
+  const handleCloseReset = () => {
+    if (resetSubmitting) return;
+    setResetTarget(null);
+    setResetPassword('');
+    setResetReason('');
+    setResetFieldErrors({});
+    setResetError('');
+  };
+
+  const handleResetSubmit = async (event) => {
+    event.preventDefault();
+    if (resetSubmitting || !resetTarget) return;
+
+    setResetError('');
+    setSuccessMessage('');
+
+    const validation = validateResetPasswordInput({
+      userId: resetTarget.id,
+      newPassword: resetPassword,
+      reason: resetReason,
+    });
+    if (!validation.valid) {
+      setResetFieldErrors(validation.errors);
+      return;
+    }
+
+    setResetSubmitting(true);
+    try {
+      const result = await service.resetUserPassword(validation.sanitized);
+      if (!result.success) {
+        setResetFieldErrors(result.fieldErrors || {});
+        setResetError(result.error || 'Unable to reset user password.');
+        return;
+      }
+
+      const targetName = resetTarget.full_name || resetTarget.mobile_number;
+      setResetTarget(null);
+      setResetPassword('');
+      setResetReason('');
+      setResetFieldErrors({});
+      setSuccessMessage(`Password reset completed for ${targetName}.`);
+    } finally {
+      setResetSubmitting(false);
+    }
+  };
+
   return (
     <Box sx={{ maxWidth: 1000, mx: 'auto', pb: 16 }}>
       <Stack
@@ -254,7 +319,7 @@ export default function UsersScreen({
       </Stack>
 
       <Alert severity="info" sx={{ mb: 4, fontSize: '0.8125rem' }}>
-        Activation, deactivation, and role updates are not enabled yet and will be added through a protected server-side workflow.
+        Password resets are Admin-only via the server-side <code>admin-reset-password</code> Edge Function (no OTP). Activation, deactivation, and role updates are not enabled yet.
       </Alert>
 
       {successMessage && (
@@ -347,13 +412,27 @@ export default function UsersScreen({
                           variant="outlined"
                         />
                       </Stack>
-                      <Box>
+                      <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{ justifyContent: 'space-between', alignItems: 'center' }}
+                      >
                         <Chip
                           size="small"
                           label={roleChip.label}
                           color={roleChip.color}
                         />
-                      </Box>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          startIcon={<LockResetOutlinedIcon fontSize="small" />}
+                          onClick={() => handleOpenReset(u)}
+                          sx={{ borderColor: 'divider' }}
+                        >
+                          Reset Password
+                        </Button>
+                      </Stack>
                     </Stack>
                   </CardContent>
                 </Card>
@@ -371,6 +450,7 @@ export default function UsersScreen({
                     <TableCell>Mobile Number</TableCell>
                     <TableCell>Role</TableCell>
                     <TableCell>Status</TableCell>
+                    <TableCell align="right">Actions</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -395,6 +475,18 @@ export default function UsersScreen({
                             color={statusChip.color}
                             variant="outlined"
                           />
+                        </TableCell>
+                        <TableCell align="right">
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            startIcon={<LockResetOutlinedIcon fontSize="small" />}
+                            onClick={() => handleOpenReset(u)}
+                            sx={{ borderColor: 'divider' }}
+                          >
+                            Reset Password
+                          </Button>
                         </TableCell>
                       </TableRow>
                     );
@@ -517,6 +609,99 @@ export default function UsersScreen({
               aria-busy={submitting}
             >
               {submitting ? 'Creating...' : 'Create User'}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+
+      {/* Admin-only Reset Password Dialog (NO OTP) */}
+      <Dialog open={Boolean(resetTarget)} onClose={handleCloseReset} fullWidth maxWidth="xs">
+        <Box component="form" onSubmit={handleResetSubmit} noValidate>
+          <DialogTitle>Reset User Password</DialogTitle>
+          <DialogContent>
+            <Stack spacing={4} sx={{ pt: 1 }}>
+              <Alert severity="info" sx={{ fontSize: '0.75rem' }}>
+                Resetting password for <strong>{resetTarget?.full_name || '—'}</strong> ({resetTarget?.mobile_number || '—'}, {resetTarget?.role || '—'}). Passwords are never logged or stored in audit records.
+              </Alert>
+
+              {resetError && (
+                <Alert severity="error" role="alert" sx={{ fontSize: '0.8125rem' }}>
+                  {resetError}
+                </Alert>
+              )}
+
+              <TextField
+                id="reset-user-new-password"
+                label="New Password"
+                type={resetShowPassword ? 'text' : 'password'}
+                fullWidth
+                required
+                value={resetPassword}
+                onChange={(event) => {
+                  setResetPassword(event.target.value);
+                  if (resetFieldErrors.newPassword) {
+                    setResetFieldErrors((prev) => ({ ...prev, newPassword: '' }));
+                  }
+                  if (resetError) setResetError('');
+                }}
+                error={Boolean(resetFieldErrors.newPassword)}
+                helperText={resetFieldErrors.newPassword || 'Minimum 8 characters'}
+                disabled={resetSubmitting}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label={resetShowPassword ? 'Hide password' : 'Show password'}
+                          onClick={() => setResetShowPassword((p) => !p)}
+                          edge="end"
+                          disabled={resetSubmitting}
+                          sx={{ minWidth: 'auto', minHeight: 'auto', padding: '6px' }}
+                        >
+                          {resetShowPassword ? (
+                            <VisibilityOffOutlinedIcon fontSize="small" />
+                          ) : (
+                            <VisibilityOutlinedIcon fontSize="small" />
+                          )}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={FIELD_SX}
+              />
+
+              <TextField
+                id="reset-user-reason"
+                label="Reason (Optional)"
+                placeholder="e.g., User forgot password"
+                fullWidth
+                value={resetReason}
+                onChange={(event) => {
+                  setResetReason(event.target.value);
+                  if (resetFieldErrors.reason) {
+                    setResetFieldErrors((prev) => ({ ...prev, reason: '' }));
+                  }
+                  if (resetError) setResetError('');
+                }}
+                error={Boolean(resetFieldErrors.reason)}
+                helperText={resetFieldErrors.reason || 'Do not enter the password here.'}
+                disabled={resetSubmitting}
+                sx={FIELD_SX}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 6, pb: 5 }}>
+            <Button onClick={handleCloseReset} disabled={resetSubmitting} color="inherit">
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={resetSubmitting}
+              aria-busy={resetSubmitting}
+            >
+              {resetSubmitting ? 'Resetting...' : 'Reset Password'}
             </Button>
           </DialogActions>
         </Box>

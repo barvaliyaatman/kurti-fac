@@ -97,7 +97,7 @@
 - **Verified fix:** Line 284 uses `current_user IN ('anon', 'authenticated')` instead of `current_setting('role', true) = 'authenticated'`. Direct PostgREST client calls remain blocked from altering `role`, `is_active`, or `mobile_number`, while trusted `SECURITY DEFINER` RPCs owned by `postgres` and `service_role` Edge Functions are not falsely blocked. `id`/`created_by`/`created_at` remain universally immutable; last-active-`ADMIN` advisory-locked lockout guard remains universal; `uq_profiles_single_bootstrap` + `profiles_bootstrap_is_admin` enforce a single bootstrap `ADMIN`.
 - **Remaining assumptions/warnings (non-blocking for migration creation):**
   1. **Trusted RPC discipline:** Every future `SECURITY DEFINER` RPC updating `public.profiles` **must** verify `app_private.is_active_admin()`, declare `SET search_path = ''`, validate inputs, log to `audit_logs`, and revoke `EXECUTE` from `PUBLIC, anon`.
-  2. **Non-SQL Supabase settings:** Public signup must be disabled (`enable_signup = false`), SMS/OTP provider configured for mobile OTP reset, Edge Function must verify live `profiles` (`role = 'ADMIN' AND is_active = true`) + delete orphan `auth.users` on partial failure, migration must run as `postgres` (`BYPASSRLS`), and `app_private` must stay excluded from PostgREST exposed schemas.
+  2. **Non-SQL Supabase settings:** Public signup must be disabled (`enable_signup = false`), Phone/password provider enabled **with SMS delivery disabled** (**NO OTP — EVER**), Edge Functions must verify live `profiles` (`role = 'ADMIN' AND is_active = true`) + delete orphan `auth.users` on partial failure, migration must run as `postgres` (`BYPASSRLS`), and `app_private` must stay excluded from PostgREST exposed schemas.
 
 ### V-12 — Fresh Supabase PostgreSQL 15+ Applicability — **PASS (Static)**
 - **Verified:** Compatible with a fresh Supabase PostgreSQL 15+ project executed once as `postgres` via a versioned migration file. No previously fixed finding (**F-01 through F-09**) was reintroduced.
@@ -140,7 +140,7 @@ No fake business records or test users were inserted into the live Cloud databas
 
 ### Remaining Documented Warnings & Follow-Ups
 1. **V-06 (WARNING — kept open):** Future RPCs must insert `ledger_transactions` and `stock_ledger` legs in the same transaction scope (no intervening `SAVEPOINT`/`EXCEPTION` block), check `source_location <> destination_location`, and omit `created_txid`.
-2. **V-11 (WARNING — kept open):** Future `SECURITY DEFINER` RPCs updating `profiles` must verify `app_private.is_active_admin()`. Verify non-SQL Supabase Dashboard settings on `bavjqbckftydjpxsemdt`: `Enable sign ups = OFF`, `app_private` not in exposed API schemas, SMS/OTP provider config (when OTP reset is built), and Edge Function live-DB Admin check + orphan cleanup.
+2. **V-11 (WARNING — kept open):** Future `SECURITY DEFINER` RPCs updating `profiles` must verify `app_private.is_active_admin()`. Verify non-SQL Supabase Dashboard settings on `bavjqbckftydjpxsemdt`: `Enable sign ups = OFF`, `app_private` not in exposed API schemas, Phone/password provider enabled with SMS delivery disabled (**NO OTP — EVER**), and Edge Function live-DB Admin check + orphan cleanup.
 3. **Bootstrap Admin:** Not seeded yet (no test users inserted). Seed the single initial `ADMIN` via a protected one-time server/CLI script when starting Auth testing.
 
 *(All Phases 2–9 business Open Decisions remain untouched and unresolved.)*
@@ -169,7 +169,7 @@ Addresses the Task 7D security warnings without executing SQL, applying migratio
      - `20261226130344_phase1_security_remediation.sql`
      - `20261226173300_phase1_ledger_trigger_fixes.sql` *(forward runtime bug fixes — see section below)*
    - Edge Function `admin-create-user` **DEPLOYED** (`ACTIVE`, v1, pure JS entrypoint `index.js`, `verify_jwt = true`, `ALLOWED_ORIGINS=http://localhost:5173`; 6/6 live CORS/JWT checks PASS).
-   - Live Cloud Auth verified: `AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`, `AUTH_EXTERNAL_PHONE: False` *(Phone Auth toggle & SMS/OTP provider deferred; `app_private` NOT exposed — HTTP `406` on both `anon` and `publishable` keys)*.
+   - Live Cloud Auth verified: `AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`, `AUTH_EXTERNAL_PHONE: False` *(NO OTP — EVER; Phone/password provider enablement awaiting approval while keeping global signup & SMS delivery disabled; `app_private` NOT exposed — HTTP `406` on both `anon` and `publishable` keys)*.
 
 ---
 
@@ -205,5 +205,5 @@ During live rollback-safe PostgreSQL 17.12 testing (`BEGIN ... ROLLBACK`) on `ba
 1. **V-06 (WARNING):** Transfer RPCs must verify `source_location <> destination_location` and omit `created_txid`; cross-transaction post-commit append test pending on a disposable DB.
 2. **V-11 (WARNING):** Future `SECURITY DEFINER` RPCs updating `profiles` must verify `app_private.is_active_admin()`.
 3. **Bootstrap `ADMIN`:** Not created yet (`auth.users = 0`, `profiles = 0`).
-4. **Phone Auth / SMS OTP:** Deferred (`AUTH_EXTERNAL_PHONE: False`, no SMS provider configured, no live OTP tests).
+4. **Phone/Password Auth Policy (FINAL — NO OTP EVER):** Phone/SMS/Email OTP, magic links, and self-service recovery are permanently excluded. `external_phone_enabled = true` (with global `disable_signup = true` and SMS delivery disabled) is proposed only — **not pushed yet**. `admin-reset-password` Edge Function is implemented locally — **not deployed yet**.
 5. **Vercel live deploy:** Skipped (no CLI, no verified production URL; `vercel.json` SPA rewrite verified).

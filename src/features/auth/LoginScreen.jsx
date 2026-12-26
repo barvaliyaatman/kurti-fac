@@ -99,7 +99,6 @@ function formatAuthError(err) {
  */
 export default function LoginScreen({
   onLoginSuccess,
-  onForgotPassword,
   signIn = signInWithMobilePassword,
   configured = isAuthConfigured(),
 }) {
@@ -317,17 +316,13 @@ export default function LoginScreen({
                     'Login'
                   )}
                 </Button>
-                {typeof onForgotPassword === 'function' && (
-                  <Button
-                    variant="text"
-                    size="small"
-                    onClick={onForgotPassword}
-                    disabled={isSubmitting}
-                    sx={{ alignSelf: 'center' }}
-                  >
-                    Forgot password?
-                  </Button>
-                )}
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ textAlign: 'center', mt: 1 }}
+                >
+                  Password reset માટે Admin નો સંપર્ક કરો.
+                </Typography>
               </Stack>
             </Box>
 

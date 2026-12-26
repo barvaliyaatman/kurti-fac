@@ -417,3 +417,8 @@ enabled = true
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/admin-create-user/index.js"
+
+[functions.admin-reset-password]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/admin-reset-password/index.js"

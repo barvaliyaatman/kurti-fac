@@ -4,7 +4,7 @@
 A mobile-first factory management web app (PWA for Admin) for tracking Kurti production from Design + Program / Job Card, Fabric Entry & Pending Stock, Godown, Embroidery & Khatli, Neck + Dupatta Management, Combined Neck + Dupatta Production Issue (handoff), through Cutting Issue.
 
 ## Primary Users & Roles
-Only three roles exist in the initial release. All three log in individually using **mobile number + password** via **Supabase Auth**. There is **no public registration**, and **only Admin can create user accounts**. Password reset uses **mobile OTP verification**.
+Only three roles exist in the initial release. All three log in individually using **mobile number + password** via **Supabase Auth**. There is **no public registration**, **no OTP (no Phone/SMS/Email OTP, no magic links, no self-service recovery)**, and **only Admin can create user accounts and reset passwords**. On the login screen, users are instructed: `"Password reset માટે Admin નો સંપર્ક કરો."`
 
 - **Admin:** Full permissions across all modules. Creates/manages user accounts and permissions, approves Owner Order/Job Card requests, manages stock/issues/cutting, restores soft-deleted records and permanently deletes eligible records from Recycle Bin, and is the only role allowed to use offline entry and synchronization.
 - **Owner:** View Only access across authorized records, plus the ability to create an **Order/Job Card request**. Admin must approve a request before it becomes an active Program. Requires Internet.

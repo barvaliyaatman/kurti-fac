@@ -5,8 +5,6 @@ import {
 } from '../lib/supabaseClient.js';
 
 const E164_MOBILE_REGEX = /^\+[1-9][0-9]{7,14}$/;
-const OTP_CODE_REGEX = /^[0-9]{4,8}$/;
-const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Strips formatting characters from a mobile number and validates E.164 format.
@@ -26,17 +24,6 @@ export function normalizeMobileNumber(rawMobile) {
 }
 
 /**
- * Validates a numeric SMS OTP code.
- */
-export function normalizeOtpCode(rawOtp) {
-  const cleaned = typeof rawOtp === 'string' ? rawOtp.replace(/\s+/g, '') : '';
-  if (!OTP_CODE_REGEX.test(cleaned)) {
-    throw new Error('Enter a valid numeric OTP code (4 to 8 digits).');
-  }
-  return cleaned;
-}
-
-/**
  * Checks whether the public Supabase env variables required for Auth are configured.
  */
 export function isAuthConfigured(env) {
@@ -47,10 +34,10 @@ export function isAuthConfigured(env) {
  * Builds a reusable Supabase authentication service.
  * Pass `client` (or `env`) in tests; defaults to the shared browser client.
  *
- * Scope:
- * - Normal sign-in: mobile number + password only.
- * - Password reset: mobile OTP verification (with shouldCreateUser: false).
- * - Public registration/sign-up is intentionally NOT implemented.
+ * Authentication policy (FINAL — NO OTP EVER):
+ * - Sign-in: mobile number + password ONLY via signInWithPassword({ phone, password }).
+ * - Public registration / sign-up is strictly disabled.
+ * - Password reset is ADMIN-only via protected server-side Edge Function.
  * - Never stores passwords manually and never uses service_role credentials.
  */
 export function createAuthService({ client = null, env = null } = {}) {
@@ -79,81 +66,6 @@ export function createAuthService({ client = null, env = null } = {}) {
 
     return {
       session: data?.session ?? null,
-      user: data?.user ?? null,
-    };
-  }
-
-  /**
-   * Sends a password-reset OTP via SMS.
-   * CRITICAL: `shouldCreateUser: false` guarantees unknown numbers can never
-   * self-register an account during password reset.
-   */
-  async function requestPasswordResetOtp({ mobileNumber } = {}) {
-    const phone = normalizeMobileNumber(mobileNumber);
-    const supabase = resolveClient();
-
-    const { error } = await supabase.auth.signInWithOtp({
-      phone,
-      options: {
-        shouldCreateUser: false,
-      },
-    });
-
-    if (error) {
-      throw new Error(
-        error.message || 'Unable to send OTP. Ensure SMS/OTP provider is configured.'
-      );
-    }
-
-    return { phone };
-  }
-
-  /**
-   * Verifies the SMS OTP code with Supabase Auth (establishes a recovery session).
-   */
-  async function verifyPasswordResetOtp({ mobileNumber, otpCode } = {}) {
-    const phone = normalizeMobileNumber(mobileNumber);
-    const token = normalizeOtpCode(otpCode);
-    const supabase = resolveClient();
-
-    const { data, error } = await supabase.auth.verifyOtp({
-      phone,
-      token,
-      type: 'sms',
-    });
-
-    if (error) {
-      throw new Error(error.message || 'Invalid or expired OTP code.');
-    }
-
-    if (!data?.session) {
-      throw new Error('OTP verification did not return a valid session.');
-    }
-
-    return {
-      session: data.session,
-      user: data.user ?? null,
-    };
-  }
-
-  /**
-   * Updates the currently verified user's password in Supabase Auth.
-   */
-  async function updatePassword({ newPassword } = {}) {
-    if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-    }
-
-    const supabase = resolveClient();
-    const { data, error } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-
-    if (error) {
-      throw new Error(error.message || 'Unable to update password.');
-    }
-
-    return {
       user: data?.user ?? null,
     };
   }
@@ -202,9 +114,6 @@ export function createAuthService({ client = null, env = null } = {}) {
 
   return {
     signInWithMobilePassword,
-    requestPasswordResetOtp,
-    verifyPasswordResetOtp,
-    updatePassword,
     signOut,
     getCurrentSession,
     onAuthStateChange,
@@ -214,9 +123,6 @@ export function createAuthService({ client = null, env = null } = {}) {
 const defaultAuthService = createAuthService();
 
 export const signInWithMobilePassword = defaultAuthService.signInWithMobilePassword;
-export const requestPasswordResetOtp = defaultAuthService.requestPasswordResetOtp;
-export const verifyPasswordResetOtp = defaultAuthService.verifyPasswordResetOtp;
-export const updatePassword = defaultAuthService.updatePassword;
 export const signOut = defaultAuthService.signOut;
 export const getCurrentSession = defaultAuthService.getCurrentSession;
 export const onAuthStateChange = defaultAuthService.onAuthStateChange;

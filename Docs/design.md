@@ -44,7 +44,7 @@ info:       '#2563eb'
 - **Blue:** In Progress / Embroidery Pending / Khatli Pending / Handed to Production / Issued to Cutting
 
 ## Role-Based UI & Navigation
-Show only controls authorized for the logged-in role (and never rely on hiding UI as the only security control — Supabase RLS enforces access). Auth screens support **mobile number + password** login and **mobile OTP password reset** only (no public registration / signup screen; only Admin creates user accounts).
+Show only controls authorized for the logged-in role (and never rely on hiding UI as the only security control — Supabase RLS enforces access). Auth screens support **mobile number + password** login only (no public registration / signup screen, **no OTP or Forgot Password recovery flow**). The login screen displays `"Password reset માટે Admin નો સંપર્ક કરો."`; only Admin creates accounts and resets passwords.
 
 - **Admin:** Full navigation — Dashboard, Programs / Job Cards (incl. Requests), Fabric & Pending Stock, Godown, Embroidery & Khatli, Neck & Dupatta / Production Issue, Cutting, Reports & History, Recycle Bin (restore soft-deleted; permanently delete **eligible** records only — never immutable stock ledger/history), Users & Settings (plus Offline Sync status badge).
 - **Owner:** View Only navigation + **"New Order / Job Card Request"** action. No stock edit, issue, cutting, Recycle Bin restore, or user-management buttons. Shows online-required message if offline.

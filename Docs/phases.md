@@ -8,7 +8,7 @@
 ## Phase 0 — Baseline Audit & Documentation Alignment
 - [x] Inspect repository and existing prototype stack (Express + SQLite + React 18 + Vite).
 - [x] Audit and align all six docs (`PRD.md`, `architecture.md`, `rules.md`, `phases.md`, `design.md`, `memory.md`) to confirmed decisions.
-- [x] Resolve blocking Phase 0 decisions required before Phase 1 foundation work (Supabase PostgreSQL only / no SQLite migration, preserve `data/kurti_factory.db*`; Supabase Auth mobile + password, Admin-only account creation, mobile OTP password reset; Recycle Bin restore/delete/immutable ledger rules; lint tooling deferred).
+- [x] Resolve blocking Phase 0 decisions required before Phase 1 foundation work (Supabase PostgreSQL only / no SQLite migration, preserve `data/kurti_factory.db*`; Supabase Auth mobile + password, Admin-only account creation & password reset, **no OTP — ever**; Recycle Bin restore/delete/immutable ledger rules; lint tooling deferred).
 - [x] Confirm build and isolated test scripts (`npm run build` passed, `npm test` 8/8 passed on isolated temp DB, `npm run test:e2e` 6/6 passed on isolated temp DB, live DB untouched). *Lint tooling deferred by decision — no ESLint installed in Phase 0.*
 **Done:** Docs are reconciled, existing baseline and build/isolated tests are verified, and Phase 1 blocking decisions are recorded.
 
@@ -20,21 +20,22 @@
 - [x] SQLite data disposition confirmed in Phase 0 (do not migrate; preserve `data/kurti_factory.db*` unchanged; Supabase PostgreSQL only).
 - [x] Supabase Cloud project `bavjqbckftydjpxsemdt` (`PostgreSQL 17.12`) created, linked, client configured (`src/lib/supabaseClient.js`), `.env.example` cleaned to placeholders, and `vercel.json` SPA rewrite added.
 - [x] **Live infra security checks completed:** Verified `Enable sign ups = OFF` (`AUTH_DISABLE_SIGNUP: True`, `AUTH_EXTERNAL_EMAIL: False`), `app_private` unexposed (`406` on both `anon` and `publishable` keys), and `vercel.json` SPA rewrite.
-- [ ] **Deferred / pending before full production use:** Configure SMS/OTP provider & toggle Phone Auth ON in Supabase Dashboard (keeping `enable_signup = false`), seed the single bootstrap `ADMIN` account, set Vercel env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), and deploy live Vercel build once domain is verified.
+- [ ] **Remaining live setup before closing Phase 1:** Approve enabling Phone Auth provider (`external_phone_enabled = true`) while keeping global signup disabled and SMS delivery disabled (exact proposed diff reviewed; **not pushed yet**), deploy `admin-reset-password` Edge Function, seed the single bootstrap `ADMIN` account locally, set Vercel env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), and deploy live Vercel build once domain is verified.
 - [x] Install and configure Material UI (`@mui/material`, `@mui/icons-material`, `@emotion/react`, `@emotion/styled`, `src/app/theme.js`, `<ThemeProvider>`). *Legacy `src/index.css` preserved pending explicit removal approval.*
-- [x] Mobile-number + password login (`authService.js`, `LoginScreen.jsx`, role-aware `AuthGate.jsx`), **no public registration**, and mobile OTP password reset code (`requestPasswordResetOtp` with `shouldCreateUser: false`, `verifyPasswordResetOtp`, `updatePassword`, `ForgotPasswordScreen.jsx`).
-- [x] Admin-only account creation Edge Function & remediation/fix migrations **applied & deployed on Cloud (`bavjqbckftydjpxsemdt`)**:
+- [x] Mobile-number + password login (`authService.js`, `LoginScreen.jsx`, role-aware `AuthGate.jsx`), **no public registration**, **no OTP — ever** (Forgot Password OTP flow removed; displays `"Password reset માટે Admin નો સંપર્ક કરો."`).
+- [x] Admin-only account creation & password reset Edge Functions and remediation/fix migrations:
   - `20261226130344_phase1_security_remediation.sql` (`rpc_admin_create_profile_with_audit` + `audit_profile_full_name_update`) — **APPLIED & live verified**.
   - `20261226173300_phase1_ledger_trigger_fixes.sql` (fixes negative-delta `ON CONFLICT` bug and cross-table transfer trigger bug caught in live PG 17.12 testing) — **APPLIED & live verified**.
   - `admin-create-user` Edge Function (pure JS `index.js`, `verify_jwt = true`, `ALLOWED_ORIGINS=http://localhost:5173`) — **DEPLOYED (`ACTIVE`, v1)**; **6/6 live HTTPS CORS & JWT checks PASS**.
-- [ ] **Deferred live auth items:** SMS/OTP provider configuration, Phone Auth toggle for live mobile + password login, live bootstrap `ADMIN` creation, and live multi-role Auth JWT tests against PostgREST/Edge Function.
+  - `admin-reset-password` Edge Function (`supabase/functions/admin-reset-password/`, pure JS, active `ADMIN` check, `auth.admin.updateUserById()`, password-free `audit_logs`) — **implemented & unit-tested locally; NOT deployed yet**.
+- [ ] **Remaining live auth items:** Approve & push Phone provider enablement (`disable_signup = true`, SMS provider disabled), deploy `admin-reset-password`, bootstrap single `ADMIN` locally, and run live multi-role Auth JWT tests against PostgREST & both Edge Functions.
 - [x] Roles (`ADMIN`, `OWNER`, `CUTTING_MASTER`), `profiles` table, and deny-by-default **RLS policies** applied to Supabase Cloud (`20261226122531_phase1_foundation.sql`, live verified).
 - [x] Admin user account listing & creation screen (`UsersScreen.jsx`, `userManagementService.js`, `ADMIN`-only nav; `OWNER`/`CUTTING_MASTER` creation only). *Account activation/deactivation and role-edit Edge Functions are deferred.*
 - [x] Core ledger, `ledger_transactions`, `stock_balances`, `v_stock_balances`, `audit_logs`, and immutability triggers applied & **live rollback-safe tested** on PostgreSQL 17.12 (`0` rows left in all 6 tables). Soft-delete (`deleted_at`, `deleted_by`, `delete_reason`) pattern documented for eligible Phase 2–7 tables.
 - [x] Mobile-first responsive MUI navigation shell (`AppBar`, desktop `Drawer`, mobile `BottomNavigation`), role-scoped across `ADMIN`, `OWNER`, and `CUTTING_MASTER` (plus role-gated `ProgramList`/`ProgramDetail` UI).
 - [x] Local automated test suites passing (`auth-profile-tests.js`, `password-reset-tests.js`, `user-management-tests.js`, `ledger-trigger-fixes-tests.js`, isolated SQLite `phase1-tests.js` & `api-e2e-tests.js`).
-- [ ] **Remaining deferred runtime checks:** Live cross-transaction post-commit ledger append test, live Auth JWT multi-role HTTP tests (after bootstrap `ADMIN` + Phone Auth toggle), live SMS/OTP password-reset test, and live Vercel deployment smoke test.
-**Done:** Code foundation, all 3 Cloud migrations (including 2 live PG 17.12 trigger bug fixes), Cloud Auth signup lockdown, `admin-create-user` deployment, and rollback-safe DB security matrix are verified. Phase 1 remains **INCOMPLETE** solely until bootstrap `ADMIN`, Phone Auth/SMS OTP, live Vercel deployment, and live Auth JWT smoke tests are executed.
+- [ ] **Remaining runtime checks:** Live cross-transaction post-commit ledger append test, live Auth JWT multi-role HTTP tests (after Phone Auth enablement + bootstrap `ADMIN`), live `admin-reset-password` Edge Function test after deploy, and live Vercel deployment smoke test.
+**Done:** Code foundation, all 3 Cloud migrations (including 2 live PG 17.12 trigger bug fixes), Cloud signup lockdown, `admin-create-user` deployment, OTP removal, local `admin-reset-password` implementation, and rollback-safe DB security matrix are verified. Phase 1 remains **INCOMPLETE** until Phone Auth enablement, `admin-reset-password` deploy, bootstrap `ADMIN`, live Vercel deployment, and live Auth JWT smoke tests are executed.
 
 ---
 
@@ -142,7 +143,7 @@
 
 ## Key Open Decisions & Prerequisites for Upcoming Phases
 See full list in [Docs/PRD.md](file:///d:/project/Kurti_Factory/Docs/PRD.md#10-open-decisions) and [Docs/memory.md](file:///d:/project/Kurti_Factory/Docs/memory.md#open-decisions).
-- **Phase 1 technical prerequisite (not a business blocker):** Provision Supabase project and configure an SMS/OTP provider for mobile OTP password reset; decide whether to formalize Recycle Bin retention period now or keep configurable.
+- **Phase 1 technical prerequisite (not a business blocker):** Enable Phone/password provider on Supabase Cloud (keeping global signup and SMS delivery disabled), deploy `admin-reset-password`, bootstrap single `ADMIN` locally, and formalize Recycle Bin retention period (or keep configurable).
 - Before Phase 2: Distinct `Program No.` field vs. `Design No.`; Owner request edit/cancel/reject lifecycle; Party master vs. free text.
 - Before Phase 3: Coral + Mal Chanderi PCS-sharing rule; Supplier master vs. free text; extra fabric issue vs. available stock validation.
 - Before Phase 4/7: Vendor field rules; `Ghodi Bhari` / `Astar` applicability (if any).

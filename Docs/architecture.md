@@ -81,7 +81,7 @@ Use only entities actually required after schema review:
 
 ## Authentication, Authorization & RLS
 - **Provider:** Supabase Auth with individual **mobile number + password** login; **no public registration** (disabled in Supabase Auth settings; **only Admin can create user accounts**).
-- **Password reset:** Uses **mobile OTP verification** via Supabase Auth (requires SMS/OTP provider configured during Phase 1 setup; rate-limit OTP requests and verify OTP server-side before allowing password update).
+- **Password reset:** **NO OTP — EVER.** No Phone OTP, SMS OTP, Email OTP, magic-link login, or self-service recovery. **Only an active `ADMIN`** can reset user passwords through the protected server-side `admin-reset-password` Edge Function (`auth.admin.updateUserById()`), logging a password-free `UPDATE` event in `public.audit_logs`.
 - **Roles:** `ADMIN`, `OWNER`, `CUTTING_MASTER`.
 - **RLS Policy Principles:**
   - Deny by default; enable RLS on every exposed table.
@@ -91,7 +91,7 @@ Use only entities actually required after schema review:
 - **Security Requirements:**
   - Privileged Admin actions (creating/disabling Auth users, role assignment) must run via protected server-side/Edge Function endpoints verifying the caller is an active `ADMIN`.
   - **Never** expose Supabase `service_role` credentials in frontend code, Vite env vars (`VITE_*`), or version control. Use only the public `anon` key client-side with strict RLS.
-  - Enforce HTTPS, session validation, OTP rate limiting, and audit logging on auth/account changes.
+  - Enforce HTTPS, session validation, strict `ALLOWED_ORIGINS` CORS allowlists, and password-free audit logging on auth/account changes (including Admin password resets).
 
 ## API / Data Access Strategy
 Target Supabase access uses typed/validated service modules in `src/services/` calling PostgREST (protected by RLS) and PostgreSQL **RPC functions** for atomic multi-step mutations:
