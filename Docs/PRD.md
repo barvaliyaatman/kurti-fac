@@ -39,20 +39,13 @@ All permissions must be enforced on the server/database (Supabase Row Level Secu
 - Cutting-completion workflow
 - Complex accounting/CRM
 
-## 1. Design + Program / Job Card
-- Every Program is tracked separately (e.g., `2005`, `2005-2`, `2005-3`).
-- Stock must **never** be mixed between Programs, even when they share the same base Design Number.
-- Each Program has its own:
-  - Party
-  - Program Date
-  - Colors
-  - Size combinations
-  - Quantities
-  - Notes / Remarks
-- There is **no** manual Design Total PCS field; totals are calculated from Color quantities where applicable.
-- Size combinations are **user-defined**, not hard-coded.
-- One Program can have multiple size combinations.
-- The same size pattern is shared across Colors in a Program, while set quantities can differ by Color.
+## 1. Design + Program / Job Card (Two-Step Form)
+- **Terminology (confirmed):** **Program Number and Design Number are the SAME number** (displayed as **Design Number** throughout the UI; internal DB column `programs.program_code` stays unchanged to keep all foreign keys stable).
+- Every Design is tracked separately (e.g., `2005`, `2005-2`, `2005-3`). Stock must **never** be mixed between Designs.
+- **Step 1 — Basic Details:** Design Number (auto-suffixed on create if duplicate exists — e.g., `2005` → `2005-2` → `2005-3`; if only `2005-2` exists, `2005` remains available; edit preserves the current Design Number), Party Name, Design Date, Length Type (`Long` or `Short`), Remarks (optional). **No manual Total PCS input in Step 1.**
+- **Step 2 — Colors, PCS & Size Combination:** Compact rows containing Color Number (optional), Color Name (required), PCS (independent of size range; positive whole number when entered), reusable **Size Combination** selector (default combinations: `M-XXL`, `M-3XL`, `L-3XL`; quick-create new combination directly from the form or manage/activate/deactivate in Settings; used combinations cannot be deleted), and Add/Remove Color actions. **Total PCS is automatically calculated as the sum of PCS across all Colors.** No individual size-wise PCS entry or automatic size distribution.
+- **Navigation — Design List → Design Detail:** `Design List` shows Design Number, Party Name, Design Date, Total Colors, Received / Pending Colors, Total PCS (when available), and compact Godown summary. Clicking a Design opens its dedicated `Design Detail` page with Design metadata, Size Combinations, Total Colors, derived Total PCS, expandable Color sections (`Color → Fabric Type → Compact Rolls` with traceable Bill / Supplier / Date and zero physical Roll Numbers), and Admin-only Edit / Fabric Entry / Safe Delete (Recycle Bin).
+- **Step 2 — Colors, Sizes & PCS:** Multiple Colors per Design. Each Color has optional Color Number, required Color Name, required Color PCS, selectable sizes (`M`, `L`, `XL`, `XXL`, `3XL`, `4XL`), explicit size-wise PCS (no equal-split guessing; clear mismatch check between Color PCS and size-wise sum), and optional Remarks.
 - Owner can submit an Order/Job Card **request**; it does not affect active production/stock until **Admin approves** it.
 
 *(See Open Decisions for whether a distinct `Program No.` field is stored separately from `Design No.`, and the exact request edit/cancel/reject lifecycle.)*
@@ -79,19 +72,25 @@ All permissions must be enforced on the server/database (Supabase Row Level Secu
 ## 3. Stock Locations & Ledger Rules
 - Stock is tracked separately by **Program → Color → Fabric Type**.
 - Locations include: **Pending Stock**, **Godown**, **Embroidery Pending**, **Khatli Pending**, **Production**, and **Cutting** as required.
-- **Neck** and **Dupatta** are components/purposes, **not** duplicate physical stock buckets.
+- **Neck** and **Dupatta** are separate components inside Godown (`GENERAL`, `NECK`, `DUPATTA`) backed by `stock_balances` — never mixed together. Ordinary fabric enters as `GENERAL` and is explicitly allocated to `NECK` or `DUPATTA` inside Godown before issue.
+- **Meters** (`balance_meter`) and **PCS** (`balance_pcs`) are strictly separate units. Never convert meters into PCS or mix their balances.
 - Use a stock-movement / ledger model. Do not silently overwrite or delete important stock history.
 - Prevent duplicate stock movements and negative balances.
 
 ## 4. Embroidery & Khatli
 ### General Flow
 - **Issue** to Embroidery or Khatli records: Program, Color, Fabric Type, meters, and issue date.
-- **Return** records **return date only**; do **not** ask for returned meters or pieces.
+- **Return** supports partial meter-based returns (Issued / Returned / Outstanding) returning strictly to the matching Godown component (`NECK` → `GODOWN NECK`, `DUPATTA` → `GODOWN DUPATTA`, never `GENERAL`) and matching original destination.
 - **Dupatta** always goes to **Embroidery**.
 - **Neck** can go to **Embroidery** or **Khatli**, depending on the Program/Color.
-- Neck and Dupatta meter quantities are entered **only once per Color**, not once per bill.
-- Additional issues must create **separate history records**.
-- Neck may go to Embroidery, return to Godown, and later go to Khatli.
+- Additional issues create **separate history records**.
+
+### Returned Neck PCS from Embroidery & Handwork Flow (PCS Only)
+- When embroidered Neck pieces return physically, **Admin** records exact **Returned Neck PCS** (e.g., `102 PCS` received increases Godown Neck PCS stock by exact `102 PCS`), independently of meter returns and with zero meter-to-PCS conversion.
+- **Handwork** applies strictly to **NECK PCS only** (no Dupatta, no meters):
+  `Godown (Neck PCS) → Handwork Vendor → Godown (Neck PCS)`.
+- Direct Embroidery → Handwork transfer is **not** allowed.
+- Partial Handwork receives are supported (`Pending = Issued - Received`).
 
 ### Special Neck-to-Khatli Flow (PCS Tracking)
 - Record Program, Color, PCS issued, and issue date.
@@ -102,10 +101,10 @@ All permissions must be enforced on the server/database (Supabase Row Level Secu
 - **No** size-wise PCS tracking.
 
 ## 5. Combined Neck + Dupatta Production Issue
-- Once **both** Neck (from Embroidery or Khatli) and Dupatta (from Embroidery) are back in Godown, **Admin** can select the Program/Design and mark both out of Godown for **Production** together.
-- No additional meter or PCS entry is required for this combined handoff.
-- Record date, user, and history.
-- This is **only a Production handoff record**, not a full Stitching or Finishing workflow.
+- **Work Return Receipts vs. Production Issue:** Actual returned **Neck PCS** (from Embroidery/Handwork) and **Dupatta PCS** (from Embroidery) are first received back into Godown as separate PCS balances. Production Issue does **not** recount or convert meters into PCS.
+- Once **both** Neck PCS and Dupatta PCS are available in Godown for the selected Program/Color, **Admin** issues **both together** in ONE atomic Production Issue transaction directly to **`CUTTING`** (`GODOWN → CUTTING`; never routed through `PRODUCTION`).
+- Neck-only or Dupatta-only Production Issues are not allowed; direct Embroidery → Cutting and Handwork → Cutting transfers are not allowed.
+- Cutting Master can view issued Production records read-only. This is a handoff record only (no Stitching/Finishing workflow).
 
 ## 6. Cutting Management
 - **Admin** issues fabric from Godown for Cutting.
@@ -116,6 +115,7 @@ All permissions must be enforced on the server/database (Supabase Row Level Secu
 - Record only the issued quantity / stock movement as required by the workflow.
 - Once issued, it is **no longer Godown stock**.
 - **Cutting Master** can view relevant cutting information and readiness, but **cannot** change stock or issue cutting.
+- **Cutting Stock View (Read-Only):** Displays actual `CUTTING` stock balances from `stock_balances` grouped by Program/Design → Color with separate `Neck Available PCS` and `Dupatta Available PCS`, exact Program search, Color filter, and Production Issue history. Strictly read-only for `ADMIN`, `OWNER`, and `CUTTING_MASTER` (no stock creation, edits, or Cutting Completion/Consumption in initial release).
 - Do **not** introduce a cutting-completion workflow in the initial release.
 
 ## 7. Dashboard, Search, Reports, History & Recycle Bin

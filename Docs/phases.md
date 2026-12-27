@@ -41,9 +41,10 @@
 ---
 
 ## Phase 2 — Design + Program / Job Card & Owner Requests
-- [ ] Separate Program records (e.g., `2005`, `2005-2`, `2005-3`) with strict stock isolation.
-- [ ] Fields: Party, Program Date, Colors, user-defined size combinations (multiple per Program; shared pattern across Colors, Color-specific set quantities), notes/remarks.
-- [ ] Automatic total calculation (no manual Design Total PCS field).
+- [x] **Design-Based Two-Step Program Form (`20261227073000` & `20261227080000` applied live):** Unified **Design Number** UI terminology (internal `program_code` / `program_id` preserved), Step 1 (`Design Number` with DB advisory-lock auto-suffixing on create, `Party Name`, `Design Date`, `Length Type` Long/Short, optional `Remarks`; manual Total PCS removed).
+- [x] **Reusable Size Combination Management (`20261227090000` applied live):** Step 2 uses compact Color rows (`Color No.`, `Color Name`, `PCS`, reusable `Size Combination` selector + inline quick-create dialog), defaults `M-XXL`, `M-3XL`, `L-3XL`, Admin **Settings → Size Combinations** screen (create/edit/activate/deactivate; delete blocked when used), and automatic `Total PCS = SUM(color_pcs)`. Legacy `program_color_sizes` preserved read-only.
+- [x] **Design List & Dedicated Design Detail (`20261227100000` soft-delete/Recycle Bin applied live):** `Design List → Design Detail → Color → Fabric Type → Compact Rolls` with Color/Rec/Pend counts, derived Total PCS, Godown summary, traceable Bill/Supplier/Date sources, and Admin-only safe Delete & Recycle Bin Restore (20/20 Supabase migrations synchronized).
+- [x] Automatic total calculation (no manual Design Total PCS field).
 - [ ] Add Color later; edit/history tracking with old/new values, reason, user, timestamp.
 - [ ] Owner **Order/Job Card request** creation; Admin **approve** workflow before Program becomes active.
 - [ ] Cutting Master read-only view of relevant Job Cards.

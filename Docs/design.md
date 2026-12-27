@@ -57,7 +57,7 @@ Show only controls authorized for the logged-in role (and never rely on hiding U
 *(Do not include navigation items for excluded modules: Stitching, Finishing, Press, Packing, Dispatch, Attendance, or Salary.)*
 
 ## Layout Patterns
-- **Main lists are Program/Design-wise** (never mix separate Programs such as `2005` and `2005-2` together):
+- **Main lists are Design-wise** (Program Number = Design Number; displayed as **Design Number** across forms, tables, filters, and selectors; never mix `2005` and `2005-2`):
   ```text
   2005   — Party A — 3 Colors — Partial Ready
   2005-2 — Party B — 2 Colors — In Godown
@@ -68,6 +68,7 @@ Show only controls authorized for the logged-in role (and never rely on hiding U
 
 ## Forms & Quantity Display
 - Group fields logically; never ask for data that is not known yet (e.g., no manual Design Total PCS field; no returned meters/PCS on general Embroidery/Khatli returns; no extra meter/PCS entry on Combined Neck + Dupatta Production Issue; no size-wise PCS on Neck-to-Khatli flow; no roll numbers; no placeholder Fabric Types).
+- Navigation hierarchy for Designs: **Design List → Design Detail → Color (expandable) → Fabric Type → Compact Rolls** (showing traceable Bill / Supplier / Date source lines without physical Roll Numbers). Godown Stock Dashboard follows **Design → Color → Fabric Source → optional Rolls** with separate Neck & Dupatta stock flow.
 - Clear inline meter/PCS blocks:
   - Fabric Receipt: Multiple meter lines → auto-calculated Total Meters.
   - Neck-to-Khatli PCS: `Issued`, `Returned`, `Pending (Issued - Returned)`.

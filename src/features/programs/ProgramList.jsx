@@ -1,461 +1,642 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Search,
-  Filter,
-  Plus,
-  Calendar,
-  Layers,
-  Eye,
-  Edit,
-  Trash2,
-  RefreshCw,
-  FolderOpen,
-  X,
-} from 'lucide-react';
-import { api } from '../../services/api';
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Grid,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import RestoreFromTrashOutlinedIcon from '@mui/icons-material/RestoreFromTrashOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import defaultColorService from '../../services/colorService.js';
+import defaultGodownService from '../../services/godownService.js';
+import defaultProgramService, {
+  buildDesignListSummaries,
+  filterPrograms,
+} from '../../services/programService.js';
+import DeleteDesignDialog from './DeleteDesignDialog.jsx';
+
+const FIELD_SX = {
+  '& .MuiInputLabel-root': {
+    textTransform: 'none',
+    letterSpacing: 'normal',
+    marginBottom: 0,
+    fontSize: '0.8125rem',
+    fontWeight: 500,
+  },
+  '& .MuiOutlinedInput-root': { backgroundColor: '#ffffff' },
+  '& .MuiOutlinedInput-input, & .MuiOutlinedInput-input:focus': {
+    border: 'none',
+    boxShadow: 'none',
+    backgroundColor: 'transparent',
+    padding: '8px 12px',
+  },
+};
+
+function statusChipProps(status) {
+  return status === 'CLOSED'
+    ? { label: 'Closed', color: 'default' }
+    : { label: 'Active', color: 'success' };
+}
+
+/**
+ * Supabase-backed Program Master List.
+ * - Strictly separates 2005, 2005-2, and 2005-3 (exact Program Number search).
+ * - ADMIN: create & edit Programs.
+ * - OWNER & CUTTING_MASTER: read-only access.
+ */
+function formatMeters(val) {
+  return `${Number(val || 0).toFixed(2)} m`;
+}
+
+function formatGodownCompact(gs) {
+  if (!gs || !gs.has_stock) return 'No stock';
+  const parts = [];
+  if (gs.general_meters > 0) parts.push(`Gen ${gs.general_meters.toFixed(0)}m`);
+  if (gs.neck_meters > 0) parts.push(`Neck ${gs.neck_meters.toFixed(0)}m`);
+  if (gs.dupatta_meters > 0) parts.push(`Dup ${gs.dupatta_meters.toFixed(0)}m`);
+  if (gs.neck_pcs > 0) parts.push(`N:${gs.neck_pcs}pcs`);
+  if (gs.dupatta_pcs > 0) parts.push(`D:${gs.dupatta_pcs}pcs`);
+  return parts.join(' · ') || 'No stock';
+}
 
 export default function ProgramList({
+  role = null,
   canManagePrograms = false,
   onSelectProgram,
   onNewProgram,
   onEditProgram,
+  onProgramsChanged,
+  service = defaultProgramService,
+  colorService = defaultColorService,
+  godownService = defaultGodownService,
+  refreshKey = 0,
 }) {
+  const canViewGodown = role === 'ADMIN' || role === 'OWNER' || canManagePrograms;
+
   const [programs, setPrograms] = useState([]);
+  const [programColors, setProgramColors] = useState([]);
+  const [godownRows, setGodownRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState('');
 
-  // Search & Filter state
-  const [search, setSearch] = useState('');
-  const [partyFilter, setPartyFilter] = useState('');
-  const [dateFilter, setDateFilter] = useState('');
+  const [exactProgramCode, setExactProgramCode] = useState('');
+  const [partyName, setPartyName] = useState('');
+  const [status, setStatus] = useState('ALL');
 
-  const fetchPrograms = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const res = await api.getPrograms({
-        search: search.trim() || undefined,
-        party: partyFilter.trim() || undefined,
-        date: dateFilter.trim() || undefined,
-      });
-      setPrograms(res.data || []);
-    } catch (err) {
-      setError(err.message || 'Failed to fetch programs');
-    } finally {
-      setLoading(false);
+  // Admin-only soft-delete & Recycle Bin
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showRecycleBin, setShowRecycleBin] = useState(false);
+  const [deletedPrograms, setDeletedPrograms] = useState([]);
+  const [recycleError, setRecycleError] = useState('');
+  const [recycleLoading, setRecycleLoading] = useState(false);
+  const [restoringId, setRestoringId] = useState('');
+
+  const loadPrograms = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const [progRes, colRes, stockRes] = await Promise.all([
+      service.listPrograms(),
+      colorService.listAllProgramColors(),
+      canViewGodown ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    if (progRes.error) {
+      setPrograms([]);
+      setError(progRes.error.message || 'Unable to load Designs.');
+    } else {
+      setPrograms(progRes.data || []);
     }
-  };
+    setProgramColors(colRes?.error ? [] : (colRes?.data || []));
+    setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
+    setLoading(false);
+  }, [service, colorService, godownService, canViewGodown]);
+
+  const loadRecycleBin = useCallback(async () => {
+    if (!canManagePrograms) return;
+    setRecycleLoading(true);
+    setRecycleError('');
+    const res = await service.listDeletedPrograms();
+    if (res.error) {
+      setDeletedPrograms([]);
+      setRecycleError(res.error.message || 'Unable to load Recycle Bin.');
+    } else {
+      setDeletedPrograms(res.data || []);
+    }
+    setRecycleLoading(false);
+  }, [canManagePrograms, service]);
 
   useEffect(() => {
-    fetchPrograms();
-  }, [search, partyFilter, dateFilter]);
+    loadPrograms();
+  }, [loadPrograms, refreshKey]);
 
-  const handleDelete = async (id, designNo, e) => {
-    e.stopPropagation();
-    if (!canManagePrograms) return;
-    if (!window.confirm(`Are you sure you want to delete Design ${designNo}?`)) return;
+  useEffect(() => {
+    if (showRecycleBin && canManagePrograms) {
+      loadRecycleBin();
+    }
+  }, [showRecycleBin, canManagePrograms, loadRecycleBin, refreshKey]);
 
+  const handleRestore = async (prog) => {
+    if (restoringId) return;
+    setRestoringId(prog.id);
+    setRecycleError('');
+    setFeedback('');
     try {
-      await api.deleteProgram(id);
-      fetchPrograms();
-    } catch (err) {
-      alert(err.message || 'Failed to delete program');
+      const res = await service.restoreProgram(prog.id);
+      if (!res.success) {
+        setRecycleError(res.error || 'Unable to restore Design.');
+        return;
+      }
+      setFeedback(`Restored Design "${prog.program_code}" from Recycle Bin.`);
+      await Promise.all([loadPrograms(), loadRecycleBin()]);
+      onProgramsChanged?.();
+    } finally {
+      setRestoringId('');
     }
   };
 
-  const handleClearFilters = () => {
-    setSearch('');
-    setPartyFilter('');
-    setDateFilter('');
-  };
+  const summarizedPrograms = useMemo(
+    () => buildDesignListSummaries({ programs, programColors, godownRows }),
+    [programs, programColors, godownRows]
+  );
 
-  const hasFilters = Boolean(search || partyFilter || dateFilter);
+  const filtered = useMemo(
+    () => filterPrograms(summarizedPrograms, { exactProgramCode, partyName, status }),
+    [summarizedPrograms, exactProgramCode, partyName, status]
+  );
 
-  // Stats calculation
-  const totalPrograms = programs.length;
-  const totalPcsAll = programs.reduce((acc, p) => acc + (p.total_pcs || 0), 0);
+  const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL');
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', paddingBottom: 60 }}>
-      {/* Top Header & Action */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 14,
-          flexWrap: 'wrap',
-          gap: 10,
-        }}
+    <Box sx={{ maxWidth: 1000, mx: 'auto', pb: 12 }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={2}
+        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 3 }}
       >
-        <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700 }}>Designs & Programs</h1>
-          <p style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-            Production plans, color breakdowns, and fabric receipts.
-          </p>
-        </div>
+        <Box>
+          <Typography variant="h3" component="h1" color="text.primary">
+            Designs
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Each Design Number (e.g., 2005, 2005-2, 2005-3) is managed separately in Supabase.
+          </Typography>
+        </Box>
 
-        {canManagePrograms && typeof onNewProgram === 'function' && (
-          <button className="btn-primary" onClick={onNewProgram}>
-            <Plus size={16} />
-            <span>New Program</span>
-          </button>
-        )}
-      </div>
-
-      {/* Quick Summary Pill Bar */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: 8,
-          marginBottom: 14,
-        }}
-      >
-        <div className="card" style={{ padding: '8px 12px' }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)' }}>
-            PROGRAMS
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-primary)' }}>
-            {totalPrograms}
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: '8px 12px' }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-muted)' }}>
-            TOTAL PLANNED PCS
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-text-main)' }}>
-            {totalPcsAll}
-          </div>
-        </div>
-      </div>
-
-      {/* Filter / Search Bar */}
-      <div
-        className="card"
-        style={{
-          padding: 10,
-          marginBottom: 14,
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 8,
-          alignItems: 'center',
-        }}
-      >
-        <div style={{ flex: '2 1 180px', position: 'relative' }}>
-          <input
-            type="text"
-            placeholder="Search Design No, Party, Remarks..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: 30, fontSize: 13 }}
-          />
-          <Search
-            size={14}
-            color="var(--color-text-muted)"
-            style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
-          />
-        </div>
-
-        <div style={{ flex: '1 1 130px' }}>
-          <input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            style={{ fontSize: 13, padding: '7px 8px' }}
-          />
-        </div>
-
-        {hasFilters && (
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={handleClearFilters}
-            style={{ fontSize: 12 }}
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Chip size="small" label={`${filtered.length} design(s)`} variant="outlined" />
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={loadPrograms}
+            disabled={loading}
+            sx={{ borderColor: 'divider', minHeight: 36 }}
           >
-            <X size={13} />
-            <span>Clear</span>
-          </button>
-        )}
+            Refresh
+          </Button>
+          {canManagePrograms && (
+            <Button
+              size="small"
+              variant={showRecycleBin ? 'contained' : 'outlined'}
+              color={showRecycleBin ? 'warning' : 'inherit'}
+              startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
+              onClick={() => setShowRecycleBin((prev) => !prev)}
+              sx={{ borderColor: 'divider', minHeight: 36 }}
+            >
+              Recycle Bin
+            </Button>
+          )}
+          {canManagePrograms && typeof onNewProgram === 'function' && (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<AddOutlinedIcon fontSize="small" />}
+              onClick={onNewProgram}
+              sx={{ minHeight: 36 }}
+            >
+              New Design
+            </Button>
+          )}
+        </Stack>
+      </Stack>
 
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
-          onClick={fetchPrograms}
-          disabled={loading}
-          style={{ padding: '7px 9px' }}
-          title="Refresh"
-        >
-          <RefreshCw size={13} className={loading ? 'spinner spinner-dark' : ''} />
-        </button>
-      </div>
+      {feedback && (
+        <Alert severity="success" onClose={() => setFeedback('')} sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
+          {feedback}
+        </Alert>
+      )}
+
+      {showRecycleBin && canManagePrograms && (
+        <Card variant="outlined" sx={{ mb: 3, borderLeft: '3px solid', borderLeftColor: 'warning.main' }}>
+          <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+              <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                Recycle Bin — Soft-Deleted Designs
+              </Typography>
+              <Button size="small" color="inherit" onClick={() => setShowRecycleBin(false)}>
+                Close
+              </Button>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+              Permanent deletion is disabled here. Restore a Design to make it active again.
+            </Typography>
+            {recycleError && (
+              <Alert severity="error" sx={{ mb: 1.5, fontSize: '0.8125rem' }}>
+                {recycleError}
+              </Alert>
+            )}
+            {recycleLoading ? (
+              <Box sx={{ py: 3, textAlign: 'center' }}><CircularProgress size={20} /></Box>
+            ) : deletedPrograms.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">Recycle Bin is empty.</Typography>
+            ) : (
+              <Stack spacing={1}>
+                {deletedPrograms.map((dp) => (
+                  <Stack
+                    key={dp.id}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    sx={{
+                      p: 1.5,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: '8px',
+                      justifyContent: 'space-between',
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      gap: 1,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        Design {dp.program_code} · {dp.party_name || 'No Party'}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Reason: {dp.delete_reason || '—'}
+                      </Typography>
+                    </Box>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="success"
+                      startIcon={<RestoreFromTrashOutlinedIcon fontSize="small" />}
+                      onClick={() => handleRestore(dp)}
+                      disabled={restoringId === dp.id}
+                    >
+                      {restoringId === dp.id ? 'Restoring...' : 'Restore'}
+                    </Button>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {error && (
-        <div
-          style={{
-            padding: '10px 14px',
-            backgroundColor: 'var(--color-error-light)',
-            color: 'var(--color-error)',
-            borderRadius: 'var(--radius-md)',
-            marginBottom: 14,
-            fontSize: 13,
-          }}
+        <Alert
+          severity="error"
+          role="alert"
+          action={<Button color="inherit" size="small" onClick={loadPrograms}>Retry</Button>}
+          sx={{ mb: 3, fontSize: '0.8125rem' }}
         >
           {error}
-        </div>
+        </Alert>
       )}
 
-      {/* Content Area */}
-      {loading && programs.length === 0 ? (
-        <div style={{ padding: 40, textAlign: 'center' }}>
-          <div className="spinner spinner-dark" style={{ width: 24, height: 24, margin: '0 auto 12px' }} />
-          <p style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>Loading programs...</p>
-        </div>
-      ) : programs.length === 0 ? (
-        <div
-          className="card"
-          style={{
-            padding: '40px 20px',
-            textAlign: 'center',
-            backgroundColor: 'var(--color-surface)',
-          }}
-        >
-          <FolderOpen size={36} color="var(--color-text-muted)" style={{ margin: '0 auto 10px' }} />
-          <h3 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>No Programs Found</h3>
-          <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
-            {hasFilters
-              ? 'No design matched your search/filter criteria.'
-              : canManagePrograms
-                ? 'Create your first Design & Program to start production planning.'
-                : 'No Design & Program records are available yet.'}
-          </p>
-          {hasFilters ? (
-            <button className="btn-secondary" onClick={handleClearFilters}>
-              Clear Filters
-            </button>
-          ) : (
-            canManagePrograms && typeof onNewProgram === 'function' && (
-              <button className="btn-primary" onClick={onNewProgram}>
-                <Plus size={15} />
-                <span>Create New Program</span>
-              </button>
-            )
-          )}
-        </div>
-      ) : (
-        <>
-          {/* Mobile View: Compact Cards (Hidden on md screens via CSS media query) */}
-          <div className="mobile-list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {programs.map((p) => (
-              <div
-                key={p.id}
-                className="card program-mobile-card"
-                onClick={() => onSelectProgram(p.id)}
-                style={{
-                  cursor: 'pointer',
-                  padding: 12,
-                  transition: 'border-color 0.15s ease',
-                }}
+      {/* Search & Filter Bar (Exact Program Number Match) */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+          <Grid container spacing={2} sx={{ alignItems: 'center' }}>
+            <Grid size={{ xs: 6, sm: 4 }}>
+              <TextField
+                id="program-search-exact"
+                label="Exact Design No."
+                size="small"
+                fullWidth
+                placeholder="e.g., 2005-2"
+                value={exactProgramCode}
+                onChange={(e) => setExactProgramCode(e.target.value)}
+                sx={FIELD_SX}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 6, sm: 4 }}>
+              <TextField
+                id="program-filter-party"
+                label="Party Name"
+                size="small"
+                fullWidth
+                value={partyName}
+                onChange={(e) => setPartyName(e.target.value)}
+                sx={FIELD_SX}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 8, sm: 3 }}>
+              <TextField
+                id="program-filter-status"
+                label="Status"
+                select
+                size="small"
+                fullWidth
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                sx={FIELD_SX}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                  <div>
-                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--color-text-main)' }}>
-                      Design {p.design_no}
-                    </span>
-                    {p.party_name && (
-                      <span
-                        style={{
-                          fontSize: 12,
-                          color: 'var(--color-text-muted)',
-                          marginLeft: 8,
-                          fontWeight: 500,
-                        }}
-                      >
-                        • {p.party_name}
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`badge badge-${(p.status || 'ACTIVE').toLowerCase()}`}
-                    style={{ fontSize: 10, padding: '2px 6px' }}
-                  >
-                    {p.status}
-                  </span>
-                </div>
+                <MenuItem value="ALL">All</MenuItem>
+                <MenuItem value="ACTIVE">Active</MenuItem>
+                <MenuItem value="CLOSED">Closed</MenuItem>
+              </TextField>
+            </Grid>
 
-                {/* Color swatches & Count */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <div style={{ display: 'flex', gap: 3 }}>
-                    {(p.colors || []).slice(0, 5).map((c) => (
-                      <span
-                        key={c.id}
-                        style={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: '50%',
-                          backgroundColor: c.color_value || '#3B82F6',
-                          display: 'inline-block',
-                          border: '1px solid rgba(0,0,0,0.1)',
-                        }}
-                        title={`${c.color_name} (${c.pcs} pcs)`}
-                      />
-                    ))}
-                  </div>
-                  <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                    {p.colors_count} Color{p.colors_count !== 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                {/* Bottom line: Total PCS & Date */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderTop: '1px solid var(--color-surface-muted)',
-                    paddingTop: 8,
-                    fontSize: 12,
+            <Grid size={{ xs: 4, sm: 1 }}>
+              {hasFilters && (
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={() => {
+                    setExactProgramCode('');
+                    setPartyName('');
+                    setStatus('ALL');
                   }}
+                  sx={{ minHeight: 36, width: '100%' }}
                 >
-                  <span style={{ fontWeight: 700, color: 'var(--color-primary)', fontSize: 14 }}>
-                    {p.total_pcs} PCS
-                  </span>
-                  <span style={{ color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <Calendar size={12} />
-                    {p.program_date}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+                  Clear
+                </Button>
+              )}
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
 
-          {/* Desktop View: Full Compact Table */}
-          <div className="desktop-table table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>Design No.</th>
-                  <th>Date</th>
-                  <th>Party</th>
-                  <th>Colors</th>
-                  <th style={{ textAlign: 'right' }}>Total PCS</th>
-                  <th style={{ textAlign: 'right' }}>Fabric Meter</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'center', width: 110 }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {programs.map((p) => (
-                  <tr
-                    key={p.id}
-                    onClick={() => onSelectProgram(p.id)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td style={{ fontWeight: 700, color: 'var(--color-text-main)' }}>
-                      Design {p.design_no}
-                    </td>
-                    <td>{p.program_date}</td>
-                    <td style={{ color: p.party_name ? 'var(--color-text-main)' : 'var(--color-text-muted)' }}>
-                      {p.party_name || '—'}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <div style={{ display: 'flex', gap: 3 }}>
-                          {(p.colors || []).map((c) => (
-                            <span
-                              key={c.id}
-                              style={{
-                                width: 12,
-                                height: 12,
-                                borderRadius: '50%',
-                                backgroundColor: c.color_value || '#3B82F6',
-                                display: 'inline-block',
-                                border: '1px solid rgba(0,0,0,0.1)',
-                              }}
-                              title={`${c.color_name} (${c.pcs} pcs)`}
-                            />
-                          ))}
-                        </div>
-                        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                          ({p.colors_count})
-                        </span>
-                      </div>
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-primary)' }}>
-                      {p.total_pcs} PCS
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 500 }}>
-                      {p.total_fabric_meter.toFixed(2)} m
-                    </td>
-                    <td>
-                      <span className={`badge badge-${(p.status || 'ACTIVE').toLowerCase()}`}>
-                        {p.status}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <div
-                        style={{ display: 'flex', justifyContent: 'center', gap: 4 }}
-                        onClick={(e) => e.stopPropagation()}
+      {loading ? (
+        <Box role="status" sx={{ py: 10, textAlign: 'center' }}>
+          <CircularProgress size={28} />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            Loading Programs...
+          </Typography>
+        </Box>
+      ) : !error && filtered.length === 0 ? (
+        <Card>
+          <CardContent sx={{ py: 8, textAlign: 'center' }}>
+            <Typography variant="h4" sx={{ mb: 1 }}>
+              No Designs Found
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: canManagePrograms ? 3 : 0 }}>
+              {programs.length === 0
+                ? 'No Designs have been created in Supabase yet.'
+                : 'No Design matches the exact Design Number / filter criteria.'}
+            </Typography>
+            {canManagePrograms && programs.length === 0 && typeof onNewProgram === 'function' && (
+              <Button
+                variant="contained"
+                startIcon={<AddOutlinedIcon fontSize="small" />}
+                onClick={onNewProgram}
+              >
+                New Design
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : filtered.length > 0 ? (
+        <>
+          {/* Mobile compact rows */}
+          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
+            {filtered.map((p) => {
+              const chip = statusChipProps(p.status);
+              return (
+                <Card
+                  key={p.id}
+                  onClick={() => onSelectProgram?.(p.id)}
+                  sx={{ cursor: 'pointer' }}
+                >
+                  <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                      <Box>
+                        <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                          Design {p.program_code}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                          {p.party_name || 'No Party'} · {p.program_date || '—'}
+                          {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
+                        </Typography>
+                        <Typography variant="caption" color="text.primary" sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}>
+                          Colors: {p.total_colors}
+                          {canViewGodown ? ` (${p.received_colors} rec / ${p.pending_colors} pend)` : ''}
+                          {p.total_pcs !== null && p.total_pcs !== undefined ? ` · Total: ${p.total_pcs} PCS` : ''}
+                        </Typography>
+                        {canViewGodown && (
+                          <Typography variant="caption" color={p.godown_summary?.has_stock ? 'primary.main' : 'text.secondary'} sx={{ display: 'block' }}>
+                            Godown: {formatGodownCompact(p.godown_summary)}
+                          </Typography>
+                        )}
+                        {p.notes && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                            {p.notes}
+                          </Typography>
+                        )}
+                      </Box>
+                      <Chip size="small" label={chip.label} color={chip.color} variant="outlined" />
+                    </Stack>
+
+                    <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="inherit"
+                        startIcon={<VisibilityOutlinedIcon fontSize="small" />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectProgram?.(p.id);
+                        }}
+                        sx={{ borderColor: 'divider', flex: 1, minHeight: 36 }}
                       >
-                        <button
-                          className="btn-secondary btn-sm"
-                          onClick={() => onSelectProgram(p.id)}
-                          title="View Details"
-                          style={{ padding: '4px 6px' }}
+                        View
+                      </Button>
+                      {canManagePrograms && typeof onEditProgram === 'function' && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<EditOutlinedIcon fontSize="small" />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditProgram(p.id);
+                          }}
+                          sx={{ flex: 1, minHeight: 36 }}
                         >
-                          <Eye size={13} />
-                        </button>
-                        {canManagePrograms && typeof onEditProgram === 'function' && (
-                          <button
-                            className="btn-secondary btn-sm"
-                            onClick={() => onEditProgram(p.id)}
-                            title="Edit Program"
-                            style={{ padding: '4px 6px' }}
-                          >
-                            <Edit size={13} />
-                          </button>
-                        )}
-                        {canManagePrograms && (
-                          <button
-                            className="btn-danger btn-sm"
-                            onClick={(e) => handleDelete(p.id, p.design_no, e)}
-                            title="Delete Program"
-                            style={{ padding: '4px 6px' }}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+                          Edit
+                        </Button>
+                      )}
+                      {canManagePrograms && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="error"
+                          startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(p);
+                          }}
+                          sx={{ minHeight: 36 }}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </Stack>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </Stack>
 
-      {/* Responsive Style Tag for Mobile / Desktop Switching */}
-      <style>{`
-        @media (min-width: 768px) {
-          .mobile-list {
-            display: none !important;
-          }
-          .desktop-table {
-            display: block !important;
-          }
-        }
-        @media (max-width: 767px) {
-          .mobile-list {
-            display: flex !important;
-          }
-          .desktop-table {
-            display: none !important;
-          }
-        }
-      `}</style>
-    </div>
+          {/* Desktop compact table */}
+          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Design No.</TableCell>
+                    <TableCell>Party Name</TableCell>
+                    <TableCell>Date</TableCell>
+                    <TableCell align="center">Colors</TableCell>
+                    {canViewGodown && <TableCell>Rec / Pend</TableCell>}
+                    <TableCell align="right">Total PCS</TableCell>
+                    {canViewGodown && <TableCell>Godown Stock</TableCell>}
+                    <TableCell>Status</TableCell>
+                    <TableCell align="right">Actions</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {filtered.map((p) => {
+                    const chip = statusChipProps(p.status);
+                    return (
+                      <TableRow
+                        key={p.id}
+                        hover
+                        onClick={() => onSelectProgram?.(p.id)}
+                        sx={{ cursor: 'pointer' }}
+                      >
+                        <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          {p.program_code}
+                        </TableCell>
+                        <TableCell>{p.party_name || '—'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{p.program_date || '—'}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 600 }}>{p.total_colors}</TableCell>
+                        {canViewGodown && (
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <Typography variant="caption" sx={{ fontWeight: 600, color: 'success.main' }}>
+                              {p.received_colors}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary"> / </Typography>
+                            <Typography variant="caption" sx={{ fontWeight: 600, color: p.pending_colors > 0 ? 'warning.main' : 'text.secondary' }}>
+                              {p.pending_colors}
+                            </Typography>
+                          </TableCell>
+                        )}
+                        <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs} PCS` : '—'}
+                        </TableCell>
+                        {canViewGodown && (
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                fontWeight: p.godown_summary?.has_stock ? 600 : 400,
+                                color: p.godown_summary?.has_stock ? 'primary.main' : 'text.secondary',
+                              }}
+                              title={p.godown_summary?.has_stock ? formatMeters(p.godown_summary.total_meters) : ''}
+                            >
+                              {formatGodownCompact(p.godown_summary)}
+                            </Typography>
+                          </TableCell>
+                        )}
+                        <TableCell>
+                          <Chip size="small" label={chip.label} color={chip.color} variant="outlined" />
+                        </TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="inherit"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectProgram?.(p.id);
+                              }}
+                              sx={{ borderColor: 'divider', minHeight: 32 }}
+                            >
+                              View
+                            </Button>
+                            {canManagePrograms && typeof onEditProgram === 'function' && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onEditProgram(p.id);
+                                }}
+                                sx={{ minHeight: 32 }}
+                              >
+                                Edit
+                              </Button>
+                            )}
+                            {canManagePrograms && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleteTarget(p);
+                                }}
+                                sx={{ minHeight: 32 }}
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Card>
+        </>
+      ) : null}
+
+      <DeleteDesignDialog
+        open={Boolean(deleteTarget)}
+        program={deleteTarget}
+        service={service}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={async (deleted) => {
+          setFeedback(`Design "${deleted?.program_code || ''}" moved to Recycle Bin.`);
+          await loadPrograms();
+          if (showRecycleBin) await loadRecycleBin();
+          onProgramsChanged?.();
+        }}
+      />
+    </Box>
   );
 }
-

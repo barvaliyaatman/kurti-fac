@@ -15,7 +15,18 @@
     "test:auth": "node tests/auth-profile-tests.js",
     "test:reset": "node tests/password-reset-tests.js",
     "test:users": "node tests/user-management-tests.js",
-    "test:ledger-sql": "node tests/ledger-trigger-fixes-tests.js"
+    "test:ledger-sql": "node tests/ledger-trigger-fixes-tests.js",
+    "test:fabric": "node tests/fabric-entry-tests.js",
+    "test:programs": "node tests/program-management-tests.js",
+    "test:colors": "node tests/program-colors-tests.js",
+    "test:godown": "node tests/godown-stock-tests.js",
+    "test:allocation": "node tests/material-allocation-tests.js",
+    "test:neck-dupatta": "node tests/neck-dupatta-issues-tests.js",
+    "test:returns": "node tests/neck-dupatta-returns-tests.js",
+    "test:handwork": "node tests/handwork-neck-pcs-tests.js",
+    "test:production-issue": "node tests/production-issue-tests.js",
+    "test:cutting-stock": "node tests/cutting-stock-tests.js",
+    "test:design-form": "node tests/design-two-step-program-tests.js"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

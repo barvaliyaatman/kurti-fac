@@ -1,0 +1,426 @@
+import {
+  createSupabaseClient,
+  getSupabaseClient,
+} from '../lib/supabaseClient.js';
+
+export const PROGRAM_COLOR_SELECT =
+  'id, program_id, color_no, color_name, created_by, created_at, updated_at';
+
+/**
+ * Normalizes a color field value (Color Number or Color Name) for duplicate checks.
+ */
+export function normalizeColorKey(raw) {
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+}
+
+/**
+ * Formats a concise display label for a Program Color.
+ */
+export function formatColorLabel(color) {
+  if (!color) return '—';
+  const no = typeof color.color_no === 'string' && color.color_no.trim()
+    ? `#${color.color_no.trim()} `
+    : '';
+  return `${no}${color.color_name || ''}`.trim() || '—';
+}
+
+/**
+ * Enforces Rules 5 & 6 within a SINGLE Program's color list:
+ *  - Rule 5: When Color Number IS present, match by normalized Color Number.
+ *  - Rule 6: When Color Number IS absent, match by normalized Color Name
+ *            against other Colors in the same Program that also lack a Color Number.
+ */
+export function findDuplicateProgramColor(
+  existingColors,
+  { colorNo = '', colorName = '', excludeColorId = null } = {}
+) {
+  const noKey = normalizeColorKey(colorNo);
+  const nameKey = normalizeColorKey(colorName);
+
+  for (const c of existingColors || []) {
+    if (excludeColorId && c.id === excludeColorId) continue;
+    const existingNoKey = normalizeColorKey(c.color_no);
+    const existingNameKey = normalizeColorKey(c.color_name);
+
+    if (noKey) {
+      if (existingNoKey && existingNoKey === noKey) {
+        return {
+          conflict: c,
+          reason: `Color Number "${c.color_no}" already exists in this Program (${c.color_name}).`,
+          field: 'colorNo',
+        };
+      }
+    } else if (!existingNoKey && existingNameKey === nameKey && nameKey) {
+      return {
+        conflict: c,
+        reason: `Color "${c.color_name}" (without Color Number) already exists in this Program.`,
+        field: 'colorName',
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Validates creating or editing a Program Color.
+ * Only Color Name is mandatory; Color Number is optional.
+ */
+export function validateProgramColorInput(
+  { programId, colorNo = '', colorName = '' } = {},
+  { existingColors = [], excludeColorId = null, requireProgramId = true } = {}
+) {
+  const errors = {};
+  const trimmedProgramId = typeof programId === 'string' ? programId.trim() : '';
+  const trimmedNo = typeof colorNo === 'string' ? colorNo.trim() : '';
+  const trimmedName = typeof colorName === 'string' ? colorName.trim() : '';
+
+  if (requireProgramId && !trimmedProgramId) {
+    errors.programId = 'Select a Program first.';
+  }
+  if (!trimmedName) {
+    errors.colorName = 'Color name is required.';
+  } else {
+    const dup = findDuplicateProgramColor(existingColors, {
+      colorNo: trimmedNo,
+      colorName: trimmedName,
+      excludeColorId,
+    });
+    if (dup) {
+      errors[dup.field] = dup.reason;
+    }
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { valid: false, errors, sanitized: null };
+  }
+
+  return {
+    valid: true,
+    errors: {},
+    sanitized: {
+      ...(trimmedProgramId ? { programId: trimmedProgramId } : {}),
+      colorNo: trimmedNo || null,
+      colorName: trimmedName,
+    },
+  };
+}
+
+/**
+ * Computes per-Color receipt counts, bill counts, and total received meters
+ * strictly matched by `program_color_id` (and same `program_id`).
+ */
+export function computeProgramColorStats(colors, receipts) {
+  const receiptsByColorId = new Map();
+  for (const r of receipts || []) {
+    if (!r.program_color_id) continue;
+    if (!receiptsByColorId.has(r.program_color_id)) {
+      receiptsByColorId.set(r.program_color_id, []);
+    }
+    receiptsByColorId.get(r.program_color_id).push(r);
+  }
+
+  return (colors || []).map((c) => {
+    const matched = (receiptsByColorId.get(c.id) || []).filter(
+      (r) => !c.program_id || r.program_id === c.program_id
+    );
+    const totalMeters = matched.reduce((sum, r) => sum + Number(r.meter_qty || 0), 0);
+    const billKeys = new Set(matched.map((r) => `${r.supplier_name}||${r.bill_number}`));
+    return {
+      ...c,
+      receipt_count: matched.length,
+      bill_count: billKeys.size,
+      total_meters: Number(totalMeters.toFixed(3)),
+      receipts: matched,
+    };
+  });
+}
+
+/**
+ * Maps Supabase / PostgREST / network errors for Program Color operations.
+ */
+export function classifyColorError(err) {
+  const code = typeof err?.code === 'string' ? err.code : '';
+  const message = typeof err?.message === 'string' ? err.message : '';
+  const lower = message.toLowerCase();
+
+  if (
+    lower.includes('missing required supabase environment variable') ||
+    lower.includes('invalid vite_supabase_url')
+  ) {
+    return {
+      code: 'CONFIG_ERROR',
+      message: 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+    };
+  }
+
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    code === 'PGRST202' ||
+    (lower.includes('does not exist') && lower.includes('program_colors')) ||
+    lower.includes('could not find the table') ||
+    lower.includes('could not find the function')
+  ) {
+    return {
+      code: 'MIGRATION_PENDING',
+      message:
+        'Program Color tables/functions are not yet applied on Supabase. Apply migration 20261227043500_phase2_program_colors.sql.',
+    };
+  }
+
+  if (code === '23505' || lower.includes('already exists')) {
+    return {
+      code: 'DUPLICATE_COLOR',
+      message: message || 'This Color already exists in the selected Program.',
+    };
+  }
+
+  if (code === '42501' || lower.includes('permission denied') || lower.includes('only an active admin')) {
+    return {
+      code: 'PERMISSION_DENIED',
+      message: 'Only an active Admin can add or edit Program Colors.',
+    };
+  }
+
+  if (err?.name === 'TypeError' || lower.includes('failed to fetch') || lower.includes('network')) {
+    return {
+      code: 'NETWORK_ERROR',
+      message: 'Unable to reach Supabase right now. Check your internet connection and retry.',
+    };
+  }
+
+  return {
+    code: code || 'UNKNOWN_ERROR',
+    message: message || 'Unable to complete the Color operation right now.',
+  };
+}
+
+function normalizeColorRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    program_id: row.program_id,
+    color_no: row.color_no ?? null,
+    color_name: row.color_name ?? '',
+    created_by: row.created_by ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
+/**
+ * Supabase-backed Program Color Master service (zero SQLite).
+ */
+export function createColorService({ client = null, env = null } = {}) {
+  function resolveClient() {
+    if (client) return client;
+    if (env) return createSupabaseClient(env);
+    return getSupabaseClient();
+  }
+
+  async function listAllProgramColors() {
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return { data: [], error: classifyColorError(err) };
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('program_colors')
+        .select(PROGRAM_COLOR_SELECT)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        return { data: [], error: classifyColorError(error) };
+      }
+
+      return {
+        data: (data || []).map(normalizeColorRow).filter(Boolean),
+        error: null,
+      };
+    } catch (err) {
+      return { data: [], error: classifyColorError(err) };
+    }
+  }
+
+  async function listProgramColors(programId) {
+    if (!programId) {
+      return { data: [], error: null };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return { data: [], error: classifyColorError(err) };
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('program_colors')
+        .select(PROGRAM_COLOR_SELECT)
+        .eq('program_id', programId)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        return { data: [], error: classifyColorError(error) };
+      }
+
+      return {
+        data: (data || []).map(normalizeColorRow).filter(Boolean),
+        error: null,
+      };
+    } catch (err) {
+      return { data: [], error: classifyColorError(err) };
+    }
+  }
+
+  async function createProgramColor(input, options = {}) {
+    const validation = validateProgramColorInput(input, options);
+    if (!validation.valid) {
+      return {
+        success: false,
+        fieldErrors: validation.errors,
+        error: 'Please correct the highlighted fields.',
+        data: null,
+      };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyColorError(err).message,
+        data: null,
+      };
+    }
+
+    try {
+      const s = validation.sanitized;
+      const { data, error } = await supabase.rpc('rpc_create_program_color', {
+        p_program_id: s.programId,
+        p_color_name: s.colorName,
+        p_color_no: s.colorNo,
+      });
+
+      if (error) {
+        const classified = classifyColorError(error);
+        return {
+          success: false,
+          fieldErrors: classified.code === 'DUPLICATE_COLOR' ? { colorName: classified.message } : {},
+          error: classified.message,
+          data: null,
+        };
+      }
+
+      return {
+        success: true,
+        fieldErrors: {},
+        error: null,
+        data: normalizeColorRow(data),
+      };
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyColorError(err).message,
+        data: null,
+      };
+    }
+  }
+
+  async function updateProgramColor(colorId, input, options = {}) {
+    if (!colorId) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: 'Color ID is required.',
+        data: null,
+      };
+    }
+
+    const validation = validateProgramColorInput(input, {
+      ...options,
+      excludeColorId: colorId,
+      requireProgramId: false,
+    });
+    if (!validation.valid) {
+      return {
+        success: false,
+        fieldErrors: validation.errors,
+        error: 'Please correct the highlighted fields.',
+        data: null,
+      };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyColorError(err).message,
+        data: null,
+      };
+    }
+
+    try {
+      const s = validation.sanitized;
+      const { data, error } = await supabase.rpc('rpc_update_program_color', {
+        p_color_id: colorId,
+        p_color_name: s.colorName,
+        p_color_no: s.colorNo,
+        p_reason: input?.reason || null,
+      });
+
+      if (error) {
+        const classified = classifyColorError(error);
+        return {
+          success: false,
+          fieldErrors: classified.code === 'DUPLICATE_COLOR' ? { colorName: classified.message } : {},
+          error: classified.message,
+          data: null,
+        };
+      }
+
+      return {
+        success: true,
+        fieldErrors: {},
+        error: null,
+        data: normalizeColorRow(data),
+      };
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyColorError(err).message,
+        data: null,
+      };
+    }
+  }
+
+  return {
+    listAllProgramColors,
+    listProgramColors,
+    createProgramColor,
+    updateProgramColor,
+  };
+}
+
+const defaultColorService = createColorService();
+
+export const listAllProgramColors = defaultColorService.listAllProgramColors;
+export const listProgramColors = defaultColorService.listProgramColors;
+export const createProgramColor = defaultColorService.createProgramColor;
+export const updateProgramColor = defaultColorService.updateProgramColor;
+
+export default defaultColorService;

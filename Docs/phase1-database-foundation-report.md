@@ -86,6 +86,6 @@ Once `supabase/migrations/` is approved, the first migration will create **only*
    - Disable **public signups** (`Enable sign ups = OFF`).
    - Confirm mobile/phone auth + SMS/OTP provider is configured for **mobile OTP password reset**.
 5. Confirm migration execution role is `postgres` (with `BYPASSRLS`) so `SECURITY DEFINER` helpers do not recurse on `public.profiles`.
-6. Test the migration first on an **isolated/branch/local** Supabase database and run permission boundary checks across `anon`, `ADMIN`, `OWNER`, `CUTTING_MASTER`, inactive profile, and missing profile.
+6. Test the migration first on an **isolated/branch/local** Supabase database and run permission boundary checks across `anon`, `ADMIN`, `OWNER`, `CUTTING_MASTER`, inactive profile, andmissing profile.
 7. Seed **only** the single initial bootstrap `ADMIN` account via a protected one-time server/CLI script (never committed, never in frontend code).
 8. Apply to the target Supabase project only after verification and explicit approval.

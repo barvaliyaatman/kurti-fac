@@ -18,13 +18,33 @@ import {
   Typography,
 } from '@mui/material';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
+import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
 import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
+import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import SwapHorizOutlinedIcon from '@mui/icons-material/SwapHorizOutlined';
+import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
 import ProgramDetail from './features/programs/ProgramDetail';
+import CuttingStockScreen from './features/cutting/CuttingStockScreen';
+import FabricEntryScreen from './features/fabric/FabricEntryScreen';
+import PendingStockScreen from './features/fabric/PendingStockScreen';
+import FabricHistoryScreen from './features/fabric/FabricHistoryScreen';
+import GodownScreen from './features/godown/GodownScreen';
+import HandworkScreen from './features/handwork/HandworkScreen';
+import MaterialAllocationScreen from './features/godown/MaterialAllocationScreen';
+import NeckDupattaIssueScreen from './features/neck-dupatta/NeckDupattaIssueScreen';
+import ProductionIssueScreen from './features/neck-dupatta/ProductionIssueScreen';
+import SettingsScreen from './features/settings/SettingsScreen';
 import UsersScreen from './features/users/UsersScreen';
 
 const SIDEBAR_WIDTH = 220;
@@ -39,14 +59,22 @@ function getRoleBadgeLabel(role) {
 // Note: user, profile, and role are passed from AuthGate for read-only context.
 // UI visibility is NOT backend security; actual permissions are enforced by Supabase RLS.
 export default function App({ user, profile, role, onSignOut }) {
-  const [currentView, setCurrentView] = useState('list'); // 'list' | 'new' | 'edit' | 'detail' | 'users'
+  const [currentView, setCurrentView] = useState('list'); // 'list' | 'new' | 'edit' | 'detail' | 'fabric-entry' | 'pending-stock' | 'godown' | 'material-allocation' | 'neck-dupatta' | 'handwork' | 'production-issue' | 'cutting-stock' | 'fabric-history' | 'users'
   const [selectedProgramId, setSelectedProgramId] = useState(null);
+  const [fabricDefaultProgramId, setFabricDefaultProgramId] = useState('');
+  const [programsVersion, setProgramsVersion] = useState(0);
+  const [stockVersion, setStockVersion] = useState(0);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  // Single source of truth for Phase 1 shell & Program UI visibility.
+  const bumpProgramsVersion = () => setProgramsVersion((n) => n + 1);
+  const bumpStockVersion = () => setStockVersion((n) => n + 1);
+
+  // Single source of truth for shell & module UI visibility.
   // Missing or unknown roles default to hiding all create/edit/users navigation.
   const canManagePrograms = role === 'ADMIN';
   const isAdmin = canManagePrograms;
+  const canViewFabric = role === 'ADMIN' || role === 'OWNER';
+  const canViewProductionIssue = role === 'ADMIN' || role === 'OWNER' || role === 'CUTTING_MASTER';
 
   const handleSignOutClick = async () => {
     if (!onSignOut || isSigningOut) return;
@@ -88,10 +116,71 @@ export default function App({ user, profile, role, onSignOut }) {
     setCurrentView('users');
   };
 
+  const navigateToSettings = () => {
+    if (!isAdmin) return;
+    setSelectedProgramId(null);
+    setCurrentView('settings');
+  };
+
+  const navigateToFabricEntry = (defaultProgId = '') => {
+    if (!isAdmin) return;
+    setSelectedProgramId(null);
+    setFabricDefaultProgramId(typeof defaultProgId === 'string' ? defaultProgId : '');
+    setCurrentView('fabric-entry');
+  };
+
+  const navigateToPendingStock = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('pending-stock');
+  };
+
+  const navigateToFabricHistory = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('fabric-history');
+  };
+
+  const navigateToGodown = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('godown');
+  };
+
+  const navigateToMaterialAllocation = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('material-allocation');
+  };
+
+  const navigateToNeckDupatta = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('neck-dupatta');
+  };
+
+  const navigateToHandwork = () => {
+    if (!canViewFabric) return;
+    setSelectedProgramId(null);
+    setCurrentView('handwork');
+  };
+
+  const navigateToProductionIssue = () => {
+    if (!canViewProductionIssue) return;
+    setSelectedProgramId(null);
+    setCurrentView('production-issue');
+  };
+
+  const navigateToCuttingStock = () => {
+    if (!canViewProductionIssue) return;
+    setSelectedProgramId(null);
+    setCurrentView('cutting-stock');
+  };
+
   const navItems = [
     {
       id: 'list',
-      label: 'Programs',
+      label: 'Designs',
       icon: <ListAltOutlinedIcon fontSize="small" />,
       onClick: navigateToList,
       active: currentView === 'list' || currentView === 'detail',
@@ -100,17 +189,99 @@ export default function App({ user, profile, role, onSignOut }) {
       ? [
         {
           id: 'new',
-          label: 'New Program',
+          label: 'New Design',
           icon: <AddBoxOutlinedIcon fontSize="small" />,
           onClick: navigateToNew,
           active: currentView === 'new',
         },
+        {
+          id: 'fabric-entry',
+          label: 'Fabric Entry',
+          icon: <Inventory2OutlinedIcon fontSize="small" />,
+          onClick: navigateToFabricEntry,
+          active: currentView === 'fabric-entry',
+        },
+      ]
+      : []),
+    ...(canViewFabric
+      ? [
+        {
+          id: 'pending-stock',
+          label: 'Pending Stock',
+          icon: <HourglassTopOutlinedIcon fontSize="small" />,
+          onClick: navigateToPendingStock,
+          active: currentView === 'pending-stock',
+        },
+        {
+          id: 'godown',
+          label: 'Godown',
+          icon: <WarehouseOutlinedIcon fontSize="small" />,
+          onClick: navigateToGodown,
+          active: currentView === 'godown',
+        },
+        {
+          id: 'material-allocation',
+          label: 'Material Allocation',
+          icon: <SwapHorizOutlinedIcon fontSize="small" />,
+          onClick: navigateToMaterialAllocation,
+          active: currentView === 'material-allocation',
+        },
+        {
+          id: 'neck-dupatta',
+          label: 'Neck & Dupatta',
+          icon: <OutboundOutlinedIcon fontSize="small" />,
+          onClick: navigateToNeckDupatta,
+          active: currentView === 'neck-dupatta',
+        },
+        {
+          id: 'handwork',
+          label: 'Handwork',
+          icon: <HandymanOutlinedIcon fontSize="small" />,
+          onClick: navigateToHandwork,
+          active: currentView === 'handwork',
+        },
+        {
+          id: 'fabric-history',
+          label: 'Fabric History',
+          icon: <HistoryOutlinedIcon fontSize="small" />,
+          onClick: navigateToFabricHistory,
+          active: currentView === 'fabric-history',
+        },
+      ]
+      : []),
+    ...(canViewProductionIssue
+      ? [
+        {
+          id: 'production-issue',
+          label: 'Production Issue',
+          icon: <SendOutlinedIcon fontSize="small" />,
+          onClick: navigateToProductionIssue,
+          active: currentView === 'production-issue',
+        },
+        {
+          id: 'cutting-stock',
+          label: 'Cutting Stock',
+          icon: <ContentCutOutlinedIcon fontSize="small" />,
+          onClick: navigateToCuttingStock,
+          active: currentView === 'cutting-stock',
+        },
+      ]
+      : []),
+    ...(isAdmin
+      ? [
         {
           id: 'users',
           label: 'Users',
           icon: <GroupOutlinedIcon fontSize="small" />,
           onClick: navigateToUsers,
           active: currentView === 'users',
+        },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: <SettingsOutlinedIcon fontSize="small" />,
+          onClick: navigateToSettings,
+          active: currentView === 'settings',
         },
       ]
       : []),
@@ -122,7 +293,17 @@ export default function App({ user, profile, role, onSignOut }) {
   const handleMobileNavChange = (_event, nextValue) => {
     if (nextValue === 'list') navigateToList();
     else if (nextValue === 'new') navigateToNew();
+    else if (nextValue === 'fabric-entry') navigateToFabricEntry();
+    else if (nextValue === 'pending-stock') navigateToPendingStock();
+    else if (nextValue === 'godown') navigateToGodown();
+    else if (nextValue === 'material-allocation') navigateToMaterialAllocation();
+    else if (nextValue === 'neck-dupatta') navigateToNeckDupatta();
+    else if (nextValue === 'handwork') navigateToHandwork();
+    else if (nextValue === 'production-issue') navigateToProductionIssue();
+    else if (nextValue === 'cutting-stock') navigateToCuttingStock();
+    else if (nextValue === 'fabric-history') navigateToFabricHistory();
     else if (nextValue === 'users') navigateToUsers();
+    else if (nextValue === 'settings') navigateToSettings();
   };
 
   return (
@@ -292,7 +473,7 @@ export default function App({ user, profile, role, onSignOut }) {
             </List>
             <Divider sx={{ my: 2 }} />
             <Typography variant="caption" color="text.secondary" sx={{ px: 2, display: 'block' }}>
-              Phase 1 Foundation
+              Factory Workspace
             </Typography>
           </Box>
         </Drawer>
@@ -309,41 +490,145 @@ export default function App({ user, profile, role, onSignOut }) {
         >
           {(currentView === 'list' ||
             (!canManagePrograms &&
-              (currentView === 'new' || currentView === 'edit' || currentView === 'users'))) && (
+              (currentView === 'new' ||
+                currentView === 'edit' ||
+                currentView === 'fabric-entry' ||
+                currentView === 'users' ||
+                currentView === 'settings')) ||
+            (!canViewFabric &&
+              (currentView === 'pending-stock' ||
+                currentView === 'godown' ||
+                currentView === 'material-allocation' ||
+                currentView === 'neck-dupatta' ||
+                currentView === 'handwork' ||
+                currentView === 'fabric-history')) ||
+            (!canViewProductionIssue &&
+              (currentView === 'production-issue' || currentView === 'cutting-stock'))) && (
               <ProgramList
+                role={role}
                 canManagePrograms={canManagePrograms}
+                refreshKey={programsVersion}
                 onSelectProgram={navigateToDetail}
                 onNewProgram={canManagePrograms ? navigateToNew : undefined}
                 onEditProgram={canManagePrograms ? navigateToEdit : undefined}
+                onProgramsChanged={bumpProgramsVersion}
               />
             )}
 
           {canManagePrograms && currentView === 'new' && (
             <ProgramForm
+              role={role}
               onCancel={navigateToList}
-              onSuccess={navigateToList}
+              onSuccess={(saved) => {
+                bumpProgramsVersion();
+                if (saved?.id) navigateToDetail(saved.id);
+                else navigateToList();
+              }}
             />
           )}
 
           {canManagePrograms && currentView === 'edit' && (
             <ProgramForm
+              role={role}
               programId={selectedProgramId}
               onCancel={() => navigateToDetail(selectedProgramId)}
-              onSuccess={() => navigateToDetail(selectedProgramId)}
+              onSuccess={() => {
+                bumpProgramsVersion();
+                navigateToDetail(selectedProgramId);
+              }}
             />
           )}
 
           {currentView === 'detail' && (
             <ProgramDetail
+              role={role}
               canManagePrograms={canManagePrograms}
               programId={selectedProgramId}
+              refreshKey={programsVersion + stockVersion}
               onBack={navigateToList}
               onEdit={canManagePrograms ? navigateToEdit : undefined}
+              onAddFabric={canManagePrograms ? (progId) => navigateToFabricEntry(progId) : undefined}
+              onDeleted={bumpProgramsVersion}
+            />
+          )}
+
+          {isAdmin && currentView === 'fabric-entry' && (
+            <FabricEntryScreen
+              role={role}
+              defaultProgramId={fabricDefaultProgramId}
+              programsVersion={programsVersion}
+              onProgramsChanged={bumpProgramsVersion}
+              onSaved={bumpStockVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'pending-stock' && (
+            <PendingStockScreen
+              role={role}
+              programsVersion={programsVersion}
+              onAssigned={bumpStockVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'godown' && (
+            <GodownScreen
+              role={role}
+              refreshKey={stockVersion + programsVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'material-allocation' && (
+            <MaterialAllocationScreen
+              role={role}
+              refreshKey={stockVersion}
+              onAllocated={bumpStockVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'neck-dupatta' && (
+            <NeckDupattaIssueScreen
+              role={role}
+              refreshKey={stockVersion}
+              onIssued={bumpStockVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'handwork' && (
+            <HandworkScreen
+              role={role}
+              refreshKey={stockVersion}
+              onChanged={bumpStockVersion}
+            />
+          )}
+
+          {canViewProductionIssue && currentView === 'production-issue' && (
+            <ProductionIssueScreen
+              role={role}
+              refreshKey={stockVersion}
+              onIssued={bumpStockVersion}
+            />
+          )}
+
+          {canViewProductionIssue && currentView === 'cutting-stock' && (
+            <CuttingStockScreen
+              role={role}
+              refreshKey={stockVersion}
+            />
+          )}
+
+          {canViewFabric && currentView === 'fabric-history' && (
+            <FabricHistoryScreen
+              role={role}
+              programsVersion={programsVersion}
             />
           )}
 
           {isAdmin && currentView === 'users' && (
             <UsersScreen role={role} />
+          )}
+
+          {isAdmin && currentView === 'settings' && (
+            <SettingsScreen role={role} />
           )}
         </Box>
       </Box>
@@ -366,7 +651,11 @@ export default function App({ user, profile, role, onSignOut }) {
           value={mobileNavValue}
           onChange={handleMobileNavChange}
           showLabels
-          sx={{ height: 58 }}
+          sx={{
+            height: 58,
+            overflowX: 'auto',
+            justifyContent: { xs: 'flex-start', sm: 'center' },
+          }}
         >
           {navItems.map((item) => (
             <BottomNavigationAction
@@ -375,7 +664,8 @@ export default function App({ user, profile, role, onSignOut }) {
               label={item.label}
               icon={item.icon}
               sx={{
-                minWidth: 0,
+                minWidth: 72,
+                flexShrink: 0,
                 padding: '6px 8px',
                 borderRadius: 0,
               }}
