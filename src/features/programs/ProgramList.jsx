@@ -88,6 +88,8 @@ export default function ProgramList({
   colorService = defaultColorService,
   godownService = defaultGodownService,
   refreshKey = 0,
+  showNewButton = true,
+  showRecycleBinButton = true,
 }) {
   const canViewGodown = role === 'ADMIN' || role === 'OWNER' || canManagePrograms;
 
@@ -214,7 +216,7 @@ export default function ProgramList({
           >
             Refresh
           </Button>
-          {canManagePrograms && (
+          {showRecycleBinButton && canManagePrograms && (
             <Button
               size="small"
               variant={showRecycleBin ? 'contained' : 'outlined'}
@@ -226,7 +228,7 @@ export default function ProgramList({
               Recycle Bin
             </Button>
           )}
-          {canManagePrograms && typeof onNewProgram === 'function' && (
+          {showNewButton && canManagePrograms && typeof onNewProgram === 'function' && (
             <Button
               size="small"
               variant="contained"

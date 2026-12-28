@@ -239,7 +239,32 @@ console.log('Running Phase 2 Complete Workflow tests...\n');
   assert.match(godownJsx, /filterAfterResetCutoff/);
   assert.match(issuePage, /filterAfterResetCutoff/);
   assert.match(returnPage, /filterAfterResetCutoff/);
-  console.log('PASS 7: UI static assertions (PCS-free Cutting, App wiring, reset cutoff) passed');
+
+  // Confirm strictly the 11 approved navigation labels in App.jsx
+  const navBlock = appJsx.match(/const navItems = \[([\s\S]*?)\];\s*\n\s*const mobileNavValue/)?.[1] || '';
+  const navLabels = [...navBlock.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(navLabels, [
+    'Dashboard',
+    'Job Card / Design',
+    'Fabric Entry',
+    'Godown',
+    'Design Register',
+    'Issue Material',
+    'Return Material',
+    'Cutting',
+    'Cutting Complete',
+    'Settings',
+    'History / Recycle Bin',
+  ]);
+  for (const hidden of ['Pending Stock', 'Handwork', 'Production Issue', 'Cutting Stock', 'Users']) {
+    assert.equal(navLabels.includes(hidden), false, `${hidden} must be hidden from navigation`);
+  }
+  assert.match(appJsx, /HistoryRecycleBinPage/);
+  assert.match(appJsx, /showLegacyGodownUi=\{false\}/);
+  assert.match(appJsx, /showNewButton=\{false\}/);
+  assert.match(appJsx, /showRecycleBinButton=\{false\}/);
+  assert.match(appJsx, /showCrossPageShortcuts=\{false\}/);
+  console.log('PASS 7: UI static assertions (PCS-free Cutting, 11 approved nav items, hidden legacy UI, cutoff) passed');
 }
 
 console.log('\nAll Phase 2 Complete Workflow tests passed!');

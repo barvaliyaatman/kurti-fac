@@ -218,6 +218,7 @@ function ColorDetailsCard({
   expanded,
   onToggle,
   onIssueMaterial,
+  showIssueButton = false,
 }) {
   const fabricGroups = Array.isArray(color.fabric_type_groups) ? color.fabric_type_groups : [];
 
@@ -293,7 +294,7 @@ function ColorDetailsCard({
             {color.neck_pcs > 0 && <StatPair label="Neck PCS" value={`${color.neck_pcs} PCS`} tone="secondary.main" />}
             {color.dupatta_pcs > 0 && <StatPair label="Dupatta PCS" value={`${color.dupatta_pcs} PCS`} tone="warning.main" />}
 
-            {isAdmin && color.fabrics?.length > 0 && (
+            {showIssueButton && isAdmin && color.fabrics?.length > 0 && (
               <Button
                 size="small"
                 variant="contained"
@@ -393,6 +394,7 @@ export default function GodownScreen({
   refreshKey = 0,
   onStockChanged,
   onOpenIssueMaterial,
+  showLegacyGodownUi = false,
 }) {
   const isAdmin = role === 'ADMIN';
   const canViewGodown = role === 'ADMIN' || role === 'OWNER';
@@ -640,12 +642,12 @@ export default function GodownScreen({
             Godown
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Design-wise stock, Color fabric sources, unified Issue Material, and Return history.
+            Design-wise Godown stock and Color fabric roll visibility.
           </Typography>
         </Box>
 
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignSelf: { xs: 'flex-start', sm: 'auto' } }}>
-          {isAdmin && typeof onOpenIssueMaterial === 'function' && (
+          {showLegacyGodownUi && isAdmin && typeof onOpenIssueMaterial === 'function' && (
             <Button
               size="small"
               variant="contained"
@@ -812,28 +814,30 @@ export default function GodownScreen({
                 ))}
               </Stack>
 
-              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                <Button
-                  size="small"
-                  variant={activeView === 'pending-stock' ? 'contained' : 'outlined'}
-                  color="warning"
-                  startIcon={<HourglassTopOutlinedIcon fontSize="small" />}
-                  onClick={() => setActiveView((p) => (p === 'pending-stock' ? 'designs' : 'pending-stock'))}
-                  sx={{ minHeight: 30, textTransform: 'none' }}
-                >
-                  Pending Stock ({pendingReceipts.length})
-                </Button>
-                <Button
-                  size="small"
-                  variant={activeView === 'history' ? 'contained' : 'outlined'}
-                  color="primary"
-                  startIcon={<HistoryOutlinedIcon fontSize="small" />}
-                  onClick={() => setActiveView((p) => (p === 'history' ? 'designs' : 'history'))}
-                  sx={{ minHeight: 30, textTransform: 'none' }}
-                >
-                  Issue &amp; Return ({pendingReturnsCount} pend)
-                </Button>
-              </Stack>
+              {showLegacyGodownUi && (
+                <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+                  <Button
+                    size="small"
+                    variant={activeView === 'pending-stock' ? 'contained' : 'outlined'}
+                    color="warning"
+                    startIcon={<HourglassTopOutlinedIcon fontSize="small" />}
+                    onClick={() => setActiveView((p) => (p === 'pending-stock' ? 'designs' : 'pending-stock'))}
+                    sx={{ minHeight: 30, textTransform: 'none' }}
+                  >
+                    Pending Stock ({pendingReceipts.length})
+                  </Button>
+                  <Button
+                    size="small"
+                    variant={activeView === 'history' ? 'contained' : 'outlined'}
+                    color="primary"
+                    startIcon={<HistoryOutlinedIcon fontSize="small" />}
+                    onClick={() => setActiveView((p) => (p === 'history' ? 'designs' : 'history'))}
+                    sx={{ minHeight: 30, textTransform: 'none' }}
+                  >
+                    Issue &amp; Return ({pendingReturnsCount} pend)
+                  </Button>
+                </Stack>
+              )}
             </Stack>
           </Stack>
         </CardContent>
@@ -1182,6 +1186,7 @@ export default function GodownScreen({
                         expanded={expandedColors.has(c.key)}
                         onToggle={() => toggleKey(setExpandedColors, c.key)}
                         onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
+                        showIssueButton={showLegacyGodownUi}
                       />
                     ))}
                   </Stack>
@@ -1241,7 +1246,7 @@ export default function GodownScreen({
                               Design {d.program_code}
                             </Typography>
                             <Chip size="small" label={badge.label} color={badge.color} variant="outlined" />
-                            {pendingWorkCount > 0 && (
+                            {showLegacyGodownUi && pendingWorkCount > 0 && (
                               <Chip size="small" label={`${pendingWorkCount} work pending`} color="info" variant="outlined" />
                             )}
                           </Stack>
@@ -1286,7 +1291,7 @@ export default function GodownScreen({
                         </Grid>
                       </Grid>
 
-                      <ComponentFlowPanel flow={flow} />
+                      {showLegacyGodownUi && <ComponentFlowPanel flow={flow} />}
 
                       {d.colors.length === 0 ? (
                         <Typography variant="caption" color="text.secondary">
@@ -1299,16 +1304,17 @@ export default function GodownScreen({
                               key={c.key}
                               design={d}
                               color={c}
-                              issueSummary={buildColorIssueSummary({
+                              issueSummary={showLegacyGodownUi ? buildColorIssueSummary({
                                 programId: d.program_id,
                                 programColorId: c.program_color_id,
                                 neckDupattaIssues: ndIssues,
                                 handworkIssues: hwIssues,
-                              })}
+                              }) : null}
                               isAdmin={isAdmin}
                               expanded={expandedColors.has(c.key)}
                               onToggle={() => toggleKey(setExpandedColors, c.key)}
                               onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
+                              showIssueButton={showLegacyGodownUi}
                             />
                           ))}
                         </Stack>

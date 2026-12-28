@@ -23,15 +23,11 @@ import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutli
 import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
-import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
-import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
-import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
-import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import ProgramList from './features/programs/ProgramList';
@@ -39,18 +35,17 @@ import ProgramForm from './features/programs/ProgramForm';
 import ProgramDetail from './features/programs/ProgramDetail';
 import CuttingCompletePage from './features/cutting/CuttingCompletePage';
 import CuttingPage from './features/cutting/CuttingPage';
-import CuttingStockScreen from './features/cutting/CuttingStockScreen';
 import DashboardPage from './features/dashboard/DashboardPage';
 import FabricEntryScreen from './features/fabric/FabricEntryScreen';
-import PendingStockScreen from './features/fabric/PendingStockScreen';
-import FabricHistoryScreen from './features/fabric/FabricHistoryScreen';
 import GodownScreen from './features/godown/GodownScreen';
-import HandworkScreen from './features/handwork/HandworkScreen';
+import HistoryRecycleBinPage from './features/history/HistoryRecycleBinPage';
 import IssueMaterialPage from './features/neck-dupatta/IssueMaterialPage';
-import ProductionIssueScreen from './features/neck-dupatta/ProductionIssueScreen';
 import ReturnMaterialPage from './features/neck-dupatta/ReturnMaterialPage';
 import SettingsScreen from './features/settings/SettingsScreen';
-import UsersScreen from './features/users/UsersScreen';
+
+// Note: Legacy modules (PendingStockScreen, HandworkScreen, ProductionIssueScreen,
+// CuttingStockScreen, UsersScreen) are intentionally preserved on disk but hidden
+// from navigation under the currently approved 11-item workflow.
 
 const SIDEBAR_WIDTH = 220;
 
@@ -214,6 +209,8 @@ export default function App({ user, profile, role, onSignOut }) {
     setCurrentView('cutting-stock');
   };
 
+  // Exactly the 11 approved navigation items in approved order,
+  // identical on desktop sidebar and mobile bottom navigation.
   const navItems = [
     {
       id: 'dashboard',
@@ -222,18 +219,11 @@ export default function App({ user, profile, role, onSignOut }) {
       onClick: navigateToDashboard,
       active: currentView === 'dashboard',
     },
-    {
-      id: 'list',
-      label: 'Designs',
-      icon: <ListAltOutlinedIcon fontSize="small" />,
-      onClick: navigateToList,
-      active: currentView === 'list' || currentView === 'detail',
-    },
     ...(isAdmin
       ? [
         {
           id: 'new',
-          label: 'New Design',
+          label: 'Job Card / Design',
           icon: <AddBoxOutlinedIcon fontSize="small" />,
           onClick: navigateToNew,
           active: currentView === 'new',
@@ -250,25 +240,29 @@ export default function App({ user, profile, role, onSignOut }) {
     ...(canViewFabric
       ? [
         {
-          id: 'pending-stock',
-          label: 'Pending Stock',
-          icon: <HourglassTopOutlinedIcon fontSize="small" />,
-          onClick: navigateToPendingStock,
-          active: currentView === 'pending-stock',
-        },
-        {
           id: 'godown',
           label: 'Godown',
           icon: <WarehouseOutlinedIcon fontSize="small" />,
           onClick: navigateToGodown,
-          active: currentView === 'godown' || currentView === 'material-allocation',
+          active: currentView === 'godown',
         },
+      ]
+      : []),
+    {
+      id: 'list',
+      label: 'Design Register',
+      icon: <ListAltOutlinedIcon fontSize="small" />,
+      onClick: navigateToList,
+      active: currentView === 'list' || currentView === 'detail' || currentView === 'edit',
+    },
+    ...(canViewFabric
+      ? [
         {
           id: 'issue-material',
           label: 'Issue Material',
           icon: <OutboundOutlinedIcon fontSize="small" />,
           onClick: () => navigateToIssueMaterial(null),
-          active: currentView === 'issue-material' || currentView === 'neck-dupatta',
+          active: currentView === 'issue-material',
         },
         {
           id: 'return-material',
@@ -276,20 +270,6 @@ export default function App({ user, profile, role, onSignOut }) {
           icon: <AssignmentReturnOutlinedIcon fontSize="small" />,
           onClick: navigateToReturnMaterial,
           active: currentView === 'return-material',
-        },
-        {
-          id: 'handwork',
-          label: 'Handwork',
-          icon: <HandymanOutlinedIcon fontSize="small" />,
-          onClick: navigateToHandwork,
-          active: currentView === 'handwork',
-        },
-        {
-          id: 'fabric-history',
-          label: 'Fabric History',
-          icon: <HistoryOutlinedIcon fontSize="small" />,
-          onClick: navigateToFabricHistory,
-          active: currentView === 'fabric-history',
         },
       ]
       : []),
@@ -309,31 +289,10 @@ export default function App({ user, profile, role, onSignOut }) {
           onClick: () => navigateToCuttingComplete('PENDING'),
           active: currentView === 'cutting-complete',
         },
-        {
-          id: 'production-issue',
-          label: 'Production Issue',
-          icon: <SendOutlinedIcon fontSize="small" />,
-          onClick: navigateToProductionIssue,
-          active: currentView === 'production-issue',
-        },
-        {
-          id: 'cutting-stock',
-          label: 'Cutting Stock',
-          icon: <ContentCutOutlinedIcon fontSize="small" />,
-          onClick: navigateToCuttingStock,
-          active: currentView === 'cutting-stock',
-        },
       ]
       : []),
     ...(isAdmin
       ? [
-        {
-          id: 'users',
-          label: 'Users',
-          icon: <GroupOutlinedIcon fontSize="small" />,
-          onClick: navigateToUsers,
-          active: currentView === 'users',
-        },
         {
           id: 'settings',
           label: 'Settings',
@@ -343,36 +302,34 @@ export default function App({ user, profile, role, onSignOut }) {
         },
       ]
       : []),
+    ...(canViewFabric
+      ? [
+        {
+          id: 'fabric-history',
+          label: 'History / Recycle Bin',
+          icon: <HistoryOutlinedIcon fontSize="small" />,
+          onClick: navigateToFabricHistory,
+          active: currentView === 'fabric-history',
+        },
+      ]
+      : []),
   ];
 
   const mobileNavValue =
-    currentView === 'detail' || currentView === 'edit'
-      ? 'list'
-      : currentView === 'material-allocation'
-        ? 'godown'
-        : currentView === 'neck-dupatta'
-          ? 'issue-material'
-          : currentView;
+    currentView === 'detail' || currentView === 'edit' ? 'list' : currentView;
 
   const handleMobileNavChange = (_event, nextValue) => {
     if (nextValue === 'dashboard') navigateToDashboard();
-    else if (nextValue === 'list') navigateToList();
     else if (nextValue === 'new') navigateToNew();
     else if (nextValue === 'fabric-entry') navigateToFabricEntry();
-    else if (nextValue === 'pending-stock') navigateToPendingStock();
     else if (nextValue === 'godown') navigateToGodown();
+    else if (nextValue === 'list') navigateToList();
     else if (nextValue === 'issue-material') navigateToIssueMaterial(null);
     else if (nextValue === 'return-material') navigateToReturnMaterial();
-    else if (nextValue === 'material-allocation') navigateToMaterialAllocation();
-    else if (nextValue === 'neck-dupatta') navigateToNeckDupatta();
-    else if (nextValue === 'handwork') navigateToHandwork();
     else if (nextValue === 'cutting') navigateToCutting();
     else if (nextValue === 'cutting-complete') navigateToCuttingComplete('PENDING');
-    else if (nextValue === 'production-issue') navigateToProductionIssue();
-    else if (nextValue === 'cutting-stock') navigateToCuttingStock();
-    else if (nextValue === 'fabric-history') navigateToFabricHistory();
-    else if (nextValue === 'users') navigateToUsers();
     else if (nextValue === 'settings') navigateToSettings();
+    else if (nextValue === 'fabric-history') navigateToFabricHistory();
   };
 
   return (
@@ -558,26 +515,26 @@ export default function App({ user, profile, role, onSignOut }) {
           }}
         >
           {(currentView === 'dashboard' ||
+            currentView === 'pending-stock' ||
+            currentView === 'handwork' ||
+            currentView === 'production-issue' ||
+            currentView === 'cutting-stock' ||
+            currentView === 'users' ||
+            currentView === 'material-allocation' ||
+            currentView === 'neck-dupatta' ||
             (!canManagePrograms &&
               (currentView === 'new' ||
                 currentView === 'edit' ||
                 currentView === 'fabric-entry' ||
-                currentView === 'users' ||
                 currentView === 'settings')) ||
             (!canViewFabric &&
-              (currentView === 'pending-stock' ||
-                currentView === 'godown' ||
+              (currentView === 'godown' ||
                 currentView === 'issue-material' ||
                 currentView === 'return-material' ||
-                currentView === 'material-allocation' ||
-                currentView === 'neck-dupatta' ||
-                currentView === 'handwork' ||
                 currentView === 'fabric-history')) ||
             (!canViewProductionIssue &&
               (currentView === 'cutting' ||
-                currentView === 'cutting-complete' ||
-                currentView === 'production-issue' ||
-                currentView === 'cutting-stock'))) && (
+                currentView === 'cutting-complete'))) && (
               <DashboardPage
                 role={role}
                 refreshKey={stockVersion + programsVersion}
@@ -594,6 +551,8 @@ export default function App({ user, profile, role, onSignOut }) {
                 onNewProgram={canManagePrograms ? navigateToNew : undefined}
                 onEditProgram={canManagePrograms ? navigateToEdit : undefined}
                 onProgramsChanged={bumpProgramsVersion}
+                showNewButton={false}
+                showRecycleBinButton={false}
               />
             )}
 
@@ -632,6 +591,7 @@ export default function App({ user, profile, role, onSignOut }) {
               onAddFabric={canManagePrograms ? (progId) => navigateToFabricEntry(progId) : undefined}
               onOpenIssueMaterial={canViewFabric ? navigateToIssueMaterial : undefined}
               onDeleted={bumpProgramsVersion}
+              showCrossPageShortcuts={false}
             />
           )}
 
@@ -645,24 +605,17 @@ export default function App({ user, profile, role, onSignOut }) {
             />
           )}
 
-          {canViewFabric && currentView === 'pending-stock' && (
-            <PendingStockScreen
-              role={role}
-              programsVersion={programsVersion}
-              onAssigned={bumpStockVersion}
-            />
-          )}
-
-          {canViewFabric && (currentView === 'godown' || currentView === 'material-allocation') && (
+          {canViewFabric && currentView === 'godown' && (
             <GodownScreen
               role={role}
               refreshKey={stockVersion + programsVersion}
               onStockChanged={bumpStockVersion}
               onOpenIssueMaterial={navigateToIssueMaterial}
+              showLegacyGodownUi={false}
             />
           )}
 
-          {canViewFabric && (currentView === 'issue-material' || currentView === 'neck-dupatta') && (
+          {canViewFabric && currentView === 'issue-material' && (
             <IssueMaterialPage
               role={role}
               preselected={issuePreselect}
@@ -676,14 +629,6 @@ export default function App({ user, profile, role, onSignOut }) {
               role={role}
               refreshKey={stockVersion + programsVersion}
               onReturned={bumpStockVersion}
-            />
-          )}
-
-          {canViewFabric && currentView === 'handwork' && (
-            <HandworkScreen
-              role={role}
-              refreshKey={stockVersion}
-              onChanged={bumpStockVersion}
             />
           )}
 
@@ -710,30 +655,12 @@ export default function App({ user, profile, role, onSignOut }) {
             />
           )}
 
-          {canViewProductionIssue && currentView === 'production-issue' && (
-            <ProductionIssueScreen
-              role={role}
-              refreshKey={stockVersion}
-              onIssued={bumpStockVersion}
-            />
-          )}
-
-          {canViewProductionIssue && currentView === 'cutting-stock' && (
-            <CuttingStockScreen
-              role={role}
-              refreshKey={stockVersion}
-            />
-          )}
-
           {canViewFabric && currentView === 'fabric-history' && (
-            <FabricHistoryScreen
+            <HistoryRecycleBinPage
               role={role}
               programsVersion={programsVersion}
+              onProgramsChanged={bumpProgramsVersion}
             />
-          )}
-
-          {isAdmin && currentView === 'users' && (
-            <UsersScreen role={role} />
           )}
 
           {isAdmin && currentView === 'settings' && (

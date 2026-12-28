@@ -76,6 +76,7 @@ export default function ProgramDetail({
   fabricService = defaultFabricService,
   godownService = defaultGodownService,
   refreshKey = 0,
+  showCrossPageShortcuts = true,
 }) {
   const canViewGodown = role === 'ADMIN' || role === 'OWNER' || canManagePrograms;
 
@@ -226,7 +227,7 @@ export default function ProgramDetail({
 
         {canManagePrograms && (
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-            {typeof onAddFabric === 'function' && (
+            {showCrossPageShortcuts && typeof onAddFabric === 'function' && (
               <Button
                 size="small"
                 variant="outlined"
@@ -462,7 +463,8 @@ export default function ProgramDetail({
                             </Typography>
                           </Box>
                         )}
-                        {canManagePrograms &&
+                        {showCrossPageShortcuts &&
+                          canManagePrograms &&
                           typeof onOpenIssueMaterial === 'function' &&
                           (g.neck_meters > 0 || g.dupatta_meters > 0) && (
                             <Button
