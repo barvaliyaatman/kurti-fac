@@ -7,6 +7,10 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Grid,
   MenuItem,
   Stack,
@@ -24,7 +28,11 @@ import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import { generateIdempotencyKey } from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
+import defaultMaterialAllocationService, {
+  validateAllocationInput,
+} from '../../services/materialAllocationService.js';
 import defaultNeckDupattaService, {
+  buildGodownGeneralRows,
   buildPendingIssueRows,
   getAllowedDestinations,
   getReturnStatusLabel,
@@ -77,6 +85,7 @@ export default function IssueMaterialPage({
   role,
   preselected = null, // { programId, programColorId, component? }
   godownService = defaultGodownService,
+  allocationService = defaultMaterialAllocationService,
   neckDupattaService = defaultNeckDupattaService,
   cutoffService = defaultWorkflowCutoffService,
   refreshKey = 0,
@@ -107,6 +116,17 @@ export default function IssueMaterialPage({
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Allocate GENERAL -> NECK / DUPATTA dialog (canonical rpc_allocate_godown_material)
+  const [allocTarget, setAllocTarget] = useState(null);
+  const [allocComponent, setAllocComponent] = useState('NECK');
+  const [allocQty, setAllocQty] = useState('');
+  const [allocDate, setAllocDate] = useState(todayIso);
+  const [allocRemarks, setAllocRemarks] = useState('');
+  const [allocIdemKey, setAllocIdemKey] = useState(generateIdempotencyKey);
+  const [allocFieldErrors, setAllocFieldErrors] = useState({});
+  const [allocError, setAllocError] = useState('');
+  const [allocSubmitting, setAllocSubmitting] = useState(false);
+
   const loadData = useCallback(async () => {
     if (!canView) return;
     setLoading(true);
@@ -135,6 +155,17 @@ export default function IssueMaterialPage({
   }, [loadData, refreshKey]);
 
   const pendingRows = useMemo(() => buildPendingIssueRows(godownRows), [godownRows]);
+  const generalRows = useMemo(() => buildGodownGeneralRows(godownRows), [godownRows]);
+
+  const filteredGeneral = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return generalRows.filter((r) => {
+      if (!q) return true;
+      return `${r.program_code} ${r.party_name || ''} ${r.color_no || ''} ${r.color_name} ${r.fabric_type}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [generalRows, search]);
 
   // Honor preselected Design + Color when launched from Godown or Design Detail.
   useEffect(() => {
@@ -212,6 +243,66 @@ export default function IssueMaterialPage({
     setMeterQty('');
     setFieldErrors({});
     setSubmitError('');
+  };
+
+  const openAllocateDialog = (row, comp = 'NECK') => {
+    setAllocTarget(row);
+    setAllocComponent(comp === 'DUPATTA' ? 'DUPATTA' : 'NECK');
+    setAllocQty('');
+    setAllocDate(todayIso());
+    setAllocRemarks('');
+    setAllocFieldErrors({});
+    setAllocError('');
+    setAllocIdemKey(generateIdempotencyKey());
+  };
+
+  const handleAllocateSubmit = async (event) => {
+    event.preventDefault();
+    if (!isAdmin || allocSubmitting || !allocTarget) return;
+    setAllocError('');
+    setSuccessMsg('');
+
+    const payload = {
+      programId: allocTarget.program_id,
+      programColorId: allocTarget.program_color_id,
+      fabricType: allocTarget.fabric_type,
+      targetComponent: allocComponent,
+      allocationDate: allocDate,
+      meterQty: allocQty,
+      remarks: allocRemarks,
+    };
+
+    const validation = validateAllocationInput(payload, {
+      availableGeneralMeters: allocTarget.available_general_meters,
+    });
+    if (!validation.valid) {
+      setAllocFieldErrors(validation.errors);
+      return;
+    }
+
+    setAllocFieldErrors({});
+    setAllocSubmitting(true);
+    try {
+      const res = await allocationService.allocateMaterial(payload, {
+        availableGeneralMeters: allocTarget.available_general_meters,
+        idempotencyKey: allocIdemKey,
+      });
+      if (!res.success) {
+        setAllocFieldErrors(res.fieldErrors || {});
+        setAllocError(res.error || 'Unable to allocate General stock.');
+        return;
+      }
+
+      setSuccessMsg(
+        `Allocated ${formatMeters(res.data?.meter_qty ?? allocQty)} from General to ${allocComponent === 'DUPATTA' ? 'Dupatta' : 'Neck'} ` +
+        `for Design ${allocTarget.program_code} (${formatColorText(allocTarget)}). You can now issue it to Embroidery${allocComponent === 'NECK' ? ' or Khatli' : ''}.`
+      );
+      setAllocTarget(null);
+      await loadData();
+      onIssued?.(res.data);
+    } finally {
+      setAllocSubmitting(false);
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -476,7 +567,7 @@ export default function IssueMaterialPage({
       <Card variant="outlined" sx={{ mb: 3, overflow: 'hidden' }}>
         <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Typography variant="body1" sx={{ fontWeight: 700 }}>
-            Pending Issue — Ready in Godown ({filteredPending.length})
+            Pending Issue — Ready Neck &amp; Dupatta Stock ({filteredPending.length})
           </Typography>
         </Box>
         {loading ? (
@@ -484,7 +575,9 @@ export default function IssueMaterialPage({
         ) : filteredPending.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography variant="body2" color="text.secondary">
-              No Neck or Dupatta stock is currently available in Godown to issue.
+              {filteredGeneral.length > 0
+                ? 'No fabric has been allocated to Neck or Dupatta yet. Allocate from Available General Stock below to issue.'
+                : 'No positive Neck, Dupatta, or General stock is currently available in Godown.'}
             </Typography>
           </Box>
         ) : (
@@ -534,6 +627,61 @@ export default function IssueMaterialPage({
         )}
       </Card>
 
+      {/* Available Godown General Stock — Allocate to Neck / Dupatta */}
+      {filteredGeneral.length > 0 && (
+        <Card variant="outlined" sx={{ mb: 3, overflow: 'hidden' }}>
+          <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Typography variant="body1" sx={{ fontWeight: 700 }}>
+              Available General Stock in Godown ({filteredGeneral.length})
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Allocate fabric from General into separate Neck or Dupatta balances before issuing to Embroidery or Khatli.
+            </Typography>
+          </Box>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Design No.</TableCell>
+                  <TableCell>Party</TableCell>
+                  <TableCell>Color</TableCell>
+                  <TableCell>Fabric</TableCell>
+                  <TableCell align="right">General Available</TableCell>
+                  <TableCell align="right">Neck</TableCell>
+                  <TableCell align="right">Dupatta</TableCell>
+                  {isAdmin && <TableCell align="right">Allocate</TableCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredGeneral.map((r) => (
+                  <TableRow key={r.key} hover>
+                    <TableCell sx={{ fontWeight: 700 }}>{r.program_code}</TableCell>
+                    <TableCell>{r.party_name || '—'}</TableCell>
+                    <TableCell>{formatColorText(r)}</TableCell>
+                    <TableCell>{r.fabric_type}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.available_general_meters)}</TableCell>
+                    <TableCell align="right">{formatMeters(r.neck_meters)}</TableCell>
+                    <TableCell align="right">{formatMeters(r.dupatta_meters)}</TableCell>
+                    {isAdmin && (
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                          <Button size="small" variant="outlined" color="info" onClick={() => openAllocateDialog(r, 'NECK')}>
+                            To Neck
+                          </Button>
+                          <Button size="small" variant="outlined" color="warning" onClick={() => openAllocateDialog(r, 'DUPATTA')}>
+                            To Dupatta
+                          </Button>
+                        </Stack>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      )}
+
       {/* Active Post-Reset Issue History */}
       <Card variant="outlined" sx={{ overflow: 'hidden' }}>
         <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -580,6 +728,88 @@ export default function IssueMaterialPage({
           </TableContainer>
         )}
       </Card>
+      {/* Allocate General -> Neck / Dupatta Dialog */}
+      <Dialog
+        open={Boolean(allocTarget)}
+        onClose={() => !allocSubmitting && setAllocTarget(null)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <Box component="form" onSubmit={handleAllocateSubmit} noValidate>
+          <DialogTitle sx={{ pb: 1 }}>
+            Allocate to {allocComponent === 'DUPATTA' ? 'Dupatta' : 'Neck'}
+          </DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 0.5 }}>
+              <Typography variant="body2" color="text.secondary">
+                Design <strong>{allocTarget?.program_code}</strong> · {formatColorText(allocTarget)} ({allocTarget?.fabric_type})
+                <br />
+                General Available: <strong>{formatMeters(allocTarget?.available_general_meters)}</strong>
+              </Typography>
+              {allocError && (
+                <Alert severity="error" role="alert" sx={{ fontSize: '0.8125rem' }}>{allocError}</Alert>
+              )}
+              <TextField
+                label="Allocate To"
+                select
+                size="small"
+                fullWidth
+                value={allocComponent}
+                onChange={(e) => setAllocComponent(e.target.value)}
+                disabled={allocSubmitting}
+                sx={FIELD_SX}
+              >
+                <MenuItem value="NECK">Neck (Embroidery or Khatli)</MenuItem>
+                <MenuItem value="DUPATTA">Dupatta (Embroidery only)</MenuItem>
+              </TextField>
+              <TextField
+                label="Meters to Allocate"
+                type="number"
+                size="small"
+                fullWidth
+                required
+                value={allocQty}
+                onChange={(e) => {
+                  setAllocQty(e.target.value);
+                  if (allocFieldErrors.meterQty) setAllocFieldErrors((p) => ({ ...p, meterQty: '' }));
+                }}
+                error={Boolean(allocFieldErrors.meterQty)}
+                helperText={allocFieldErrors.meterQty || `Max: ${formatMeters(allocTarget?.available_general_meters)}`}
+                slotProps={{ htmlInput: { min: 0.001, step: 'any' } }}
+                disabled={allocSubmitting}
+                sx={FIELD_SX}
+              />
+              <TextField
+                label="Allocation Date"
+                type="date"
+                size="small"
+                fullWidth
+                required
+                value={allocDate}
+                onChange={(e) => setAllocDate(e.target.value)}
+                slotProps={{ inputLabel: { shrink: true } }}
+                disabled={allocSubmitting}
+                sx={FIELD_SX}
+              />
+              <TextField
+                label="Remarks (Optional)"
+                size="small"
+                fullWidth
+                value={allocRemarks}
+                onChange={(e) => setAllocRemarks(e.target.value)}
+                disabled={allocSubmitting}
+                sx={FIELD_SX}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button color="inherit" onClick={() => setAllocTarget(null)} disabled={allocSubmitting}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={allocSubmitting}>
+              {allocSubmitting ? 'Allocating...' : 'Confirm Allocation'}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
     </Box>
   );
 }

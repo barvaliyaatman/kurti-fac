@@ -9,9 +9,13 @@ import {
   partitionCuttingWorkflow,
 } from '../src/services/cuttingWorkflowService.js';
 import {
+  buildGodownGeneralRows,
   buildPendingIssueRows,
   getAllowedDestinations,
 } from '../src/services/neckDupattaService.js';
+import {
+  summarizeGodownDashboardStock,
+} from '../src/services/godownService.js';
 import {
   createWorkflowCutoffService,
   filterAfterResetCutoff,
@@ -129,7 +133,95 @@ console.log('Running Phase 2 Complete Workflow tests...\n');
   );
   assert.deepEqual(getAllowedDestinations('NECK'), ['EMBROIDERY', 'KHATLI']);
   assert.deepEqual(getAllowedDestinations('DUPATTA'), ['EMBROIDERY']);
-  console.log('PASS 3: buildPendingIssueRows excludes zero-stock components & respects Neck/Dupatta rules');
+
+  // General Godown rows (e.g., 2005-4 red/blue Coral 360m) are exposed for explicit allocation
+  const generalRows = buildGodownGeneralRows([
+    {
+      key: 'g1',
+      program_id: 'p-2005-4',
+      program_code: '2005-4',
+      party_name: 'Party X',
+      program_color_id: 'c-red',
+      color_name: 'red',
+      fabric_type: 'Coral',
+      general_meters: 360,
+      neck_meters: 0,
+      dupatta_meters: 0,
+      neck_pcs: 0,
+    },
+    {
+      key: 'g2',
+      program_id: 'p-2005-4',
+      program_code: '2005-4',
+      party_name: 'Party X',
+      program_color_id: 'c-blue',
+      color_name: 'blue',
+      fabric_type: 'Coral',
+      general_meters: 360,
+      neck_meters: 0,
+      dupatta_meters: 0,
+      neck_pcs: 0,
+    },
+    {
+      key: 'g3',
+      program_id: 'p-2005',
+      program_code: '2005',
+      program_color_id: 'c-zero',
+      color_name: 'black',
+      fabric_type: 'Coral',
+      general_meters: 0,
+      neck_meters: 10,
+      dupatta_meters: 0,
+      neck_pcs: 5,
+    },
+  ]);
+  assert.equal(generalRows.length, 2);
+  assert.deepEqual(
+    generalRows.map((r) => [r.program_code, r.color_name, r.available_general_meters]),
+    [
+      ['2005-4', 'blue', 360],
+      ['2005-4', 'red', 360],
+    ]
+  );
+
+  // Dashboard Godown Stock Summary aggregates strictly from canonical rows
+  const dashSummary = summarizeGodownDashboardStock([
+    {
+      program_id: 'p-2005-4',
+      program_color_id: 'c-red',
+      general_meters: 360,
+      neck_meters: 0,
+      dupatta_meters: 0,
+      neck_pcs: 0,
+    },
+    {
+      program_id: 'p-2005-4',
+      program_color_id: 'c-blue',
+      general_meters: 360,
+      neck_meters: 10,
+      dupatta_meters: 20,
+      neck_pcs: 5,
+    },
+    {
+      program_id: 'p-empty',
+      program_color_id: 'c-empty',
+      general_meters: 0,
+      neck_meters: 0,
+      dupatta_meters: 0,
+      neck_pcs: 0,
+    },
+  ]);
+  assert.deepEqual(dashSummary, {
+    designCount: 1,
+    colorCount: 2,
+    generalMeters: 720,
+    neckMeters: 10,
+    dupattaMeters: 20,
+    neckPcs: 5,
+    hasStock: true,
+  });
+  assert.equal(summarizeGodownDashboardStock([]).hasStock, false);
+  console.log('PASS 3: buildPendingIssueRows, buildGodownGeneralRows & Dashboard Godown summary verified');
 }
 
 // 4. Cutting workflow partitioning & independent Neck/Dupatta statuses

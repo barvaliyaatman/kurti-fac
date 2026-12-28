@@ -464,6 +464,38 @@ export function buildPendingIssueRows(godownRows = []) {
 }
 
 /**
+ * Pure helper: derives Godown GENERAL fabric rows with positive balance (> 0)
+ * that can be allocated into independent NECK or DUPATTA stock before issuing.
+ */
+export function buildGodownGeneralRows(godownRows = []) {
+  const result = [];
+  for (const r of godownRows || []) {
+    if (!r?.program_id || !r?.program_color_id) continue;
+    const generalM = Number(r.general_meters ?? 0);
+    if (generalM > 0) {
+      result.push({
+        key: `${r.key}::GENERAL`,
+        program_id: r.program_id,
+        program_code: r.program_code,
+        party_name: r.party_name,
+        program_color_id: r.program_color_id,
+        color_no: r.color_no,
+        color_name: r.color_name,
+        fabric_type: r.fabric_type,
+        available_general_meters: Number(generalM.toFixed(3)),
+        neck_meters: Number(Number(r.neck_meters ?? 0).toFixed(3)),
+        dupatta_meters: Number(Number(r.dupatta_meters ?? 0).toFixed(3)),
+      });
+    }
+  }
+  return result.sort((a, b) =>
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true }) ||
+    (a.color_name || '').localeCompare(b.color_name || '') ||
+    (a.fabric_type || '').localeCompare(b.fabric_type || '')
+  );
+}
+
+/**
  * Supabase-backed Neck & Dupatta Issue service (zero SQLite, canonical stock ledger RPCs).
  */
 export function createNeckDupattaService({ client = null, env = null } = {}) {

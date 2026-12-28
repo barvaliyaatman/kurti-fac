@@ -182,6 +182,25 @@ export function getGodownSummary(rows) {
 }
 
 /**
+ * Compact Dashboard Godown Stock summary derived strictly from canonical
+ * `rpc_list_godown_stock()` rows (`public.stock_balances`).
+ */
+export function summarizeGodownDashboardStock(rows) {
+  const positive = (rows || []).filter((r) => hasPositiveGodownStock(r));
+  const summary = getGodownSummary(positive);
+  const colorSet = new Set(positive.map((r) => r.program_color_id).filter(Boolean));
+  return {
+    designCount: summary.programCount,
+    colorCount: colorSet.size,
+    generalMeters: summary.totalGeneralMeters,
+    neckMeters: summary.totalNeckMeters,
+    dupattaMeters: summary.totalDupattaMeters,
+    neckPcs: summary.totalNeckPcs,
+    hasStock: positive.length > 0,
+  };
+}
+
+/**
  * Pending Color rule (strictly NO Required Meter / expected quantity):
  * A Color has positive Godown stock iff ANY applicable category is > 0.
  */

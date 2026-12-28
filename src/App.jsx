@@ -181,7 +181,8 @@ export default function App({ user, profile, role, onSignOut }) {
   };
 
   const handleDashboardNavigate = (view, tab) => {
-    if (view === 'issue-material') navigateToIssueMaterial(null);
+    if (view === 'godown') navigateToGodown();
+    else if (view === 'issue-material') navigateToIssueMaterial(null);
     else if (view === 'return-material') navigateToReturnMaterial();
     else if (view === 'cutting') navigateToCutting();
     else if (view === 'cutting-complete') navigateToCuttingComplete(tab);
