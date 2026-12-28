@@ -27,10 +27,8 @@ import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
-import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import SwapHorizOutlinedIcon from '@mui/icons-material/SwapHorizOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
@@ -41,8 +39,6 @@ import PendingStockScreen from './features/fabric/PendingStockScreen';
 import FabricHistoryScreen from './features/fabric/FabricHistoryScreen';
 import GodownScreen from './features/godown/GodownScreen';
 import HandworkScreen from './features/handwork/HandworkScreen';
-import MaterialAllocationScreen from './features/godown/MaterialAllocationScreen';
-import NeckDupattaIssueScreen from './features/neck-dupatta/NeckDupattaIssueScreen';
 import ProductionIssueScreen from './features/neck-dupatta/ProductionIssueScreen';
 import SettingsScreen from './features/settings/SettingsScreen';
 import UsersScreen from './features/users/UsersScreen';
@@ -147,17 +143,9 @@ export default function App({ user, profile, role, onSignOut }) {
     setCurrentView('godown');
   };
 
-  const navigateToMaterialAllocation = () => {
-    if (!canViewFabric) return;
-    setSelectedProgramId(null);
-    setCurrentView('material-allocation');
-  };
+  const navigateToMaterialAllocation = navigateToGodown;
 
-  const navigateToNeckDupatta = () => {
-    if (!canViewFabric) return;
-    setSelectedProgramId(null);
-    setCurrentView('neck-dupatta');
-  };
+  const navigateToNeckDupatta = navigateToGodown;
 
   const navigateToHandwork = () => {
     if (!canViewFabric) return;
@@ -217,21 +205,7 @@ export default function App({ user, profile, role, onSignOut }) {
           label: 'Godown',
           icon: <WarehouseOutlinedIcon fontSize="small" />,
           onClick: navigateToGodown,
-          active: currentView === 'godown',
-        },
-        {
-          id: 'material-allocation',
-          label: 'Material Allocation',
-          icon: <SwapHorizOutlinedIcon fontSize="small" />,
-          onClick: navigateToMaterialAllocation,
-          active: currentView === 'material-allocation',
-        },
-        {
-          id: 'neck-dupatta',
-          label: 'Neck & Dupatta',
-          icon: <OutboundOutlinedIcon fontSize="small" />,
-          onClick: navigateToNeckDupatta,
-          active: currentView === 'neck-dupatta',
+          active: currentView === 'godown' || currentView === 'material-allocation' || currentView === 'neck-dupatta',
         },
         {
           id: 'handwork',
@@ -288,7 +262,9 @@ export default function App({ user, profile, role, onSignOut }) {
   ];
 
   const mobileNavValue =
-    currentView === 'detail' || currentView === 'edit' ? 'list' : currentView;
+    currentView === 'detail' || currentView === 'edit'
+      ? 'list'
+      : (currentView === 'material-allocation' || currentView === 'neck-dupatta' ? 'godown' : currentView);
 
   const handleMobileNavChange = (_event, nextValue) => {
     if (nextValue === 'list') navigateToList();
@@ -570,26 +546,11 @@ export default function App({ user, profile, role, onSignOut }) {
             />
           )}
 
-          {canViewFabric && currentView === 'godown' && (
+          {canViewFabric && (currentView === 'godown' || currentView === 'material-allocation' || currentView === 'neck-dupatta') && (
             <GodownScreen
               role={role}
               refreshKey={stockVersion + programsVersion}
-            />
-          )}
-
-          {canViewFabric && currentView === 'material-allocation' && (
-            <MaterialAllocationScreen
-              role={role}
-              refreshKey={stockVersion}
-              onAllocated={bumpStockVersion}
-            />
-          )}
-
-          {canViewFabric && currentView === 'neck-dupatta' && (
-            <NeckDupattaIssueScreen
-              role={role}
-              refreshKey={stockVersion}
-              onIssued={bumpStockVersion}
+              onStockChanged={bumpStockVersion}
             />
           )}
 

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
+  ISSUE_COMPONENTS,
+  buildColorFabricTypeGroups,
+  buildColorIssueSummary,
   buildDesignComponentFlow,
   buildGodownDesignDashboard,
   classifyGodownError,
@@ -10,6 +13,7 @@ import {
   formatDisplayDate,
   getGodownDashboardMetrics,
   getGodownSummary,
+  getPermittedIssueDestinations,
   groupFabricRollsBySource,
   hasPositiveGodownStock,
   normalizeGodownStockRow,
@@ -298,9 +302,58 @@ console.log('Running Phase 2 Task 5 — Godown Stock Management tests...\n');
   assert.equal(flow.dupatta.embroidery_pending_meters, 20);
 
   const uiSrc = fs.readFileSync('src/features/godown/GodownScreen.jsx', 'utf8');
-  assert.ok(uiSrc.includes('Show rolls') && uiSrc.includes('Hide rolls'), 'Rolls must expand optionally');
+  assert.ok(uiSrc.includes('IssueMaterialDialog'), 'GodownScreen must integrate unified IssueMaterialDialog');
   assert.ok(uiSrc.includes('ComponentFlowPanel'), 'Must display Neck & Dupatta stock flow');
-  console.log('PASS 6: Source grouping, optional roll expansion & Neck/Dupatta flow separation verified');
+  console.log('PASS 6: Source grouping, Color fabric groups & Neck/Dupatta flow separation verified');
 }
 
-console.log('\nALL 6/6 GODOWN STOCK MANAGEMENT TESTS PASSED!\n');
+// 7. Unified Issue Material workflow rules, Color Fabric Type groups & App dedup
+{
+  assert.deepEqual([...ISSUE_COMPONENTS], ['GENERAL', 'NECK', 'NECK_PCS', 'DUPATTA']);
+  assert.deepEqual(getPermittedIssueDestinations('GENERAL'), ['NECK', 'DUPATTA']);
+  assert.deepEqual(getPermittedIssueDestinations('NECK'), ['EMBROIDERY', 'KHATLI']);
+  assert.deepEqual(getPermittedIssueDestinations('NECK_PCS'), ['HANDWORK']);
+  assert.deepEqual(getPermittedIssueDestinations('DUPATTA'), ['EMBROIDERY']);
+
+  const groups = buildColorFabricTypeGroups({
+    programId: 'p1',
+    programColorId: 'c1',
+    receipts: [
+      { id: 'r1', program_id: 'p1', program_color_id: 'c1', fabric_type: 'Coral', bill_number: '12', supplier_name: 'Zeel', receipt_date: '2026-12-27', roll_meters: [{ meter_qty: 90 }, { meter_qty: 152 }, { meter_qty: 40 }] },
+      { id: 'r2', program_id: 'p1', program_color_id: 'c1', fabric_type: 'coral', bill_number: '15', supplier_name: 'Om', receipt_date: '2026-12-28', roll_meters: [{ meter_qty: 200 }, { meter_qty: 18 }] },
+      { id: 'r3', program_id: 'p1', program_color_id: 'c1', fabric_type: 'Roman', bill_number: '18', supplier_name: 'Zeel', receipt_date: '2026-12-28', roll_meters: [{ meter_qty: 90 }, { meter_qty: 100 }, { meter_qty: 80 }] },
+      { id: 'r-other', program_id: 'p2', program_color_id: 'c1', fabric_type: 'Coral', bill_number: '99', supplier_name: 'X', receipt_date: '2026-12-28', roll_meters: [{ meter_qty: 999 }] },
+    ],
+  });
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].fabric_type_key, 'coral');
+  assert.equal(groups[0].roll_count, 5);
+  assert.equal(groups[0].total_meters, 500);
+  assert.equal(groups[0].sources.length, 2);
+  assert.equal(groups[1].fabric_type_key, 'roman');
+  assert.equal(groups[1].total_meters, 270);
+
+  const issueSum = buildColorIssueSummary({
+    programId: 'p1',
+    programColorId: 'c1',
+    neckDupattaIssues: [
+      { program_id: 'p1', program_color_id: 'c1', material_type: 'NECK', destination: 'EMBROIDERY', meter_qty: 40, total_returned_meters: 15, outstanding_meters: 25 },
+      { program_id: 'p1', program_color_id: 'c1', material_type: 'DUPATTA', destination: 'EMBROIDERY', meter_qty: 60, total_returned_meters: 60, outstanding_meters: 0 },
+    ],
+    handworkIssues: [
+      { program_id: 'p1', program_color_id: 'c1', issue_pcs: 20, total_received_pcs: 8, pending_pcs: 12 },
+    ],
+  });
+  assert.equal(issueSum.neckEmb.pending, 25);
+  assert.equal(issueSum.dupEmb.returned, 60);
+  assert.equal(issueSum.handwork.pending, 12);
+  assert.equal(issueSum.hasActivity, true);
+
+  // Confirm duplicate nav entries removed from App.jsx
+  const appSrc = fs.readFileSync('src/App.jsx', 'utf8');
+  assert.ok(!appSrc.includes("label: 'Material Allocation'"), 'Duplicate Material Allocation nav item must be removed');
+  assert.ok(!appSrc.includes("label: 'Neck & Dupatta'"), 'Duplicate Neck & Dupatta nav item must be removed');
+  console.log('PASS 7: Unified Issue Material rules, Color Fabric Type groups & nav deduplication verified');
+}
+
+console.log('\nALL 7/7 GODOWN STOCK MANAGEMENT TESTS PASSED!\n');

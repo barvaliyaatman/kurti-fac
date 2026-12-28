@@ -12,33 +12,46 @@ import {
   Grid,
   IconButton,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
+import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOutlined';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
+import InventoryOutlinedIcon from '@mui/icons-material/InventoryOutlined';
+import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import defaultColorService from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService, {
+  buildColorIssueSummary,
   buildDesignComponentFlow,
   buildGodownDesignDashboard,
   filterGodownDesigns,
   formatDisplayDate,
   getGodownDashboardMetrics,
-  groupFabricRollsBySource,
 } from '../../services/godownService.js';
-import defaultHandworkService from '../../services/handworkService.js';
-import defaultNeckDupattaService from '../../services/neckDupattaService.js';
+import defaultHandworkService, { getHandworkStatusLabel } from '../../services/handworkService.js';
+import defaultMaterialAllocationService from '../../services/materialAllocationService.js';
+import defaultNeckDupattaService, { getReturnStatusLabel } from '../../services/neckDupattaService.js';
+import defaultProductionIssueService from '../../services/productionIssueService.js';
 import defaultProgramService from '../../services/programService.js';
+import HandworkReceiveDialog from '../handwork/HandworkReceiveDialog.jsx';
+import DupattaPcsReceiptDialog from '../neck-dupatta/DupattaPcsReceiptDialog.jsx';
+import NeckPcsReceiptDialog from '../neck-dupatta/NeckPcsReceiptDialog.jsx';
+import ReturnEntryDialog from '../neck-dupatta/ReturnEntryDialog.jsx';
+import IssueMaterialDialog from './IssueMaterialDialog.jsx';
 
 const FIELD_SX = {
   '& .MuiInputLabel-root': {
@@ -62,7 +75,8 @@ function formatColorText(item) {
 }
 
 function formatMeters(val) {
-  return `${Number(val || 0).toFixed(2)} m`;
+  const num = Number(val || 0);
+  return `${Number.isInteger(num) ? num : num.toFixed(2)} m`;
 }
 
 function designStatusMeta(status) {
@@ -73,7 +87,7 @@ function designStatusMeta(status) {
 
 function StatPair({ label, value, tone = 'text.primary' }) {
   return (
-    <Box sx={{ minWidth: { xs: 78, sm: 90 } }}>
+    <Box sx={{ minWidth: { xs: 72, sm: 84 } }}>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.15 }}>
         {label}
       </Typography>
@@ -87,11 +101,6 @@ function StatPair({ label, value, tone = 'text.primary' }) {
   );
 }
 
-/**
- * Displays real ledger-backed Neck & Dupatta stock flow separately.
- * Enforces workflow visibility: Embroidery -> Godown -> Handwork -> Godown.
- * Never confuses issued quantities with available Godown stock.
- */
 function ComponentFlowPanel({ flow }) {
   if (!flow?.has_any_flow) return null;
   const { neck, dupatta } = flow;
@@ -112,18 +121,18 @@ function ComponentFlowPanel({ flow }) {
         color="text.secondary"
         sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', mb: 1.25 }}
       >
-        Neck &amp; Dupatta Stock Flow
+        Work Issue &amp; Stock Flow
       </Typography>
 
       <Stack spacing={1.25} divider={<Divider flexItem />}>
         {neck.has_activity && (
           <Box>
-            <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75, color: 'info.main' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5, color: 'info.main' }}>
               Neck
             </Typography>
-            <Grid container spacing={1.5}>
+            <Grid container spacing={1.25}>
               <Grid size={{ xs: 6, sm: 3 }}>
-                <StatPair label="Available in Godown" value={formatMeters(neck.godown_meters)} tone="primary.main" />
+                <StatPair label="Godown (m)" value={formatMeters(neck.godown_meters)} tone="primary.main" />
               </Grid>
               {neck.godown_pcs > 0 && (
                 <Grid size={{ xs: 6, sm: 3 }}>
@@ -132,10 +141,8 @@ function ComponentFlowPanel({ flow }) {
               )}
               {neck.embroidery_issued_meters > 0 && (
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.15 }}>
-                    Embroidery (Meters)
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Embroidery</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }}>
                     Issued {formatMeters(neck.embroidery_issued_meters)} · Returned {formatMeters(neck.embroidery_returned_meters)} ·{' '}
                     <Box component="span" sx={{ color: neck.embroidery_pending_meters > 0 ? 'warning.main' : 'success.main' }}>
                       Pending {formatMeters(neck.embroidery_pending_meters)}
@@ -145,10 +152,8 @@ function ComponentFlowPanel({ flow }) {
               )}
               {neck.khatli_issued_meters > 0 && (
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.15 }}>
-                    Khatli (Meters)
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Khatli</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }}>
                     Issued {formatMeters(neck.khatli_issued_meters)} · Returned {formatMeters(neck.khatli_returned_meters)} ·{' '}
                     <Box component="span" sx={{ color: neck.khatli_pending_meters > 0 ? 'warning.main' : 'success.main' }}>
                       Pending {formatMeters(neck.khatli_pending_meters)}
@@ -158,10 +163,8 @@ function ComponentFlowPanel({ flow }) {
               )}
               {neck.handwork_issued_pcs > 0 && (
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.15 }}>
-                    Handwork (PCS — via Godown)
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Handwork (via Godown)</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }}>
                     Issued {neck.handwork_issued_pcs} PCS · Returned {neck.handwork_received_pcs} PCS ·{' '}
                     <Box component="span" sx={{ color: neck.handwork_pending_pcs > 0 ? 'warning.main' : 'success.main' }}>
                       Pending {neck.handwork_pending_pcs} PCS
@@ -175,12 +178,12 @@ function ComponentFlowPanel({ flow }) {
 
         {dupatta.has_activity && (
           <Box>
-            <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75, color: 'warning.main' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5, color: 'warning.main' }}>
               Dupatta
             </Typography>
-            <Grid container spacing={1.5}>
+            <Grid container spacing={1.25}>
               <Grid size={{ xs: 6, sm: 3 }}>
-                <StatPair label="Available in Godown" value={formatMeters(dupatta.godown_meters)} tone="primary.main" />
+                <StatPair label="Godown (m)" value={formatMeters(dupatta.godown_meters)} tone="primary.main" />
               </Grid>
               {dupatta.godown_pcs > 0 && (
                 <Grid size={{ xs: 6, sm: 3 }}>
@@ -189,10 +192,8 @@ function ComponentFlowPanel({ flow }) {
               )}
               {dupatta.embroidery_issued_meters > 0 && (
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.15 }}>
-                    Embroidery (Meters)
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Embroidery</Typography>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }}>
                     Issued {formatMeters(dupatta.embroidery_issued_meters)} · Returned {formatMeters(dupatta.embroidery_returned_meters)} ·{' '}
                     <Box component="span" sx={{ color: dupatta.embroidery_pending_meters > 0 ? 'warning.main' : 'success.main' }}>
                       Pending {formatMeters(dupatta.embroidery_pending_meters)}
@@ -208,132 +209,17 @@ function ComponentFlowPanel({ flow }) {
   );
 }
 
-/**
- * Grouped Fabric Source History (Bill · Supplier · Date · Fabric Type · Rolls · Total).
- * Individual roll meter quantities stay hidden until the user expands a source row.
- */
-function ColorFabricSources({ color, expandedSources, onToggleSource }) {
-  const sourceEntries = useMemo(() => {
-    const out = [];
-    for (const fab of color.fabrics || []) {
-      const groups = groupFabricRollsBySource(fab.rolls, fab.fabric_type);
-      if (groups.length > 0) {
-        for (const g of groups) {
-          out.push({
-            ...g,
-            fullKey: `${color.key}::${fab.fabric_type_key}::${g.key}`,
-            has_movement_diff: fab.has_movement_diff,
-            available_meters: fab.available_meters,
-          });
-        }
-      } else {
-        out.push({
-          fullKey: `${color.key}::${fab.fabric_type_key}::empty`,
-          bill_number: 'Ledger Balance',
-          supplier_name: '',
-          receipt_date: '',
-          fabric_type: fab.fabric_type,
-          roll_count: 0,
-          total_meters: fab.available_meters,
-          rolls: [],
-        });
-      }
-    }
-    return out;
-  }, [color]);
+function ColorDetailsCard({
+  design,
+  color,
+  issueSummary,
+  isAdmin,
+  expanded,
+  onToggle,
+  onIssueMaterial,
+}) {
+  const fabricGroups = Array.isArray(color.fabric_type_groups) ? color.fabric_type_groups : [];
 
-  if (sourceEntries.length === 0) {
-    return (
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', py: 0.75 }}>
-        No positive Godown stock recorded for this Color yet.
-      </Typography>
-    );
-  }
-
-  return (
-    <Stack spacing={1}>
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em' }}
-      >
-        Fabric Source History
-      </Typography>
-
-      {sourceEntries.map((src) => {
-        const isOpen = expandedSources.has(src.fullKey);
-        const parts = [
-          src.bill_number ? `Bill ${src.bill_number}` : null,
-          src.supplier_name || null,
-          src.receipt_date && src.receipt_date !== '—' ? formatDisplayDate(src.receipt_date) : null,
-          src.fabric_type || null,
-          src.roll_count > 0 ? `${src.roll_count} ${src.roll_count === 1 ? 'Roll' : 'Rolls'}` : null,
-          `Total ${formatMeters(src.total_meters)}`,
-        ].filter(Boolean);
-
-        return (
-          <Box
-            key={src.fullKey}
-            sx={{
-              px: 1.5,
-              py: 1,
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: '6px',
-              backgroundColor: 'background.paper',
-            }}
-          >
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 0.75 }}
-            >
-              <Typography variant="caption" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                {parts.join(' · ')}
-              </Typography>
-
-              {src.rolls.length > 0 && (
-                <Button
-                  size="small"
-                  color="inherit"
-                  onClick={() => onToggleSource(src.fullKey)}
-                  endIcon={isOpen ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
-                  sx={{ minHeight: 26, py: 0, px: 1, fontSize: '0.75rem', flexShrink: 0 }}
-                >
-                  {isOpen ? 'Hide rolls' : 'Show rolls'}
-                </Button>
-              )}
-            </Stack>
-
-            <Collapse in={isOpen} timeout="auto" unmountOnExit>
-              <Box sx={{ mt: 1, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
-                <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                  {src.rolls.map((roll) => (
-                    <Typography
-                      key={roll.id || `${src.fullKey}-${roll.roll_seq}`}
-                      variant="caption"
-                      sx={{
-                        px: 1,
-                        py: 0.25,
-                        borderRadius: '4px',
-                        backgroundColor: 'surfaceMuted',
-                        fontWeight: 600,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      Roll {roll.roll_seq}: {formatMeters(roll.meter_qty)}
-                    </Typography>
-                  ))}
-                </Stack>
-              </Box>
-            </Collapse>
-          </Box>
-        );
-      })}
-    </Stack>
-  );
-}
-
-function CompactColorRow({ color, expanded, onToggle, expandedSources, onToggleSource }) {
   return (
     <Box
       sx={{
@@ -351,58 +237,133 @@ function CompactColorRow({ color, expanded, onToggle, expandedSources, onToggleS
           py: 1.25,
           cursor: 'pointer',
           display: 'flex',
-          flexDirection: { xs: 'column', sm: 'row' },
-          justifyContent: 'space-between',
-          alignItems: { xs: 'stretch', sm: 'center' },
+          flexDirection: 'column',
           gap: 1,
         }}
       >
-        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
-          <IconButton
-            size="small"
-            aria-label={expanded ? 'Collapse fabric sources' : 'Expand fabric sources'}
-            sx={{ p: 0.25 }}
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={1}
+          sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' } }}
+        >
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
+            <IconButton
+              size="small"
+              aria-label={expanded ? 'Collapse Color fabric details' : 'Expand Color fabric details'}
+              sx={{ p: 0.25, mt: 0.125 }}
+            >
+              {expanded ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
+            </IconButton>
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                  {formatColorText(color)}
+                </Typography>
+                {color.color_pcs !== null && color.color_pcs !== undefined && (
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                    — {color.color_pcs} PCS
+                  </Typography>
+                )}
+                {color.size_combination_label && (
+                  <Chip size="small" variant="outlined" color="info" label={color.size_combination_label} />
+                )}
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 600, color: color.has_stock ? 'success.main' : 'warning.main' }}
+                >
+                  {color.has_stock ? 'Received' : 'Pending'}
+                </Typography>
+              </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                {fabricGroups.length} Fabric Type(s) · {color.received_roll_count || color.roll_count} Roll(s) ·{' '}
+                {formatMeters(color.received_total_meters > 0 ? color.received_total_meters : (color.general_meters + color.neck_meters + color.dupatta_meters))} received
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{ flexWrap: 'wrap', rowGap: 0.75, alignItems: 'center', pl: { xs: 4, md: 0 } }}
           >
-            {expanded ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
-          </IconButton>
-          <Box sx={{ minWidth: 0 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                {formatColorText(color)}
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  fontWeight: 600,
-                  color: color.has_stock ? 'success.main' : 'warning.main',
+            <StatPair label="General" value={formatMeters(color.general_meters)} />
+            <StatPair label="Neck" value={formatMeters(color.neck_meters)} tone={color.neck_meters > 0 ? 'info.main' : 'text.secondary'} />
+            <StatPair label="Dupatta" value={formatMeters(color.dupatta_meters)} tone={color.dupatta_meters > 0 ? 'warning.main' : 'text.secondary'} />
+            {color.neck_pcs > 0 && <StatPair label="Neck PCS" value={`${color.neck_pcs} PCS`} tone="secondary.main" />}
+            {color.dupatta_pcs > 0 && <StatPair label="Dupatta PCS" value={`${color.dupatta_pcs} PCS`} tone="warning.main" />}
+
+            {isAdmin && color.fabrics?.length > 0 && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onIssueMaterial(design, color);
                 }}
+                sx={{ minHeight: 32, whiteSpace: 'nowrap' }}
               >
-                {color.has_stock ? 'Received' : 'No Godown Stock'}
-              </Typography>
-            </Stack>
-          </Box>
+                Issue Material
+              </Button>
+            )}
+          </Stack>
         </Stack>
 
-        <Stack
-          direction="row"
-          spacing={2}
-          sx={{ flexWrap: 'wrap', rowGap: 0.75, pl: { xs: 4, sm: 0 }, alignItems: 'center' }}
-        >
-          <StatPair label="General" value={formatMeters(color.general_meters)} />
-          <StatPair label="Neck" value={formatMeters(color.neck_meters)} tone={color.neck_meters > 0 ? 'info.main' : 'text.secondary'} />
-          <StatPair label="Dupatta" value={formatMeters(color.dupatta_meters)} tone={color.dupatta_meters > 0 ? 'warning.main' : 'text.secondary'} />
-          {color.neck_pcs > 0 && <StatPair label="Neck PCS" value={`${color.neck_pcs} PCS`} tone="secondary.main" />}
-          {color.dupatta_pcs > 0 && <StatPair label="Dupatta PCS" value={`${color.dupatta_pcs} PCS`} tone="warning.main" />}
-        </Stack>
+        {issueSummary?.hasActivity && (
+          <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 0.25, pl: 4 }}>
+            {issueSummary.neckEmb.issued > 0 && (
+              <Typography variant="caption" color="text.secondary">
+                Neck Emb: {formatMeters(issueSummary.neckEmb.issued)} issued · {formatMeters(issueSummary.neckEmb.returned)} ret · {formatMeters(issueSummary.neckEmb.pending)} pend
+              </Typography>
+            )}
+            {issueSummary.neckKhatli.issued > 0 && (
+              <Typography variant="caption" color="text.secondary">
+                Neck Khatli: {formatMeters(issueSummary.neckKhatli.issued)} issued · {formatMeters(issueSummary.neckKhatli.returned)} ret · {formatMeters(issueSummary.neckKhatli.pending)} pend
+              </Typography>
+            )}
+            {issueSummary.dupEmb.issued > 0 && (
+              <Typography variant="caption" color="text.secondary">
+                Dupatta Emb: {formatMeters(issueSummary.dupEmb.issued)} issued · {formatMeters(issueSummary.dupEmb.returned)} ret · {formatMeters(issueSummary.dupEmb.pending)} pend
+              </Typography>
+            )}
+            {issueSummary.handwork.issued > 0 && (
+              <Typography variant="caption" color="text.secondary">
+                Handwork: {issueSummary.handwork.issued} issued · {issueSummary.handwork.returned} ret · {issueSummary.handwork.pending} pend PCS
+              </Typography>
+            )}
+          </Stack>
+        )}
       </Box>
 
       <Collapse in={expanded} timeout="auto" unmountOnExit>
-        <Box sx={{ px: 1.5, pb: 1.5, pt: 1.25, backgroundColor: 'surfaceMuted', borderTop: '1px solid', borderColor: 'divider' }}>
-          <ColorFabricSources
-            color={color}
-            expandedSources={expandedSources}
-            onToggleSource={onToggleSource}
-          />
+        <Box sx={{ px: 2, py: 1.5, backgroundColor: 'surfaceMuted', borderTop: '1px solid', borderColor: 'divider' }}>
+          {fabricGroups.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              {color.has_stock
+                ? 'Godown balance exists without linked receipt roll entries.'
+                : 'No positive Godown stock recorded for this Color yet.'}
+            </Typography>
+          ) : (
+            <Stack spacing={1.25} divider={<Divider flexItem />}>
+              {fabricGroups.map((fg) => (
+                <Box key={fg.fabric_type_key}>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {fg.fabric_type} — {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'} — {formatMeters(fg.total_meters)}
+                  </Typography>
+                  <Typography variant="body2" sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
+                    Rolls: {fg.rolls.map((r) => formatMeters(r.meter_qty)).join(' · ')}
+                  </Typography>
+                  <Stack spacing={0.25} sx={{ mt: 0.5 }}>
+                    {fg.sources.map((src) => (
+                      <Typography key={src.key} variant="caption" color="text.secondary">
+                        Bill {src.bill_number} · {src.supplier_name} · {formatDisplayDate(src.receipt_date)} ({src.roll_count} {src.roll_count === 1 ? 'roll' : 'rolls'} · {formatMeters(src.total_meters)})
+                      </Typography>
+                    ))}
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          )}
         </Box>
       </Collapse>
     </Box>
@@ -410,10 +371,12 @@ function CompactColorRow({ color, expanded, onToggle, expandedSources, onToggleS
 }
 
 /**
- * Design-wise Godown Stock Dashboard (Hierarchy: Design -> Color -> Fabric Source -> optional Rolls).
- * - Uses canonical ledger balances (`rpc_list_godown_stock()`) + real Neck/Dupatta & Handwork issue logs.
- * - Zero Required Meter or expected quantities. Zero chip clutter.
- * - ADMIN: full visibility. OWNER: read-only visibility. CUTTING_MASTER: denied.
+ * Unified Design-wise Godown Management Page.
+ * - Houses Design-wise Godown list, full Design Detail, Fabric Type-wise Rolls,
+ *   unified Issue Material dialog (General / Neck / Neck PCS / Dupatta),
+ *   separate Pending Colors & Pending Stock views, and complete Return/Issue history.
+ * - Zero duplicate Material Allocation / Neck & Dupatta Issue workflows.
+ * - ADMIN: full stock operations. OWNER: read-only. CUTTING_MASTER: denied.
  */
 export default function GodownScreen({
   role,
@@ -423,40 +386,70 @@ export default function GodownScreen({
   fabricService = defaultFabricService,
   neckDupattaService = defaultNeckDupattaService,
   handworkService = defaultHandworkService,
+  allocationService = defaultMaterialAllocationService,
+  productionIssueService = defaultProductionIssueService,
   refreshKey = 0,
+  onStockChanged,
 }) {
+  const isAdmin = role === 'ADMIN';
   const canViewGodown = role === 'ADMIN' || role === 'OWNER';
 
   const [godownRows, setGodownRows] = useState([]);
   const [programs, setPrograms] = useState([]);
   const [programColors, setProgramColors] = useState([]);
+  const [colorMetaById, setColorMetaById] = useState(() => new Map());
+  const [assignedReceipts, setAssignedReceipts] = useState([]);
   const [pendingReceipts, setPendingReceipts] = useState([]);
   const [ndIssues, setNdIssues] = useState([]);
+  const [ndReturns, setNdReturns] = useState([]);
   const [hwIssues, setHwIssues] = useState([]);
+  const [allocations, setAllocations] = useState([]);
+
   const [loading, setLoading] = useState(canViewGodown);
   const [error, setError] = useState('');
   const [partialNotice, setPartialNotice] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
-  const [activeView, setActiveView] = useState('designs'); // 'designs' | 'colors' | 'pending-colors' | 'pending-stock'
+  const [activeView, setActiveView] = useState('designs'); // 'designs' | 'colors' | 'pending-colors' | 'pending-stock' | 'history'
+  const [historyTab, setHistoryTab] = useState('ISSUES'); // 'ISSUES' | 'RETURNS' | 'HANDWORK' | 'ALLOCATIONS'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [expandedDesigns, setExpandedDesigns] = useState(() => new Set());
   const [expandedColors, setExpandedColors] = useState(() => new Set());
-  const [expandedSources, setExpandedSources] = useState(() => new Set());
 
-  const loadStock = useCallback(async () => {
+  // Unified Action Dialogs
+  const [issueTarget, setIssueTarget] = useState(null); // { design, color }
+  const [returnTargetIssue, setReturnTargetIssue] = useState(null);
+  const [neckPcsTargetIssue, setNeckPcsTargetIssue] = useState(null);
+  const [dupattaPcsTargetIssue, setDupattaPcsTargetIssue] = useState(null);
+  const [hwReceiveTargetIssue, setHwReceiveTargetIssue] = useState(null);
+
+  const loadAll = useCallback(async () => {
     if (!canViewGodown) return;
     setLoading(true);
     setError('');
     setPartialNotice('');
 
-    const [stockRes, progRes, colorRes, pendingRes, ndRes, hwRes] = await Promise.all([
+    const [
+      stockRes,
+      progRes,
+      colorRes,
+      assignedRes,
+      pendingRes,
+      ndIssueRes,
+      ndRetRes,
+      hwIssueRes,
+      allocRes,
+    ] = await Promise.all([
       service.listGodownStock(),
       programService.listPrograms(),
       colorService.listAllProgramColors(),
+      fabricService.listFabricReceipts({ status: 'ASSIGNED' }),
       fabricService.listFabricReceipts({ status: 'PENDING' }),
       neckDupattaService.listIssues(),
+      neckDupattaService.listReturns(),
       handworkService.listHandworkIssues(),
+      allocationService.listAllocations(),
     ]);
 
     const notices = [];
@@ -467,44 +460,65 @@ export default function GodownScreen({
       setGodownRows(stockRes.data || []);
     }
 
-    if (progRes.error) {
-      setPrograms([]);
-      notices.push('Designs could not be loaded completely.');
-    } else {
-      setPrograms(progRes.data || []);
-    }
+    const activePrograms = progRes.error ? [] : (progRes.data || []);
+    setPrograms(activePrograms);
+    if (progRes.error) notices.push('Designs could not be loaded completely.');
 
-    if (colorRes.error) {
-      setProgramColors([]);
-      notices.push('Program Colors could not be loaded completely.');
-    } else {
-      setProgramColors(colorRes.data || []);
-    }
+    setProgramColors(colorRes.error ? [] : (colorRes.data || []));
+    if (colorRes.error) notices.push('Program Colors could not be loaded completely.');
 
-    if (pendingRes.error) {
-      setPendingReceipts([]);
-      notices.push('Pending Stock receipts could not be loaded.');
-    } else {
-      setPendingReceipts(pendingRes.data || []);
-    }
+    setAssignedReceipts(assignedRes.error ? [] : (assignedRes.data || []));
+    setPendingReceipts(pendingRes.error ? [] : (pendingRes.data || []));
+    setNdIssues(ndIssueRes?.error ? [] : (ndIssueRes?.data || []));
+    setNdReturns(ndRetRes?.error ? [] : (ndRetRes?.data || []));
+    setHwIssues(hwIssueRes?.error ? [] : (hwIssueRes?.data || []));
+    setAllocations(allocRes?.error ? [] : (allocRes?.data || []));
 
-    setNdIssues(ndRes?.error ? [] : (ndRes?.data || []));
-    setHwIssues(hwRes?.error ? [] : (hwRes?.data || []));
+    // Fetch saved Color PCS & Size Combination metadata for active Designs cleanly.
+    const metaMap = new Map();
+    if (activePrograms.length > 0 && typeof programService.getProgramColorsWithSizes === 'function') {
+      const metaResults = await Promise.all(
+        activePrograms.map((p) => programService.getProgramColorsWithSizes(p.id))
+      );
+      for (const mr of metaResults) {
+        if (!mr?.error && Array.isArray(mr?.data)) {
+          for (const mc of mr.data) {
+            if (mc?.id) metaMap.set(mc.id, mc);
+          }
+        }
+      }
+    }
+    setColorMetaById(metaMap);
 
     if (notices.length > 0 && !stockRes.error) {
       setPartialNotice(notices.join(' '));
     }
-
     setLoading(false);
-  }, [canViewGodown, service, programService, colorService, fabricService, neckDupattaService, handworkService]);
+  }, [
+    canViewGodown,
+    service,
+    programService,
+    colorService,
+    fabricService,
+    neckDupattaService,
+    handworkService,
+    allocationService,
+  ]);
 
   useEffect(() => {
-    loadStock();
-  }, [loadStock, refreshKey]);
+    loadAll();
+  }, [loadAll, refreshKey]);
 
   const allDesigns = useMemo(
-    () => buildGodownDesignDashboard({ programs, programColors, godownRows }),
-    [programs, programColors, godownRows]
+    () =>
+      buildGodownDesignDashboard({
+        programs,
+        programColors,
+        godownRows,
+        colorMetaById,
+        receipts: assignedReceipts,
+      }),
+    [programs, programColors, godownRows, colorMetaById, assignedReceipts]
   );
 
   const flowByDesignId = useMemo(() => {
@@ -529,18 +543,25 @@ export default function GodownScreen({
 
   const metrics = useMemo(() => getGodownDashboardMetrics(filteredDesigns), [filteredDesigns]);
 
-  const filteredPendingReceipts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return pendingReceipts;
-    return pendingReceipts.filter((r) => {
-      const text = `${r.supplier_name || ''} ${r.bill_number || ''} ${r.color_no || ''} ${r.color_name || ''} ${r.fabric_type || ''}`.toLowerCase();
-      return text.includes(q);
-    });
-  }, [pendingReceipts, search]);
-
   const pendingStockTotalMeters = useMemo(
     () => Number(pendingReceipts.reduce((sum, r) => sum + Number(r.meter_qty || 0), 0).toFixed(3)),
     [pendingReceipts]
+  );
+
+  const filteredPendingReceipts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return pendingReceipts;
+    return pendingReceipts.filter((r) =>
+      `${r.supplier_name || ''} ${r.bill_number || ''} ${r.color_no || ''} ${r.color_name || ''} ${r.fabric_type || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [pendingReceipts, search]);
+
+  const pendingReturnsCount = useMemo(
+    () => ndIssues.filter((i) => Number(i.outstanding_meters ?? i.meter_qty ?? 0) > 0).length +
+      hwIssues.filter((h) => Number(h.pending_pcs ?? 0) > 0).length,
+    [ndIssues, hwIssues]
   );
 
   if (!canViewGodown) {
@@ -549,23 +570,8 @@ export default function GodownScreen({
         <Card>
           <CardContent sx={{ p: 5, textAlign: 'center' }}>
             <Stack spacing={3} sx={{ alignItems: 'center' }}>
-              <Box
-                sx={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: '10px',
-                  backgroundColor: 'error.light',
-                  color: 'error.main',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <BlockOutlinedIcon />
-              </Box>
-              <Typography variant="h4" component="h1">
-                Access Denied
-              </Typography>
+              <BlockOutlinedIcon color="error" />
+              <Typography variant="h4" component="h1">Access Denied</Typography>
               <Alert severity="error" role="alert" sx={{ width: '100%' }}>
                 Only Admin and Owner can view Godown stock.
               </Alert>
@@ -576,7 +582,7 @@ export default function GodownScreen({
     );
   }
 
-  const toggleSetKey = (setter, key) => {
+  const toggleKey = (setter, key) => {
     setter((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -585,16 +591,35 @@ export default function GodownScreen({
     });
   };
 
+  const handleActionComplete = async (msg) => {
+    if (msg) setSuccessMsg(msg);
+    await loadAll();
+    onStockChanged?.();
+  };
+
   const metricCardSx = (selected, accent = 'primary.main') => ({
     cursor: 'pointer',
     border: '1.5px solid',
     borderColor: selected ? accent : 'divider',
     backgroundColor: selected ? 'surfaceMuted' : 'background.paper',
-    transition: 'border-color 0.15s ease',
   });
 
+  const qHist = search.trim().toLowerCase();
+  const visibleIssues = qHist
+    ? ndIssues.filter((i) => `${i.program_code} ${i.color_no || ''} ${i.color_name} ${i.fabric_type} ${i.destination}`.toLowerCase().includes(qHist))
+    : ndIssues;
+  const visibleReturns = qHist
+    ? ndReturns.filter((r) => `${r.program_code} ${r.color_no || ''} ${r.color_name} ${r.fabric_type} ${r.source_destination}`.toLowerCase().includes(qHist))
+    : ndReturns;
+  const visibleHw = qHist
+    ? hwIssues.filter((h) => `${h.program_code} ${h.color_no || ''} ${h.color_name} ${h.vendor_name}`.toLowerCase().includes(qHist))
+    : hwIssues;
+  const visibleAlloc = qHist
+    ? allocations.filter((a) => `${a.program_code} ${a.color_no || ''} ${a.color_name} ${a.fabric_type} ${a.target_component}`.toLowerCase().includes(qHist))
+    : allocations;
+
   return (
-    <Box sx={{ maxWidth: 1040, mx: 'auto', pb: 12 }}>
+    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: 12 }}>
       {/* Header */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
@@ -603,10 +628,10 @@ export default function GodownScreen({
       >
         <Box>
           <Typography variant="h3" component="h1" color="text.primary">
-            Godown Stock
+            Godown
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Design → Color → Fabric Source, from the canonical stock ledger.
+            Design-wise stock, Color fabric sources, unified Issue Material, and Return history.
           </Typography>
         </Box>
 
@@ -615,7 +640,7 @@ export default function GodownScreen({
           variant="outlined"
           color="inherit"
           startIcon={<RefreshOutlinedIcon fontSize="small" />}
-          onClick={loadStock}
+          onClick={loadAll}
           disabled={loading}
           sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
         >
@@ -623,25 +648,29 @@ export default function GodownScreen({
         </Button>
       </Stack>
 
+      {successMsg && (
+        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
+          {successMsg}
+        </Alert>
+      )}
       {error && (
         <Alert
           severity="error"
           role="alert"
-          action={<Button color="inherit" size="small" onClick={loadStock}>Retry</Button>}
-          sx={{ mb: 2.5, fontSize: '0.8125rem' }}
+          action={<Button color="inherit" size="small" onClick={loadAll}>Retry</Button>}
+          sx={{ mb: 2, fontSize: '0.8125rem' }}
         >
           {error}
         </Alert>
       )}
-
       {partialNotice && (
-        <Alert severity="warning" sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
+        <Alert severity="warning" sx={{ mb: 2, fontSize: '0.8125rem' }}>
           {partialNotice}
         </Alert>
       )}
 
       {/* 3 Clickable Summary Metrics */}
-      <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+      <Grid container spacing={1.5} sx={{ mb: 2 }}>
         <Grid size={{ xs: 4 }}>
           <Card
             role="button"
@@ -706,17 +735,17 @@ export default function GodownScreen({
         </Grid>
       </Grid>
 
-      {/* Search + Status Filters + Unassigned Pending Stock */}
+      {/* Search, Filters, Pending Stock & Unified History */}
       <Card sx={{ mb: 2.5 }}>
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack spacing={1.5}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <TextField
                 id="godown-search-all"
-                label="Search Design No., Party, Color, or Fabric Type"
+                label="Search Design No., Party, Color, Fabric, or Vendor"
                 size="small"
                 fullWidth
-                placeholder="e.g., 2005-2, Red, Roman"
+                placeholder="e.g., 2005-2, Blue, Coral"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 sx={FIELD_SX}
@@ -736,11 +765,7 @@ export default function GodownScreen({
               )}
             </Stack>
 
-            <Stack
-              direction="row"
-              spacing={0.75}
-              sx={{ flexWrap: 'wrap', gap: 0.75, alignItems: 'center', justifyContent: 'space-between' }}
-            >
+            <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75, justifyContent: 'space-between', alignItems: 'center' }}>
               <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                 {[
                   { id: 'ALL', label: 'All Designs' },
@@ -757,24 +782,36 @@ export default function GodownScreen({
                     clickable
                     onClick={() => {
                       setStatusFilter(opt.id);
-                      if (activeView === 'pending-stock') setActiveView('designs');
+                      if (activeView === 'pending-stock' || activeView === 'history') {
+                        setActiveView('designs');
+                      }
                     }}
                   />
                 ))}
               </Stack>
 
-              <Button
-                size="small"
-                variant={activeView === 'pending-stock' ? 'contained' : 'outlined'}
-                color="warning"
-                startIcon={<HourglassTopOutlinedIcon fontSize="small" />}
-                onClick={() =>
-                  setActiveView((prev) => (prev === 'pending-stock' ? 'designs' : 'pending-stock'))
-                }
-                sx={{ minHeight: 30, textTransform: 'none' }}
-              >
-                Pending Stock ({pendingReceipts.length} · {formatMeters(pendingStockTotalMeters)})
-              </Button>
+              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+                <Button
+                  size="small"
+                  variant={activeView === 'pending-stock' ? 'contained' : 'outlined'}
+                  color="warning"
+                  startIcon={<HourglassTopOutlinedIcon fontSize="small" />}
+                  onClick={() => setActiveView((p) => (p === 'pending-stock' ? 'designs' : 'pending-stock'))}
+                  sx={{ minHeight: 30, textTransform: 'none' }}
+                >
+                  Pending Stock ({pendingReceipts.length})
+                </Button>
+                <Button
+                  size="small"
+                  variant={activeView === 'history' ? 'contained' : 'outlined'}
+                  color="primary"
+                  startIcon={<HistoryOutlinedIcon fontSize="small" />}
+                  onClick={() => setActiveView((p) => (p === 'history' ? 'designs' : 'history'))}
+                  sx={{ minHeight: 30, textTransform: 'none' }}
+                >
+                  Issue &amp; Return ({pendingReturnsCount} pend)
+                </Button>
+              </Stack>
             </Stack>
           </Stack>
         </CardContent>
@@ -784,92 +821,273 @@ export default function GodownScreen({
         <Box role="status" sx={{ py: 10, textAlign: 'center' }}>
           <CircularProgress size={28} />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            Loading Godown dashboard...
+            Loading Godown...
           </Typography>
         </Box>
+      ) : activeView === 'history' ? (
+        /* UNIFIED ISSUE & RETURN HISTORY */
+        <Card variant="outlined">
+          <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', px: 1 }}>
+            <Tabs value={historyTab} onChange={(_e, v) => setHistoryTab(v)} variant="scrollable" scrollButtons="auto">
+              <Tab value="ISSUES" label={`Neck & Dupatta Issues (${visibleIssues.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab value="RETURNS" label={`Return History (${visibleReturns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab value="HANDWORK" label={`Handwork PCS (${visibleHw.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+              <Tab value="ALLOCATIONS" label={`General Allocations (${visibleAlloc.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+            </Tabs>
+          </Box>
+
+          <CardContent sx={{ p: { xs: 1.5, sm: 2 } }}>
+            {historyTab === 'ISSUES' && (
+              visibleIssues.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No Neck or Dupatta issues recorded yet.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Date</TableCell>
+                        <TableCell>Design / Color</TableCell>
+                        <TableCell>Material → Dest</TableCell>
+                        <TableCell align="right">Issued</TableCell>
+                        <TableCell align="right">Returned</TableCell>
+                        <TableCell align="right">Pending</TableCell>
+                        <TableCell>Status</TableCell>
+                        {isAdmin && <TableCell align="right">Actions</TableCell>}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {visibleIssues.map((issue) => (
+                        <TableRow key={issue.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(issue.issue_date)}</TableCell>
+                          <TableCell>
+                            <strong>{issue.program_code}</strong> · {formatColorText(issue)}
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            {issue.material_type} → {issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatMeters(issue.meter_qty)}</TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatMeters(issue.total_returned_meters)}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: issue.outstanding_meters > 0 ? 'warning.main' : 'success.main', whiteSpace: 'nowrap' }}>
+                            {formatMeters(issue.outstanding_meters)}
+                          </TableCell>
+                          <TableCell>{getReturnStatusLabel(issue.return_status)}</TableCell>
+                          {isAdmin && (
+                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                              <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                                {issue.outstanding_meters > 0 && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+                                    onClick={() => setReturnTargetIssue(issue)}
+                                  >
+                                    Return
+                                  </Button>
+                                )}
+                                {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="secondary"
+                                    startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                    onClick={() => setNeckPcsTargetIssue(issue)}
+                                  >
+                                    Neck PCS
+                                  </Button>
+                                )}
+                                {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="warning"
+                                    startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                    onClick={() => setDupattaPcsTargetIssue(issue)}
+                                  >
+                                    Dup PCS
+                                  </Button>
+                                )}
+                              </Stack>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )
+            )}
+
+            {historyTab === 'RETURNS' && (
+              visibleReturns.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No material returns recorded yet.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Return Date</TableCell>
+                        <TableCell>Issue Date</TableCell>
+                        <TableCell>Design / Color</TableCell>
+                        <TableCell>Material</TableCell>
+                        <TableCell>From</TableCell>
+                        <TableCell align="right">Returned</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {visibleReturns.map((r) => (
+                        <TableRow key={r.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.return_date)}</TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.issue_date)}</TableCell>
+                          <TableCell><strong>{r.program_code}</strong> · {formatColorText(r)}</TableCell>
+                          <TableCell>{r.material_type}</TableCell>
+                          <TableCell>{r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatMeters(r.meter_qty)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )
+            )}
+
+            {historyTab === 'HANDWORK' && (
+              visibleHw.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No Handwork Neck PCS issues recorded yet.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Issue Date</TableCell>
+                        <TableCell>Design / Color</TableCell>
+                        <TableCell>Vendor</TableCell>
+                        <TableCell align="right">Issued PCS</TableCell>
+                        <TableCell align="right">Returned PCS</TableCell>
+                        <TableCell align="right">Pending PCS</TableCell>
+                        <TableCell>Status</TableCell>
+                        {isAdmin && <TableCell align="right">Action</TableCell>}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {visibleHw.map((hw) => (
+                        <TableRow key={hw.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(hw.issue_date)}</TableCell>
+                          <TableCell><strong>{hw.program_code}</strong> · {formatColorText(hw)}</TableCell>
+                          <TableCell>{hw.vendor_name}</TableCell>
+                          <TableCell align="right">{hw.issue_pcs}</TableCell>
+                          <TableCell align="right">{hw.total_received_pcs}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: hw.pending_pcs > 0 ? 'warning.main' : 'success.main' }}>
+                            {hw.pending_pcs}
+                          </TableCell>
+                          <TableCell>{getHandworkStatusLabel(hw.status)}</TableCell>
+                          {isAdmin && (
+                            <TableCell align="right">
+                              {hw.pending_pcs > 0 && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+                                  onClick={() => setHwReceiveTargetIssue(hw)}
+                                >
+                                  Receive
+                                </Button>
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )
+            )}
+
+            {historyTab === 'ALLOCATIONS' && (
+              visibleAlloc.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                  No General → Neck/Dupatta allocations recorded yet.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Date</TableCell>
+                        <TableCell>Design / Color</TableCell>
+                        <TableCell>Fabric</TableCell>
+                        <TableCell>Transfer</TableCell>
+                        <TableCell align="right">Meters</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {visibleAlloc.map((a) => (
+                        <TableRow key={a.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(a.allocation_date)}</TableCell>
+                          <TableCell><strong>{a.program_code}</strong> · {formatColorText(a)}</TableCell>
+                          <TableCell>{a.fabric_type}</TableCell>
+                          <TableCell>GENERAL → {a.target_component}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatMeters(a.meter_qty)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )
+            )}
+          </CardContent>
+        </Card>
       ) : activeView === 'pending-stock' ? (
-        /* SECTION: Unassigned Pending Stock Receipts */
+        /* UNASSIGNED PENDING STOCK RECEIPTS */
         <Box>
           <Alert severity="info" sx={{ mb: 2, fontSize: '0.8125rem' }}>
-            <strong>Pending Stock</strong> means physically received fabric not yet assigned to a Design. It is separate from Pending Colors.
+            <strong>Pending Stock</strong> ({formatMeters(pendingStockTotalMeters)}) is physically received fabric not yet assigned to a Design — separate from Pending Colors.
           </Alert>
-
           {filteredPendingReceipts.length === 0 ? (
-            <Card>
+            <Card variant="outlined">
               <CardContent sx={{ py: 6, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
-                  {pendingReceipts.length === 0
-                    ? 'No unassigned Pending Stock receipts right now.'
-                    : 'No Pending Stock receipts match your search.'}
+                  No unassigned Pending Stock receipts found.
                 </Typography>
               </CardContent>
             </Card>
           ) : (
             <Stack spacing={1.25}>
-              {filteredPendingReceipts.map((r) => {
-                const srcKey = `pending::${r.id}`;
-                const isOpen = expandedSources.has(srcKey);
-                const rolls = Array.isArray(r.roll_meters) ? r.roll_meters : [];
-                return (
-                  <Card key={r.id} variant="outlined" sx={{ borderLeft: '3px solid', borderLeftColor: 'warning.main' }}>
-                    <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                      <Stack
-                        direction={{ xs: 'column', sm: 'row' }}
-                        sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 1 }}
-                      >
-                        <Box>
-                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                            {formatColorText(r)} · {r.fabric_type}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Bill {r.bill_number} · {r.supplier_name} · {formatDisplayDate(r.receipt_date)} · {rolls.length || 1} Roll(s)
-                          </Typography>
-                        </Box>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, color: 'warning.main' }}>
-                            {formatMeters(r.meter_qty)}
-                          </Typography>
-                          {rolls.length > 0 && (
-                            <Button
-                              size="small"
-                              color="inherit"
-                              onClick={() => toggleSetKey(setExpandedSources, srcKey)}
-                              sx={{ minHeight: 26, fontSize: '0.75rem' }}
-                            >
-                              {isOpen ? 'Hide rolls' : 'Show rolls'}
-                            </Button>
-                          )}
-                        </Stack>
-                      </Stack>
-                      <Collapse in={isOpen} timeout="auto" unmountOnExit>
-                        <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 1.25, pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
-                          {rolls.map((m, idx) => (
-                            <Typography
-                              key={m.id || `${r.id}-roll-${idx}`}
-                              variant="caption"
-                              sx={{ px: 1, py: 0.25, borderRadius: '4px', backgroundColor: 'surfaceMuted', fontWeight: 600 }}
-                            >
-                              Roll {idx + 1}: {formatMeters(m.meter_qty)}
-                            </Typography>
-                          ))}
-                        </Stack>
-                      </Collapse>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+              {filteredPendingReceipts.map((r) => (
+                <Card key={r.id} variant="outlined" sx={{ borderLeft: '3px solid', borderLeftColor: 'warning.main' }}>
+                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', gap: 1 }}>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                          {formatColorText(r)} · {r.fabric_type}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Bill {r.bill_number} · {r.supplier_name} · {formatDisplayDate(r.receipt_date)}
+                        </Typography>
+                      </Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: 'warning.main' }}>
+                        {formatMeters(r.meter_qty)} ({r.roll_count || 1} rolls)
+                      </Typography>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              ))}
             </Stack>
           )}
         </Box>
       ) : activeView === 'pending-colors' ? (
-        /* SECTION: Pending Colors */
+        /* PENDING COLORS TABLE */
         <Box>
           <Alert severity="warning" sx={{ mb: 2, fontSize: '0.8125rem' }}>
             Program Colors with <strong>no positive Godown stock</strong> in any category. No Required Meter is assumed.
           </Alert>
-
           {metrics.pendingColorList.length === 0 ? (
-            <Card>
+            <Card variant="outlined">
               <CardContent sx={{ py: 6, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
                   No Pending Colors for the active filters.
@@ -896,7 +1114,7 @@ export default function GodownScreen({
                         <TableCell sx={{ fontWeight: 600 }}>{formatColorText(c)}</TableCell>
                         <TableCell align="right">
                           <Typography variant="caption" sx={{ fontWeight: 600, color: 'warning.main' }}>
-                            No Godown Stock
+                            Pending
                           </Typography>
                         </TableCell>
                       </TableRow>
@@ -908,13 +1126,11 @@ export default function GodownScreen({
           )}
         </Box>
       ) : activeView === 'colors' ? (
-        /* SECTION: Total Colors Grouped by Design */
+        /* ALL COLORS GROUPED BY DESIGN */
         filteredDesigns.length === 0 ? (
-          <Card>
+          <Card variant="outlined">
             <CardContent sx={{ py: 6, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                No Colors match the active filters.
-              </Typography>
+              <Typography variant="body2" color="text.secondary">No Colors match active filters.</Typography>
             </CardContent>
           </Card>
         ) : (
@@ -922,52 +1138,43 @@ export default function GodownScreen({
             {filteredDesigns.map((d) => (
               <Card key={d.program_id} variant="outlined">
                 <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1.25 }}>
-                    <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                      Design {d.program_code}
-                      <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                        {d.party_name || 'No Party'}
-                      </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 700, mb: 1.25 }}>
+                    Design {d.program_code}
+                    <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                      {d.party_name || 'No Party'} · {d.total_colors} color(s)
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {d.total_colors} color(s)
-                    </Typography>
+                  </Typography>
+                  <Stack spacing={1}>
+                    {d.colors.map((c) => (
+                      <ColorDetailsCard
+                        key={c.key}
+                        design={d}
+                        color={c}
+                        issueSummary={buildColorIssueSummary({
+                          programId: d.program_id,
+                          programColorId: c.program_color_id,
+                          neckDupattaIssues: ndIssues,
+                          handworkIssues: hwIssues,
+                        })}
+                        isAdmin={isAdmin}
+                        expanded={expandedColors.has(c.key)}
+                        onToggle={() => toggleKey(setExpandedColors, c.key)}
+                        onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
+                      />
+                    ))}
                   </Stack>
-
-                  {d.colors.length === 0 ? (
-                    <Typography variant="caption" color="text.secondary">
-                      No Program Colors added yet.
-                    </Typography>
-                  ) : (
-                    <Stack spacing={1}>
-                      {d.colors.map((c) => (
-                        <CompactColorRow
-                          key={c.key}
-                          color={c}
-                          expanded={expandedColors.has(c.key)}
-                          onToggle={() => toggleSetKey(setExpandedColors, c.key)}
-                          expandedSources={expandedSources}
-                          onToggleSource={(k) => toggleSetKey(setExpandedSources, k)}
-                        />
-                      ))}
-                    </Stack>
-                  )}
                 </CardContent>
               </Card>
             ))}
           </Stack>
         )
-      ) : /* DEFAULT: Clean Expandable Design-Wise List */
+      ) : /* DEFAULT: DESIGN-WISE EXPANDABLE LIST */
         filteredDesigns.length === 0 ? (
-          <Card>
+          <Card variant="outlined">
             <CardContent sx={{ py: 8, textAlign: 'center' }}>
-              <Typography variant="h4" sx={{ mb: 1 }}>
-                No Designs Found
-              </Typography>
+              <Typography variant="h4" sx={{ mb: 1 }}>No Designs Found</Typography>
               <Typography variant="body2" color="text.secondary">
-                {allDesigns.length === 0
-                  ? 'No active Designs or Godown stock found yet.'
-                  : 'No Designs match your search or status filter.'}
+                No active Designs match your search or filter.
               </Typography>
             </CardContent>
           </Card>
@@ -977,6 +1184,10 @@ export default function GodownScreen({
               const isOpen = expandedDesigns.has(d.program_id);
               const badge = designStatusMeta(d.status);
               const flow = flowByDesignId.get(d.program_id);
+              const pendingWorkCount = (flow?.neck?.embroidery_pending_meters > 0 ? 1 : 0) +
+                (flow?.neck?.khatli_pending_meters > 0 ? 1 : 0) +
+                (flow?.dupatta?.embroidery_pending_meters > 0 ? 1 : 0) +
+                (flow?.neck?.handwork_pending_pcs > 0 ? 1 : 0);
 
               return (
                 <Card
@@ -986,48 +1197,40 @@ export default function GodownScreen({
                     overflow: 'hidden',
                     borderLeft: '3px solid',
                     borderLeftColor:
-                      d.status === 'RECEIVED'
-                        ? 'success.main'
-                        : d.status === 'PARTIAL'
-                          ? 'warning.main'
-                          : 'divider',
+                      d.status === 'RECEIVED' ? 'success.main' : d.status === 'PARTIAL' ? 'warning.main' : 'divider',
                   }}
                 >
                   <CardContent
-                    onClick={() => toggleSetKey(setExpandedDesigns, d.program_id)}
+                    onClick={() => toggleKey(setExpandedDesigns, d.program_id)}
                     sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } }, cursor: 'pointer' }}
                   >
                     <Stack
                       direction={{ xs: 'column', md: 'row' }}
-                      spacing={1.5}
+                      spacing={1.25}
                       sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' } }}
                     >
                       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
-                        <IconButton
-                          size="small"
-                          aria-label={isOpen ? 'Collapse Design details' : 'Expand Design details'}
-                          sx={{ p: 0.25, mt: 0.25 }}
-                        >
+                        <IconButton size="small" aria-label={isOpen ? 'Collapse Design' : 'Expand Design'} sx={{ p: 0.25, mt: 0.25 }}>
                           {isOpen ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
                         </IconButton>
                         <Box sx={{ minWidth: 0 }}>
-                          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                             <Typography variant="body1" sx={{ fontWeight: 700 }}>
                               Design {d.program_code}
                             </Typography>
                             <Chip size="small" label={badge.label} color={badge.color} variant="outlined" />
+                            {pendingWorkCount > 0 && (
+                              <Chip size="small" label={`${pendingWorkCount} work pending`} color="info" variant="outlined" />
+                            )}
                           </Stack>
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                            {d.party_name || 'No Party'} · {d.received_colors}/{d.total_colors} colors received
+                            {d.party_name || 'No Party'} · Colors: {d.received_colors}/{d.total_colors} received
+                            {d.pending_colors > 0 ? ` · ${d.pending_colors} pending` : ''}
                           </Typography>
                         </Box>
                       </Stack>
 
-                      <Stack
-                        direction="row"
-                        spacing={{ xs: 2, sm: 3 }}
-                        sx={{ flexWrap: 'wrap', rowGap: 1, pl: { xs: 4, md: 0 } }}
-                      >
+                      <Stack direction="row" spacing={{ xs: 1.75, sm: 2.5 }} sx={{ flexWrap: 'wrap', rowGap: 0.75, pl: { xs: 4, md: 0 } }}>
                         <StatPair label="General" value={formatMeters(d.general_meters)} />
                         <StatPair label="Neck" value={formatMeters(d.neck_meters)} tone={d.neck_meters > 0 ? 'info.main' : 'text.secondary'} />
                         <StatPair label="Dupatta" value={formatMeters(d.dupatta_meters)} tone={d.dupatta_meters > 0 ? 'warning.main' : 'text.secondary'} />
@@ -1039,6 +1242,28 @@ export default function GodownScreen({
 
                   <Collapse in={isOpen} timeout="auto" unmountOnExit>
                     <Box sx={{ p: { xs: 1.5, sm: 2.5 }, backgroundColor: 'surfaceMuted', borderTop: '1px solid', borderColor: 'divider' }}>
+                      {/* Design Detail Metadata Inside Godown */}
+                      <Grid container spacing={1.5} sx={{ mb: 2, p: 1.5, borderRadius: '8px', backgroundColor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Design Date" value={formatDisplayDate(d.program_date)} />
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Length" value={d.length_type ? (d.length_type === 'SHORT' ? 'Short' : 'Long') : '—'} />
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Total PCS" value={d.total_pcs !== null && d.total_pcs !== undefined ? `${d.total_pcs} PCS` : '—'} tone="primary.main" />
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Total Colors" value={`${d.total_colors}`} />
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Received" value={`${d.received_colors}`} tone="success.main" />
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3, md: 2 }}>
+                          <StatPair label="Pending" value={`${d.pending_colors}`} tone={d.pending_colors > 0 ? 'warning.main' : 'text.secondary'} />
+                        </Grid>
+                      </Grid>
+
                       <ComponentFlowPanel flow={flow} />
 
                       {d.colors.length === 0 ? (
@@ -1048,13 +1273,20 @@ export default function GodownScreen({
                       ) : (
                         <Stack spacing={1}>
                           {d.colors.map((c) => (
-                            <CompactColorRow
+                            <ColorDetailsCard
                               key={c.key}
+                              design={d}
                               color={c}
+                              issueSummary={buildColorIssueSummary({
+                                programId: d.program_id,
+                                programColorId: c.program_color_id,
+                                neckDupattaIssues: ndIssues,
+                                handworkIssues: hwIssues,
+                              })}
+                              isAdmin={isAdmin}
                               expanded={expandedColors.has(c.key)}
-                              onToggle={() => toggleSetKey(setExpandedColors, c.key)}
-                              expandedSources={expandedSources}
-                              onToggleSource={(k) => toggleSetKey(setExpandedSources, k)}
+                              onToggle={() => toggleKey(setExpandedColors, c.key)}
+                              onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
                             />
                           ))}
                         </Stack>
@@ -1066,6 +1298,62 @@ export default function GodownScreen({
             })}
           </Stack>
         )}
+
+      {/* Unified Admin-Only Action Dialogs */}
+      {isAdmin && (
+        <>
+          <IssueMaterialDialog
+            open={Boolean(issueTarget)}
+            design={issueTarget?.design}
+            color={issueTarget?.color}
+            allocationService={allocationService}
+            neckDupattaService={neckDupattaService}
+            handworkService={handworkService}
+            onClose={() => setIssueTarget(null)}
+            onSaved={(msg) => handleActionComplete(msg)}
+          />
+          <ReturnEntryDialog
+            open={Boolean(returnTargetIssue)}
+            issue={returnTargetIssue}
+            service={neckDupattaService}
+            onClose={() => setReturnTargetIssue(null)}
+            onSaved={(r) => {
+              setReturnTargetIssue(null);
+              handleActionComplete(`Returned ${formatMeters(r?.meter_qty)} to Godown ${r?.material_type || ''}.`);
+            }}
+          />
+          <NeckPcsReceiptDialog
+            open={Boolean(neckPcsTargetIssue)}
+            issue={neckPcsTargetIssue}
+            service={handworkService}
+            onClose={() => setNeckPcsTargetIssue(null)}
+            onSaved={(r) => {
+              setNeckPcsTargetIssue(null);
+              handleActionComplete(`Recorded ${r?.pcs_qty || 0} Returned Neck PCS into Godown.`);
+            }}
+          />
+          <DupattaPcsReceiptDialog
+            open={Boolean(dupattaPcsTargetIssue)}
+            issue={dupattaPcsTargetIssue}
+            service={productionIssueService}
+            onClose={() => setDupattaPcsTargetIssue(null)}
+            onSaved={(r) => {
+              setDupattaPcsTargetIssue(null);
+              handleActionComplete(`Recorded ${r?.pcs_qty || 0} Returned Dupatta PCS into Godown.`);
+            }}
+          />
+          <HandworkReceiveDialog
+            open={Boolean(hwReceiveTargetIssue)}
+            issue={hwReceiveTargetIssue}
+            service={handworkService}
+            onClose={() => setHwReceiveTargetIssue(null)}
+            onSaved={(r) => {
+              setHwReceiveTargetIssue(null);
+              handleActionComplete(`Received ${r?.received_pcs || 0} Neck PCS back from Handwork.`);
+            }}
+          />
+        </>
+      )}
     </Box>
   );
 }

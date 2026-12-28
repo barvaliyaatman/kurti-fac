@@ -196,11 +196,183 @@ export function hasPositiveGodownStock(bucket) {
   );
 }
 
+export const ISSUE_COMPONENTS = Object.freeze(['GENERAL', 'NECK', 'NECK_PCS', 'DUPATTA']);
+
+/**
+ * Returns permitted destinations for each unified Issue Material component.
+ * Preserves all confirmed factory rules:
+ *   - GENERAL  -> allocate inside Godown to NECK or DUPATTA
+ *   - NECK     -> issue meters to EMBROIDERY or KHATLI
+ *   - NECK_PCS -> send Neck PCS from Godown to HANDWORK vendor (never direct from Embroidery)
+ *   - DUPATTA  -> issue meters to EMBROIDERY only (never Khatli)
+ */
+export function getPermittedIssueDestinations(component) {
+  const comp = typeof component === 'string' ? component.trim().toUpperCase() : '';
+  if (comp === 'GENERAL') return ['NECK', 'DUPATTA'];
+  if (comp === 'NECK') return ['EMBROIDERY', 'KHATLI'];
+  if (comp === 'NECK_PCS') return ['HANDWORK'];
+  if (comp === 'DUPATTA') return ['EMBROIDERY'];
+  return [];
+}
+
+/**
+ * Groups assigned fabric receipts strictly by Fabric Type for a single Program + Color,
+ * keeping individual roll meter entries compact and every Bill / Supplier / Date source
+ * traceable (different bills and suppliers never merge).
+ */
+export function buildColorFabricTypeGroups({
+  programId,
+  programColorId,
+  receipts = [],
+} = {}) {
+  const round3 = (n) => Number(Number(n || 0).toFixed(3));
+  const fabricMap = new Map();
+
+  for (const r of receipts || []) {
+    if (!r) continue;
+    if (programId && r.program_id !== programId) continue;
+    if (programColorId && r.program_color_id !== programColorId) continue;
+
+    const displayFabric = typeof r.fabric_type === 'string' && r.fabric_type.trim()
+      ? r.fabric_type.trim()
+      : 'Unspecified';
+    const fKey = displayFabric.toLowerCase();
+
+    if (!fabricMap.has(fKey)) {
+      fabricMap.set(fKey, {
+        fabric_type_key: fKey,
+        fabric_type: displayFabric,
+        roll_count: 0,
+        total_meters: 0,
+        rolls: [],
+        sourcesMap: new Map(),
+      });
+    }
+    const fg = fabricMap.get(fKey);
+
+    const rawRolls = Array.isArray(r.roll_meters) && r.roll_meters.length > 0
+      ? r.roll_meters
+      : (Number(r.meter_qty) > 0 ? [{ id: null, meter_qty: Number(r.meter_qty) }] : []);
+
+    const billNo = r.bill_number || '—';
+    const supplier = r.supplier_name || '—';
+    const receiptDate = r.receipt_date || '—';
+    const sKey = `${billNo.toLowerCase()}::${supplier.toLowerCase()}::${receiptDate}`;
+
+    if (!fg.sourcesMap.has(sKey)) {
+      fg.sourcesMap.set(sKey, {
+        key: sKey,
+        bill_number: billNo,
+        supplier_name: supplier,
+        receipt_date: receiptDate,
+        roll_count: 0,
+        total_meters: 0,
+      });
+    }
+    const sg = fg.sourcesMap.get(sKey);
+
+    for (const m of rawRolls) {
+      const qty = Number(typeof m === 'object' && m !== null ? m.meter_qty : m);
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+      fg.roll_count += 1;
+      fg.total_meters = round3(fg.total_meters + qty);
+      fg.rolls.push({
+        id: m?.id || null,
+        meter_qty: round3(qty),
+        bill_number: billNo,
+        supplier_name: supplier,
+        receipt_date: receiptDate,
+      });
+      sg.roll_count += 1;
+      sg.total_meters = round3(sg.total_meters + qty);
+    }
+  }
+
+  return [...fabricMap.values()]
+    .map((fg) => ({
+      fabric_type_key: fg.fabric_type_key,
+      fabric_type: fg.fabric_type,
+      roll_count: fg.roll_count,
+      total_meters: fg.total_meters,
+      rolls: fg.rolls,
+      sources: [...fg.sourcesMap.values()].sort((a, b) =>
+        (b.receipt_date || '').localeCompare(a.receipt_date || '')
+      ),
+    }))
+    .sort((a, b) => a.fabric_type.localeCompare(b.fabric_type));
+}
+
+/**
+ * Computes per-Color previously issued / returned / pending summaries from
+ * canonical Neck/Dupatta issue and Handwork issue records.
+ */
+export function buildColorIssueSummary({
+  programId,
+  programColorId,
+  neckDupattaIssues = [],
+  handworkIssues = [],
+} = {}) {
+  const round3 = (n) => Number(Number(n || 0).toFixed(3));
+  const neckEmb = { issued: 0, returned: 0, pending: 0 };
+  const neckKhatli = { issued: 0, returned: 0, pending: 0 };
+  const dupEmb = { issued: 0, returned: 0, pending: 0 };
+  const handwork = { issued: 0, returned: 0, pending: 0 };
+
+  for (const issue of neckDupattaIssues || []) {
+    if (!issue || issue.program_id !== programId || issue.program_color_id !== programColorId) continue;
+    const issued = Number(issue.meter_qty || 0);
+    const returned = Number(issue.total_returned_meters || 0);
+    const pending = issue.outstanding_meters !== undefined
+      ? Math.max(Number(issue.outstanding_meters), 0)
+      : Math.max(issued - returned, 0);
+
+    if (issue.material_type === 'DUPATTA') {
+      dupEmb.issued = round3(dupEmb.issued + issued);
+      dupEmb.returned = round3(dupEmb.returned + returned);
+      dupEmb.pending = round3(dupEmb.pending + pending);
+    } else if (issue.destination === 'KHATLI') {
+      neckKhatli.issued = round3(neckKhatli.issued + issued);
+      neckKhatli.returned = round3(neckKhatli.returned + returned);
+      neckKhatli.pending = round3(neckKhatli.pending + pending);
+    } else {
+      neckEmb.issued = round3(neckEmb.issued + issued);
+      neckEmb.returned = round3(neckEmb.returned + returned);
+      neckEmb.pending = round3(neckEmb.pending + pending);
+    }
+  }
+
+  for (const hw of handworkIssues || []) {
+    if (!hw || hw.program_id !== programId || hw.program_color_id !== programColorId) continue;
+    const issued = Number(hw.issue_pcs || 0);
+    const returned = Number(hw.total_received_pcs || 0);
+    const pending = hw.pending_pcs !== undefined
+      ? Math.max(Number(hw.pending_pcs), 0)
+      : Math.max(issued - returned, 0);
+    handwork.issued += issued;
+    handwork.returned += returned;
+    handwork.pending += pending;
+  }
+
+  return {
+    neckEmb,
+    neckKhatli,
+    dupEmb,
+    handwork,
+    hasActivity: (
+      neckEmb.issued > 0 ||
+      neckKhatli.issued > 0 ||
+      dupEmb.issued > 0 ||
+      handwork.issued > 0
+    ),
+  };
+}
+
 /**
  * Builds the Design-wise Godown Stock Dashboard view directly from:
  *   - Active `programs`
  *   - Their `program_colors`
  *   - Canonical ledger rows from `rpc_list_godown_stock()`
+ *   - Optional `colorMetaById` (color_pcs, size_combination_label) and `receipts`
  *
  * Keeps GENERAL, NECK, DUPATTA meters and NECK/DUPATTA PCS strictly separate.
  * Never creates Required Meter or expected meter values.
@@ -209,6 +381,8 @@ export function buildGodownDesignDashboard({
   programs = [],
   programColors = [],
   godownRows = [],
+  colorMetaById = null,
+  receipts = [],
 } = {}) {
   const round3 = (n) => Number(Number(n || 0).toFixed(3));
 
@@ -261,6 +435,9 @@ export function buildGodownDesignDashboard({
         id: p.id,
         program_code: p.program_code || '',
         party_name: p.party_name ?? null,
+        program_date: p.program_date ?? '',
+        length_type: p.length_type ?? null,
+        total_pcs: p.total_pcs !== null && p.total_pcs !== undefined ? Number(p.total_pcs) : null,
         status: p.status || 'ACTIVE',
       });
     }
@@ -268,7 +445,7 @@ export function buildGodownDesignDashboard({
   // Safely include any Design present in stock rows even if missing from programs fetch.
   for (const [pid, meta] of programMetaFromStock.entries()) {
     if (!designMap.has(pid) && stockProgramsWithPositive.has(pid)) {
-      designMap.set(pid, meta);
+      designMap.set(pid, { ...meta, program_date: '', length_type: null, total_pcs: null });
     }
   }
 
@@ -314,6 +491,20 @@ export function buildGodownDesignDashboard({
         dupatta_pcs: dupattaPcs,
       });
 
+      const metaColor = colorMetaById instanceof Map
+        ? colorMetaById.get(c.program_color_id)
+        : (colorMetaById && typeof colorMetaById === 'object' ? colorMetaById[c.program_color_id] : null);
+      const savedColorPcs = metaColor?.color_pcs !== null && metaColor?.color_pcs !== undefined
+        ? Number(metaColor.color_pcs)
+        : (c.color_pcs !== null && c.color_pcs !== undefined ? Number(c.color_pcs) : null);
+      const fabricTypeGroups = buildColorFabricTypeGroups({
+        programId,
+        programColorId: c.program_color_id,
+        receipts,
+      });
+      const receivedRollCount = fabricTypeGroups.reduce((s, g) => s + g.roll_count, 0);
+      const receivedTotalMeters = round3(fabricTypeGroups.reduce((s, g) => s + g.total_meters, 0));
+
       return {
         key: `${programId}::${c.program_color_id}`,
         program_id: programId,
@@ -322,12 +513,20 @@ export function buildGodownDesignDashboard({
         program_color_id: c.program_color_id,
         color_no: c.color_no,
         color_name: c.color_name,
+        color_pcs: savedColorPcs,
+        size_combination_label: metaColor?.size_combination_label ?? c.size_combination_label ?? null,
+        size_combination_sizes: Array.isArray(metaColor?.size_combination_sizes)
+          ? metaColor.size_combination_sizes
+          : [],
         general_meters: generalMeters,
         neck_meters: neckMeters,
         dupatta_meters: dupattaMeters,
         neck_pcs: neckPcs,
         dupatta_pcs: dupattaPcs,
-        roll_count: rollCount,
+        roll_count: rollCount || receivedRollCount,
+        received_roll_count: receivedRollCount,
+        received_total_meters: receivedTotalMeters,
+        fabric_type_groups: fabricTypeGroups,
         has_stock: hasStock,
         status: hasStock ? 'RECEIVED' : 'PENDING',
         fabrics,
@@ -345,6 +544,13 @@ export function buildGodownDesignDashboard({
     const dupattaPcs = colors.reduce((s, c) => s + c.dupatta_pcs, 0);
     const rollCount = colors.reduce((s, c) => s + c.roll_count, 0);
 
+    const colorPcsValues = colors
+      .map((c) => c.color_pcs)
+      .filter((v) => v !== null && v !== undefined && Number.isFinite(v) && v > 0);
+    const derivedTotalPcs = colorPcsValues.length > 0
+      ? colorPcsValues.reduce((s, v) => s + v, 0)
+      : (meta.total_pcs !== null && meta.total_pcs !== undefined && meta.total_pcs > 0 ? meta.total_pcs : null);
+
     let status = 'NO_STOCK';
     if (totalColors > 0 && pendingColors === 0 && receivedColors === totalColors) {
       status = 'RECEIVED';
@@ -358,6 +564,9 @@ export function buildGodownDesignDashboard({
       program_id: programId,
       program_code: meta.program_code,
       party_name: meta.party_name,
+      program_date: meta.program_date,
+      length_type: meta.length_type,
+      total_pcs: derivedTotalPcs,
       program_status: meta.status,
       total_colors: totalColors,
       received_colors: receivedColors,

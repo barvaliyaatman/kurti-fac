@@ -68,7 +68,7 @@ Show only controls authorized for the logged-in role (and never rely on hiding U
 
 ## Forms & Quantity Display
 - Group fields logically; never ask for data that is not known yet (e.g., no manual Design Total PCS field; no returned meters/PCS on general Embroidery/Khatli returns; no extra meter/PCS entry on Combined Neck + Dupatta Production Issue; no size-wise PCS on Neck-to-Khatli flow; no roll numbers; no placeholder Fabric Types).
-- Navigation hierarchy for Designs: **Design List → Design Detail → Color (expandable) → Fabric Type → Compact Rolls** (showing traceable Bill / Supplier / Date source lines without physical Roll Numbers). Godown Stock Dashboard follows **Design → Color → Fabric Source → optional Rolls** with separate Neck & Dupatta stock flow.
+- Navigation hierarchy for Designs: **Design List → Design Detail → Color (expandable) → Fabric Type → Compact Rolls** (showing traceable Bill / Supplier / Date source lines without physical Roll Numbers). **Godown** houses the unified Design-wise management list, Design Detail, Color Fabric Type-wise Rolls, single **Issue Material** dialog, and **Issue & Return History** (no duplicate Material Allocation / Neck & Dupatta sidebar links).
 - Clear inline meter/PCS blocks:
   - Fabric Receipt: Multiple meter lines → auto-calculated Total Meters.
   - Neck-to-Khatli PCS: `Issued`, `Returned`, `Pending (Issued - Returned)`.
