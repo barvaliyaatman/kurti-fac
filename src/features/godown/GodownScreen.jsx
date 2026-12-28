@@ -47,6 +47,7 @@ import defaultMaterialAllocationService from '../../services/materialAllocationS
 import defaultNeckDupattaService, { getReturnStatusLabel } from '../../services/neckDupattaService.js';
 import defaultProductionIssueService from '../../services/productionIssueService.js';
 import defaultProgramService from '../../services/programService.js';
+import defaultWorkflowCutoffService, { filterAfterResetCutoff } from '../../services/workflowCutoffService.js';
 import HandworkReceiveDialog from '../handwork/HandworkReceiveDialog.jsx';
 import DupattaPcsReceiptDialog from '../neck-dupatta/DupattaPcsReceiptDialog.jsx';
 import NeckPcsReceiptDialog from '../neck-dupatta/NeckPcsReceiptDialog.jsx';
@@ -388,8 +389,10 @@ export default function GodownScreen({
   handworkService = defaultHandworkService,
   allocationService = defaultMaterialAllocationService,
   productionIssueService = defaultProductionIssueService,
+  cutoffService = defaultWorkflowCutoffService,
   refreshKey = 0,
   onStockChanged,
+  onOpenIssueMaterial,
 }) {
   const isAdmin = role === 'ADMIN';
   const canViewGodown = role === 'ADMIN' || role === 'OWNER';
@@ -440,6 +443,7 @@ export default function GodownScreen({
       ndRetRes,
       hwIssueRes,
       allocRes,
+      cutoffRes,
     ] = await Promise.all([
       service.listGodownStock(),
       programService.listPrograms(),
@@ -450,6 +454,7 @@ export default function GodownScreen({
       neckDupattaService.listReturns(),
       handworkService.listHandworkIssues(),
       allocationService.listAllocations(),
+      cutoffService.getOperationalResetCutoff(),
     ]);
 
     const notices = [];
@@ -467,12 +472,15 @@ export default function GodownScreen({
     setProgramColors(colorRes.error ? [] : (colorRes.data || []));
     if (colorRes.error) notices.push('Program Colors could not be loaded completely.');
 
+    const cutoffIso = cutoffRes?.resetAt || null;
     setAssignedReceipts(assignedRes.error ? [] : (assignedRes.data || []));
     setPendingReceipts(pendingRes.error ? [] : (pendingRes.data || []));
-    setNdIssues(ndIssueRes?.error ? [] : (ndIssueRes?.data || []));
-    setNdReturns(ndRetRes?.error ? [] : (ndRetRes?.data || []));
-    setHwIssues(hwIssueRes?.error ? [] : (hwIssueRes?.data || []));
-    setAllocations(allocRes?.error ? [] : (allocRes?.data || []));
+    // Filter active workflow history strictly after latest STOCK_RESET_ADJUSTMENT.
+    // Immutable historical rows remain preserved in Supabase ledger/audit tables.
+    setNdIssues(ndIssueRes?.error ? [] : filterAfterResetCutoff(ndIssueRes?.data || [], cutoffIso, 'created_at'));
+    setNdReturns(ndRetRes?.error ? [] : filterAfterResetCutoff(ndRetRes?.data || [], cutoffIso, 'created_at'));
+    setHwIssues(hwIssueRes?.error ? [] : filterAfterResetCutoff(hwIssueRes?.data || [], cutoffIso, 'created_at'));
+    setAllocations(allocRes?.error ? [] : filterAfterResetCutoff(allocRes?.data || [], cutoffIso, 'created_at'));
 
     // Fetch saved Color PCS & Size Combination metadata for active Designs cleanly.
     const metaMap = new Map();
@@ -503,6 +511,7 @@ export default function GodownScreen({
     neckDupattaService,
     handworkService,
     allocationService,
+    cutoffService,
   ]);
 
   useEffect(() => {
@@ -635,17 +644,30 @@ export default function GodownScreen({
           </Typography>
         </Box>
 
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          startIcon={<RefreshOutlinedIcon fontSize="small" />}
-          onClick={loadAll}
-          disabled={loading}
-          sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
-        >
-          Refresh
-        </Button>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignSelf: { xs: 'flex-start', sm: 'auto' } }}>
+          {isAdmin && typeof onOpenIssueMaterial === 'function' && (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<OutboundOutlinedIcon fontSize="small" />}
+              onClick={() => onOpenIssueMaterial(null)}
+              sx={{ minHeight: 36 }}
+            >
+              Issue Material
+            </Button>
+          )}
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={loadAll}
+            disabled={loading}
+            sx={{ borderColor: 'divider', minHeight: 36 }}
+          >
+            Refresh
+          </Button>
+        </Stack>
       </Stack>
 
       {successMsg && (

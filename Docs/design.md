@@ -68,7 +68,13 @@ Show only controls authorized for the logged-in role (and never rely on hiding U
 
 ## Forms & Quantity Display
 - Group fields logically; never ask for data that is not known yet (e.g., no manual Design Total PCS field; no returned meters/PCS on general Embroidery/Khatli returns; no extra meter/PCS entry on Combined Neck + Dupatta Production Issue; no size-wise PCS on Neck-to-Khatli flow; no roll numbers; no placeholder Fabric Types).
-- Navigation hierarchy for Designs: **Design List → Design Detail → Color (expandable) → Fabric Type → Compact Rolls** (showing traceable Bill / Supplier / Date source lines without physical Roll Numbers). **Godown** houses the unified Design-wise management list, Design Detail, Color Fabric Type-wise Rolls, single **Issue Material** dialog, and **Issue & Return History** (no duplicate Material Allocation / Neck & Dupatta sidebar links).
+- Navigation hierarchy for Designs: **Design List → Design Detail → Color (expandable) → Fabric Type → Compact Rolls** (showing traceable Bill / Supplier / Date source lines without physical Roll Numbers).
+- **Godown** houses the unified Design-wise management list, Design Detail, Color Fabric Type-wise Rolls, single **Issue Material** dialog, and post-reset **Issue & Return History**. Dedicated standalone workflow pages complement Godown without duplicating business logic:
+  - **Dashboard:** 4 clickable live workflow metrics (`Pending Neck / Dupatta Issue`, `Pending Neck / Dupatta Return`, `Designs Sent to Cutting`, `Cutting Complete Designs`).
+  - **Issue Material:** Pending positive-stock Neck & Dupatta issue queue (preselectable from Godown & Design Detail) + post-reset issue history.
+  - **Return Material:** Active post-reset issues with outstanding returns, partial return dialog, and Embroidery Neck/Dupatta PCS receipt actions.
+  - **Cutting:** Designs not yet sent to Cutting; Admin confirms Send (no PCS field, independent of Neck/Dupatta status).
+  - **Cutting Complete:** Designs awaiting completion + Completed history tab (no PCS field, never auto-completes Neck/Dupatta returns).
 - Clear inline meter/PCS blocks:
   - Fabric Receipt: Multiple meter lines → auto-calculated Total Meters.
   - Neck-to-Khatli PCS: `Issued`, `Returned`, `Pending (Issued - Returned)`.

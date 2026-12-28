@@ -117,7 +117,9 @@ All permissions must be enforced on the server/database (Supabase Row Level Secu
 - Once issued, it is **no longer Godown stock**.
 - **Cutting Master** can view relevant cutting information and readiness, but **cannot** change stock or issue cutting.
 - **Cutting Stock View (Read-Only):** Displays actual `CUTTING` stock balances from `stock_balances` grouped by Program/Design → Color with separate `Neck Available PCS` and `Dupatta Available PCS`, exact Program search, Color filter, and Production Issue history. Strictly read-only for `ADMIN`, `OWNER`, and `CUTTING_MASTER` (no stock creation, edits, or Cutting Completion/Consumption in initial release).
-- Do **not** introduce a cutting-completion workflow in the initial release.
+- Provide a **Cutting** workflow (`Cutting` page) where Admin marks a Design as sent to Cutting (no PCS quantity input, no Neck/Dupatta prerequisite) and a **Cutting Complete** workflow (`Cutting Complete` page) where Admin marks a sent Design complete (no PCS quantity input; never auto-completes pending Neck/Dupatta returns). Completed history stays preserved on a separate tab.
+- Provide standalone **Issue Material** and **Return Material** pages for Neck & Dupatta tracking (`Neck -> Embroidery/Khatli`, `Dupatta -> Embroidery only`), showing only positive-stock components as issueable and filtering active history strictly after the latest `STOCK_RESET_ADJUSTMENT` reset cutoff.
+- Provide a **Dashboard** with 4 clickable operational metrics: Pending Neck/Dupatta Issue, Pending Neck/Dupatta Return, Designs Sent to Cutting, and Cutting Complete Designs.
 
 ## 7. Dashboard, Search, Reports, History & Recycle Bin
 - Provide search across Programs/Design, Party, Color, Supplier/Bill, Fabric Type, and Dates as relevant.

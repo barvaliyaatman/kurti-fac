@@ -62,6 +62,12 @@ Inspect the actual repository before modifying it. Note that the current repo is
 - Use soft-delete / **Recycle Bin** for recoverable deletions. **Admin** can restore soft-deleted records; **only Admin** can permanently delete eligible records. **Stock movement ledger/history must remain immutable and must never be permanently deleted.**
 - Do **not** invent a separate backup feature.
 
+## Phase 2 Operational Reset Cutoff & Cutting Independence Rules
+- Active operational views MUST filter history strictly after the latest committed `STOCK_RESET_ADJUSTMENT` timestamp retrieved dynamically from `ledger_transactions` via `rpc_get_operational_reset_cutoff()`. Never hardcode reset dates and never delete pre-reset immutable ledger/audit rows.
+- `Issue Material` MUST list only Neck/Dupatta component rows with Godown balance `> 0`. Zero-stock components must never be issueable.
+- `Cutting` and `Cutting Complete` record Design-level `SENT` / `COMPLETED` events ONLY — **no PCS quantity input** and **no Neck/Dupatta return prerequisite**. Marking a Design `Cutting Complete` must **never** auto-complete pending Neck or Dupatta returns.
+- Prevent duplicate active Cutting sends and duplicate completion records (enforced at both UI and DB levels via row lock + unique partial index `uq_design_cutting_events_single_complete`).
+
 ## Offline Sync Rules (Admin Only)
 - IndexedDB + PWA offline entry is **Admin-only**. Owner and Cutting Master require Internet.
 - Every offline mutation must carry a unique `idempotency_key` enforced server-side to guarantee zero duplicate transactions on retry/reconnect.

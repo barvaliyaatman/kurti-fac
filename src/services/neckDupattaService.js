@@ -417,6 +417,53 @@ export function filterNeckDupattaReturns(
 }
 
 /**
+ * Pure helper: derives issueable (Design + Color + Fabric + Component) rows strictly
+ * where the corresponding component balance in Godown is > 0.
+ * Zero-stock components are NEVER returned as issueable.
+ */
+export function buildPendingIssueRows(godownRows = []) {
+  const result = [];
+  for (const r of godownRows || []) {
+    if (!r?.program_id || !r?.program_color_id) continue;
+    const neckM = Number(r.neck_meters ?? 0);
+    const dupM = Number(r.dupatta_meters ?? 0);
+    if (neckM > 0) {
+      result.push({
+        key: `${r.key}::NECK`,
+        program_id: r.program_id,
+        program_code: r.program_code,
+        party_name: r.party_name,
+        program_color_id: r.program_color_id,
+        color_no: r.color_no,
+        color_name: r.color_name,
+        fabric_type: r.fabric_type,
+        component: 'NECK',
+        available_meters: Number(neckM.toFixed(3)),
+      });
+    }
+    if (dupM > 0) {
+      result.push({
+        key: `${r.key}::DUPATTA`,
+        program_id: r.program_id,
+        program_code: r.program_code,
+        party_name: r.party_name,
+        program_color_id: r.program_color_id,
+        color_no: r.color_no,
+        color_name: r.color_name,
+        fabric_type: r.fabric_type,
+        component: 'DUPATTA',
+        available_meters: Number(dupM.toFixed(3)),
+      });
+    }
+  }
+  return result.sort((a, b) =>
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true }) ||
+    (a.color_name || '').localeCompare(b.color_name || '') ||
+    a.component.localeCompare(b.component)
+  );
+}
+
+/**
  * Supabase-backed Neck & Dupatta Issue service (zero SQLite, canonical stock ledger RPCs).
  */
 export function createNeckDupattaService({ client = null, env = null } = {}) {

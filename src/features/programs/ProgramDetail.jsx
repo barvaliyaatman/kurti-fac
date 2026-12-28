@@ -20,6 +20,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import defaultColorService from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
@@ -68,6 +69,7 @@ export default function ProgramDetail({
   onBack,
   onEdit,
   onAddFabric,
+  onOpenIssueMaterial,
   onDeleted,
   service = defaultProgramService,
   colorService = defaultColorService,
@@ -460,6 +462,26 @@ export default function ProgramDetail({
                             </Typography>
                           </Box>
                         )}
+                        {canManagePrograms &&
+                          typeof onOpenIssueMaterial === 'function' &&
+                          (g.neck_meters > 0 || g.dupatta_meters > 0) && (
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenIssueMaterial({
+                                  programId: program.id,
+                                  programColorId: c.id,
+                                  component: g.neck_meters > 0 ? 'NECK' : 'DUPATTA',
+                                });
+                              }}
+                              sx={{ minHeight: 28, textTransform: 'none', alignSelf: 'center' }}
+                            >
+                              Issue Material
+                            </Button>
+                          )}
                       </Stack>
                     )}
                   </Stack>

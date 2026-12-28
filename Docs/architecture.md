@@ -143,6 +143,15 @@ src/
 ```
 *(Current baseline only contains `src/App.jsx`, `src/main.jsx`, `src/index.css`, `src/services/api.js`, and `src/features/programs/`.)*
 
+## Phase 2 Complete Workflow Additions
+- **Dynamic Reset Cutoff (`src/services/workflowCutoffService.js`):** Queries `public.rpc_get_operational_reset_cutoff()` to read the latest committed `STOCK_RESET_ADJUSTMENT` timestamp from `public.ledger_transactions` (no hardcoded dates). Active operational views (`GodownScreen`, `IssueMaterialPage`, `ReturnMaterialPage`, `DashboardPage`, `CuttingPage`, `CuttingCompletePage`) filter history strictly after that boundary via `filterAfterResetCutoff`, leaving immutable DB ledger/audit rows untouched.
+- **Independent Design Cutting Workflow (`src/services/cuttingWorkflowService.js`):** Backed by local draft migration `supabase/migrations/20261228221000_phase2_cutting_workflow_and_cutoff.sql` (NOT yet applied live) adding immutable append-only `public.design_cutting_events` (`SENT` / `COMPLETED`, no PCS column, `uq_design_cutting_events_single_complete`, immutability triggers, RLS) and RPCs `rpc_list_cutting_workflow`, `rpc_send_design_to_cutting`, and `rpc_complete_design_cutting`.
+- **Standalone Pages Wired in `src/App.jsx`:**
+  - `src/features/dashboard/DashboardPage.jsx` — 4 clickable workflow metrics.
+  - `src/features/neck-dupatta/IssueMaterialPage.jsx` — pending positive-stock Neck/Dupatta issues (`buildPendingIssueRows` in `src/services/neckDupattaService.js`), preselect from Godown/Design Detail.
+  - `src/features/neck-dupatta/ReturnMaterialPage.jsx` — active post-reset returns & Embroidery PCS receipts (reusing `ReturnEntryDialog`, `NeckPcsReceiptDialog`, `DupattaPcsReceiptDialog`).
+  - `src/features/cutting/CuttingPage.jsx` & `src/features/cutting/CuttingCompletePage.jsx` — PCS-free Design send/complete workflow independent of Neck/Dupatta returns.
+
 ## Performance & Security
 - Mobile networks matter: avoid refetch loops, oversized payloads, and full-page reloads. Prefer targeted updates and button-level loading.
 - Never hardcode secrets or expose `service_role` keys client-side. Validate all inputs client- and server-side.
