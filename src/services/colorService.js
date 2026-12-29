@@ -6,6 +6,19 @@ import {
 export const PROGRAM_COLOR_SELECT =
   'id, program_id, color_no, color_name, created_by, created_at, updated_at';
 
+export const PROGRAM_COLOR_SELECT_V2 =
+  'id, program_id, color_no, color_name, main_fabric_type, created_by, created_at, updated_at';
+
+function isMissingMainFabricColumn(err) {
+  const code = typeof err?.code === 'string' ? err.code : '';
+  const msg = typeof err?.message === 'string' ? err.message.toLowerCase() : '';
+  return (
+    code === '42703' ||
+    code === 'PGRST204' ||
+    (msg.includes('main_fabric_type') && (msg.includes('does not exist') || msg.includes('could not find')))
+  );
+}
+
 /**
  * Normalizes a color field value (Color Number or Color Name) for duplicate checks.
  */
@@ -203,6 +216,8 @@ function normalizeColorRow(row) {
     program_id: row.program_id,
     color_no: row.color_no ?? null,
     color_name: row.color_name ?? '',
+    main_fabric_type: row.main_fabric_type ?? null,
+    main_fabric_type_key: row.main_fabric_type ? row.main_fabric_type.trim().toLowerCase() : null,
     created_by: row.created_by ?? null,
     created_at: row.created_at ?? null,
     updated_at: row.updated_at ?? null,
@@ -228,11 +243,21 @@ export function createColorService({ client = null, env = null } = {}) {
     }
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('program_colors')
-        .select(PROGRAM_COLOR_SELECT)
+        .select(PROGRAM_COLOR_SELECT_V2)
         .is('deleted_at', null)
         .order('created_at', { ascending: true });
+
+      if (error && isMissingMainFabricColumn(error)) {
+        const fb = await supabase
+          .from('program_colors')
+          .select(PROGRAM_COLOR_SELECT)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: true });
+        data = fb.data;
+        error = fb.error;
+      }
 
       if (error) {
         return { data: [], error: classifyColorError(error) };
@@ -260,12 +285,23 @@ export function createColorService({ client = null, env = null } = {}) {
     }
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('program_colors')
-        .select(PROGRAM_COLOR_SELECT)
+        .select(PROGRAM_COLOR_SELECT_V2)
         .eq('program_id', programId)
         .is('deleted_at', null)
         .order('created_at', { ascending: true });
+
+      if (error && isMissingMainFabricColumn(error)) {
+        const fb = await supabase
+          .from('program_colors')
+          .select(PROGRAM_COLOR_SELECT)
+          .eq('program_id', programId)
+          .is('deleted_at', null)
+          .order('created_at', { ascending: true });
+        data = fb.data;
+        error = fb.error;
+      }
 
       if (error) {
         return { data: [], error: classifyColorError(error) };
@@ -408,11 +444,47 @@ export function createColorService({ client = null, env = null } = {}) {
     }
   }
 
+  async function setColorMainFabric({ programId, programColorId, mainFabricType } = {}) {
+    const trimmed = typeof mainFabricType === 'string' ? mainFabricType.trim() : '';
+    if (!programId || !programColorId || !trimmed) {
+      return { success: false, error: 'Design, Color, and Main Fabric Type are required.', data: null };
+    }
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return { success: false, error: classifyColorError(err).message, data: null };
+    }
+    try {
+      const { data, error } = await supabase.rpc('rpc_set_color_main_fabric', {
+        p_program_id: programId,
+        p_program_color_id: programColorId,
+        p_main_fabric_type: trimmed,
+      });
+      if (error) {
+        const lower = String(error?.message || '').toLowerCase();
+        if (error?.code === 'PGRST202' || lower.includes('rpc_set_color_main_fabric')) {
+          return {
+            success: false,
+            code: 'MIGRATION_PENDING',
+            error: 'Main Fabric migration (20261229091500_phase2_main_fabric_direct_issue.sql) is awaiting approval to apply on Supabase.',
+            data: null,
+          };
+        }
+        return { success: false, error: classifyColorError(error).message, data: null };
+      }
+      return { success: true, error: null, data: normalizeColorRow(data) };
+    } catch (err) {
+      return { success: false, error: classifyColorError(err).message, data: null };
+    }
+  }
+
   return {
     listAllProgramColors,
     listProgramColors,
     createProgramColor,
     updateProgramColor,
+    setColorMainFabric,
   };
 }
 
@@ -422,5 +494,6 @@ export const listAllProgramColors = defaultColorService.listAllProgramColors;
 export const listProgramColors = defaultColorService.listProgramColors;
 export const createProgramColor = defaultColorService.createProgramColor;
 export const updateProgramColor = defaultColorService.updateProgramColor;
+export const setColorMainFabric = defaultColorService.setColorMainFabric;
 
 export default defaultColorService;

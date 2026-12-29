@@ -496,6 +496,107 @@ export function buildGodownGeneralRows(godownRows = []) {
 }
 
 /**
+ * Pure helper: derives EXACTLY ONE eligible issue row per (Design + Color + Main Fabric)
+ * with positive available Godown stock (direct from Main Fabric — NO intermediate allocation).
+ * Non-main fabrics are NEVER returned as issue options.
+ */
+export function buildDirectMainFabricIssueRows(godownRows = [], programColors = []) {
+  const mainByColor = new Map();
+  for (const c of programColors || []) {
+    if (!c?.id) continue;
+    const key = typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()
+      ? c.main_fabric_type.trim().toLowerCase()
+      : null;
+    if (key) mainByColor.set(c.id, { key, label: c.main_fabric_type.trim() });
+  }
+
+  const byDesignColor = new Map();
+  for (const r of godownRows || []) {
+    if (!r?.program_id || !r?.program_color_id) continue;
+    const fKey = (r.fabric_type_key || r.fabric_type || '').trim().toLowerCase();
+    const declaredMain = mainByColor.get(r.program_color_id)
+      || (r.main_fabric_type ? { key: r.main_fabric_type.trim().toLowerCase(), label: r.main_fabric_type.trim() } : null);
+
+    const isMain = Boolean(r.is_main_fabric) || (declaredMain && fKey === declaredMain.key);
+    if (!isMain) continue;
+
+    // Direct Godown stock balance for Main Fabric (general_meters primarily; never merges non-main fabrics)
+    const availMeters = Number(Number(r.general_meters ?? r.available_meters ?? 0).toFixed(3));
+    if (availMeters <= 0) continue;
+
+    const dcKey = `${r.program_id}::${r.program_color_id}`;
+    if (!byDesignColor.has(dcKey)) {
+      byDesignColor.set(dcKey, {
+        key: dcKey,
+        program_id: r.program_id,
+        program_code: r.program_code,
+        party_name: r.party_name,
+        program_color_id: r.program_color_id,
+        color_no: r.color_no,
+        color_name: r.color_name,
+        fabric_type: r.fabric_type,
+        fabric_type_key: fKey,
+        available_meters: availMeters,
+        roll_count: Number(r.roll_count ?? 0),
+      });
+    }
+  }
+
+  return [...byDesignColor.values()].sort((a, b) =>
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true }) ||
+    (a.color_name || '').localeCompare(b.color_name || '')
+  );
+}
+
+/**
+ * Pure helper: lists Design Colors that have positive Godown fabric stock
+ * but do NOT yet have a designated Main Fabric.
+ */
+export function getUnselectedMainFabricColors(godownRows = [], programColors = []) {
+  const hasMain = new Set();
+  for (const c of programColors || []) {
+    if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
+      hasMain.add(c.id);
+    }
+  }
+  const map = new Map();
+  for (const r of godownRows || []) {
+    if (!r?.program_id || !r?.program_color_id) continue;
+    if (r.is_main_fabric || r.main_fabric_type) {
+      hasMain.add(r.program_color_id);
+      continue;
+    }
+    if (hasMain.has(r.program_color_id)) continue;
+    const avail = Number(r.general_meters ?? r.available_meters ?? 0);
+    if (avail <= 0) continue;
+    const dcKey = `${r.program_id}::${r.program_color_id}`;
+    if (!map.has(dcKey)) {
+      map.set(dcKey, {
+        key: dcKey,
+        program_id: r.program_id,
+        program_code: r.program_code,
+        program_color_id: r.program_color_id,
+        color_no: r.color_no,
+        color_name: r.color_name,
+        fabrics: [],
+      });
+    }
+    const entry = map.get(dcKey);
+    if (!entry.fabrics.some((f) => f.key === (r.fabric_type_key || r.fabric_type))) {
+      entry.fabrics.push({
+        key: r.fabric_type_key || r.fabric_type,
+        fabric_type: r.fabric_type,
+        available_meters: avail,
+      });
+    }
+  }
+  return [...map.values()].sort((a, b) =>
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true }) ||
+    (a.color_name || '').localeCompare(b.color_name || '')
+  );
+}
+
+/**
  * Supabase-backed Neck & Dupatta Issue service (zero SQLite, canonical stock ledger RPCs).
  */
 export function createNeckDupattaService({ client = null, env = null } = {}) {

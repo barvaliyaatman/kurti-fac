@@ -62,6 +62,12 @@ Inspect the actual repository before modifying it. Note that the current repo is
 - Use soft-delete / **Recycle Bin** for recoverable deletions. **Admin** can restore soft-deleted records; **only Admin** can permanently delete eligible records. **Stock movement ledger/history must remain immutable and must never be permanently deleted.**
 - Do **not** invent a separate backup feature.
 
+## Main Fabric & Direct Issue Rules (2026-12-29)
+- Each Design Color may designate **only one active Main Fabric** (`program_colors.main_fabric_type`).
+- Neck and Dupatta material may be issued **only** from that Color's designated Main Fabric. Non-main fabric types must never appear as issue options and must be blocked at both UI and database levels.
+- **No intermediate General → Neck/Dupatta allocation step.** Issues deduct directly from the Main Fabric balance in Godown (`GODOWN GENERAL` → `EMBROIDERY_PENDING | KHATLI_PENDING`), and returns credit directly back to the same Main Fabric balance in Godown.
+- Ready stock list on `Issue Material` must show strictly **one row per eligible Design + Color + Main Fabric** combination.
+
 ## Phase 2 Operational Reset Cutoff & Cutting Independence Rules
 - Active operational views MUST filter history strictly after the latest committed `STOCK_RESET_ADJUSTMENT` timestamp retrieved dynamically from `ledger_transactions` via `rpc_get_operational_reset_cutoff()`. Never hardcode reset dates and never delete pre-reset immutable ledger/audit rows.
 - `Issue Material` MUST list only Neck/Dupatta component rows with Godown balance `> 0`. Zero-stock components must never be issueable.

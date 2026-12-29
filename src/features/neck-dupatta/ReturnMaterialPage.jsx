@@ -33,6 +33,7 @@ import defaultProductionIssueService from '../../services/productionIssueService
 import defaultWorkflowCutoffService, {
   filterAfterResetCutoff,
 } from '../../services/workflowCutoffService.js';
+import { partitionReturnDesigns } from '../../services/workflowSummaryService.js';
 import DupattaPcsReceiptDialog from './DupattaPcsReceiptDialog.jsx';
 import NeckPcsReceiptDialog from './NeckPcsReceiptDialog.jsx';
 import ReturnEntryDialog from './ReturnEntryDialog.jsx';
@@ -62,13 +63,20 @@ function formatMeters(val) {
   return `${Number(val || 0).toFixed(2)} m`;
 }
 
+function ComponentStatusChip({ label, status }) {
+  if (status === 'NONE') return <Chip size="small" variant="outlined" label={`${label}: Not Issued`} />;
+  if (status === 'COMPLETED') return <Chip size="small" color="success" variant="outlined" label={`${label}: Completed`} />;
+  return <Chip size="small" color="warning" variant="outlined" label={`${label}: Pending`} />;
+}
+
 /**
- * Standalone `Return Material` Page (Neck & Dupatta).
- * - Displays active post-reset issued records with outstanding returns.
- * - Supports partial returns capped at remaining pending meters via canonical ReturnEntryDialog.
- * - Also integrates Neck PCS & Dupatta PCS Embroidery return receipts.
- * - Neck and Dupatta return statuses stay strictly independent.
- * - Pre-reset records filtered out via dynamic STOCK_RESET_ADJUSTMENT cutoff.
+ * Return Material Page (2 main tabs):
+ *  1. Pending Return: Designs/entries with outstanding Neck OR Dupatta returns.
+ *     Supports multiple partial returns capped at pending quantity.
+ *  2. Completed: Designs where ALL issued Neck AND Dupatta quantities have been
+ *     fully returned (keeps full completed return history viewable).
+ *
+ * Cutting status NEVER affects return operations.
  */
 export default function ReturnMaterialPage({
   role,
@@ -89,7 +97,7 @@ export default function ReturnMaterialPage({
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const [tab, setTab] = useState('PENDING'); // 'PENDING' | 'HISTORY'
+  const [tab, setTab] = useState('PENDING'); // 'PENDING' | 'COMPLETED'
   const [search, setSearch] = useState('');
   const [componentFilter, setComponentFilter] = useState('ALL');
   const [destFilter, setDestFilter] = useState('ALL');
@@ -134,6 +142,11 @@ export default function ReturnMaterialPage({
     [returns, cutoffIso]
   );
 
+  const { pendingDesigns, completedDesigns } = useMemo(
+    () => partitionReturnDesigns(activeIssues),
+    [activeIssues]
+  );
+
   const pendingReturns = useMemo(() => {
     const q = search.trim().toLowerCase();
     return activeIssues.filter((i) => {
@@ -146,6 +159,14 @@ export default function ReturnMaterialPage({
         .includes(q);
     });
   }, [activeIssues, search, componentFilter, destFilter]);
+
+  const filteredCompletedDesigns = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return completedDesigns;
+    return completedDesigns.filter((d) =>
+      `${d.program_code} ${d.party_name || ''}`.toLowerCase().includes(q)
+    );
+  }, [completedDesigns, search]);
 
   const filteredReturns = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -181,30 +202,26 @@ export default function ReturnMaterialPage({
     <Box sx={{ maxWidth: 1080, mx: 'auto', pb: 12 }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.5}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 2.5 }}
+        spacing={1.25}
+        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 2 }}
       >
         <Box>
           <Typography variant="h3" component="h1">Return Material</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Record partial or full Neck and Dupatta returns from Embroidery and Khatli back to Godown.
+            Record partial or full Neck and Dupatta returns back to Godown. Independent of Cutting status.
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Chip size="small" color={pendingReturns.length > 0 ? 'warning' : 'success'} label={`Pending Returns: ${pendingReturns.length}`} />
-          <Chip size="small" variant="outlined" label={`Completed Returns: ${activeReturns.length}`} />
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<RefreshOutlinedIcon fontSize="small" />}
-            onClick={loadData}
-            disabled={loading}
-            sx={{ borderColor: 'divider', minHeight: 36 }}
-          >
-            Refresh
-          </Button>
-        </Stack>
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          startIcon={<RefreshOutlinedIcon fontSize="small" />}
+          onClick={loadData}
+          disabled={loading}
+          sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
+        >
+          Refresh
+        </Button>
       </Stack>
 
       {successMsg && (
@@ -219,8 +236,8 @@ export default function ReturnMaterialPage({
       )}
 
       {/* Search & Filters */}
-      <Card sx={{ mb: 2.5 }}>
-        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+      <Card variant="outlined" sx={{ mb: 2 }}>
+        <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
           <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
             <Grid size={{ xs: 12, md: 6 }}>
               <TextField
@@ -263,140 +280,213 @@ export default function ReturnMaterialPage({
         </CardContent>
       </Card>
 
-      <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-        <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', px: 1 }}>
-          <Tabs value={tab} onChange={(_e, v) => setTab(v)}>
-            <Tab value="PENDING" label={`Pending Returns (${pendingReturns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
-            <Tab value="HISTORY" label={`Return History (${filteredReturns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
-          </Tabs>
-        </Box>
+      {/* Main 2 Tabs: Pending Return | Completed */}
+      <Card variant="outlined" sx={{ mb: 2.5 }}>
+        <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1 }}>
+          <Tab value="PENDING" label={`Pending Return (${pendingDesigns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab value="COMPLETED" label={`Completed (${completedDesigns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+        </Tabs>
+      </Card>
 
-        {loading ? (
-          <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box>
-        ) : tab === 'PENDING' ? (
-          pendingReturns.length === 0 ? (
-            <Box sx={{ p: 4, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                No outstanding Neck or Dupatta returns pending.
+      {loading ? (
+        <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box>
+      ) : tab === 'PENDING' ? (
+        <Stack spacing={2}>
+          {/* Design-level independent component status summary for pending designs */}
+          {pendingDesigns.length > 0 && (
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+              {pendingDesigns.map((d) => (
+                <Card key={d.program_id} variant="outlined" sx={{ px: 1.5, py: 1 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>Design {d.program_code}</Typography>
+                    <ComponentStatusChip label="Neck" status={d.neck_status} />
+                    <ComponentStatusChip label="Dupatta" status={d.dupatta_status} />
+                  </Stack>
+                </Card>
+              ))}
+            </Stack>
+          )}
+
+          <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+            {pendingReturns.length === 0 ? (
+              <Box sx={{ p: 4, textAlign: 'center' }}>
+                <Typography variant="body2" color="text.secondary">
+                  No outstanding Neck or Dupatta returns pending.
+                </Typography>
+              </Box>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Design No.</TableCell>
+                      <TableCell>Color</TableCell>
+                      <TableCell>Component</TableCell>
+                      <TableCell>Destination</TableCell>
+                      <TableCell align="right">Issued</TableCell>
+                      <TableCell align="right">Returned</TableCell>
+                      <TableCell align="right">Pending</TableCell>
+                      <TableCell>Status</TableCell>
+                      {isAdmin && <TableCell align="right">Action</TableCell>}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {pendingReturns.map((issue) => (
+                      <TableRow key={issue.id} hover>
+                        <TableCell sx={{ fontWeight: 700 }}>{issue.program_code}</TableCell>
+                        <TableCell>{formatColorText(issue)}</TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            label={issue.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
+                            color={issue.material_type === 'DUPATTA' ? 'warning' : 'info'}
+                            variant="outlined"
+                          />
+                        </TableCell>
+                        <TableCell>{issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                        <TableCell align="right">{formatMeters(issue.meter_qty)}</TableCell>
+                        <TableCell align="right">{formatMeters(issue.total_returned_meters)}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: 'warning.main' }}>
+                          {formatMeters(issue.outstanding_meters)}
+                        </TableCell>
+                        <TableCell>{getReturnStatusLabel(issue.return_status)}</TableCell>
+                        {isAdmin && (
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+                                onClick={() => setReturnTarget(issue)}
+                              >
+                                Return
+                              </Button>
+                              {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="secondary"
+                                  startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                  onClick={() => setNeckPcsTarget(issue)}
+                                >
+                                  Neck PCS
+                                </Button>
+                              )}
+                              {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="warning"
+                                  startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                  onClick={() => setDupattaPcsTarget(issue)}
+                                >
+                                  Dup PCS
+                                </Button>
+                              )}
+                            </Stack>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Card>
+        </Stack>
+      ) : (
+        /* Tab 2: Completed Designs (ONLY designs where ALL Neck & Dupatta returns are complete) + History */
+        <Stack spacing={2.5}>
+          <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                Fully Completed Designs ({filteredCompletedDesigns.length})
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                A Design appears here only when all issued Neck and Dupatta returns are fully completed.
               </Typography>
             </Box>
-          ) : (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Design No.</TableCell>
-                    <TableCell>Party</TableCell>
-                    <TableCell>Color</TableCell>
-                    <TableCell>Component</TableCell>
-                    <TableCell>Stage</TableCell>
-                    <TableCell align="right">Issued</TableCell>
-                    <TableCell align="right">Returned</TableCell>
-                    <TableCell align="right">Pending</TableCell>
-                    <TableCell>Status</TableCell>
-                    {isAdmin && <TableCell align="right">Action</TableCell>}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pendingReturns.map((issue) => (
-                    <TableRow key={issue.id} hover>
-                      <TableCell sx={{ fontWeight: 700 }}>{issue.program_code}</TableCell>
-                      <TableCell>{issue.party_name || '—'}</TableCell>
-                      <TableCell>{formatColorText(issue)}</TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={issue.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
-                          color={issue.material_type === 'DUPATTA' ? 'warning' : 'info'}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>{issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
-                      <TableCell align="right">{formatMeters(issue.meter_qty)}</TableCell>
-                      <TableCell align="right">{formatMeters(issue.total_returned_meters)}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, color: 'warning.main' }}>
-                        {formatMeters(issue.outstanding_meters)}
-                      </TableCell>
-                      <TableCell>{getReturnStatusLabel(issue.return_status)}</TableCell>
-                      {isAdmin && (
-                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                          <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-                            <Button
-                              size="small"
-                              variant="contained"
-                              startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
-                              onClick={() => setReturnTarget(issue)}
-                            >
-                              Return
-                            </Button>
-                            {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                color="secondary"
-                                startIcon={<InventoryOutlinedIcon fontSize="small" />}
-                                onClick={() => setNeckPcsTarget(issue)}
-                              >
-                                Neck PCS
-                              </Button>
-                            )}
-                            {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                color="warning"
-                                startIcon={<InventoryOutlinedIcon fontSize="small" />}
-                                onClick={() => setDupattaPcsTarget(issue)}
-                              >
-                                Dup PCS
-                              </Button>
-                            )}
-                          </Stack>
-                        </TableCell>
-                      )}
+            {filteredCompletedDesigns.length === 0 ? (
+              <Box sx={{ p: 4, textAlign: 'center' }}>
+                <Typography variant="body2" color="text.secondary">
+                  No Designs have completed all Neck and Dupatta returns yet.
+                </Typography>
+              </Box>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Design No.</TableCell>
+                      <TableCell>Party</TableCell>
+                      <TableCell>Neck Status</TableCell>
+                      <TableCell>Dupatta Status</TableCell>
+                      <TableCell align="right">Neck Returned</TableCell>
+                      <TableCell align="right">Dupatta Returned</TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )
-        ) : filteredReturns.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
-              No returns recorded since the last operational reset.
-            </Typography>
-          </Box>
-        ) : (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Return Date</TableCell>
-                  <TableCell>Issue Date</TableCell>
-                  <TableCell>Design / Color</TableCell>
-                  <TableCell>Component</TableCell>
-                  <TableCell>From</TableCell>
-                  <TableCell align="right">Returned</TableCell>
-                  <TableCell>Remarks</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredReturns.map((r) => (
-                  <TableRow key={r.id} hover>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.return_date)}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.issue_date)}</TableCell>
-                    <TableCell><strong>{r.program_code}</strong> · {formatColorText(r)}</TableCell>
-                    <TableCell>{r.material_type}</TableCell>
-                    <TableCell>{r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.meter_qty)}</TableCell>
-                    <TableCell>{r.remarks || '—'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Card>
+                  </TableHead>
+                  <TableBody>
+                    {filteredCompletedDesigns.map((d) => (
+                      <TableRow key={d.program_id} hover>
+                        <TableCell sx={{ fontWeight: 700 }}>{d.program_code}</TableCell>
+                        <TableCell>{d.party_name || '—'}</TableCell>
+                        <TableCell><ComponentStatusChip label="Neck" status={d.neck_status} /></TableCell>
+                        <TableCell><ComponentStatusChip label="Dupatta" status={d.dupatta_status} /></TableCell>
+                        <TableCell align="right">{formatMeters(d.neck_returned_m)}</TableCell>
+                        <TableCell align="right">{formatMeters(d.dupatta_returned_m)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Card>
+
+          <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                Return Records History ({filteredReturns.length})
+              </Typography>
+            </Box>
+            {filteredReturns.length === 0 ? (
+              <Box sx={{ p: 4, textAlign: 'center' }}>
+                <Typography variant="body2" color="text.secondary">
+                  No return records recorded yet.
+                </Typography>
+              </Box>
+            ) : (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Return Date</TableCell>
+                      <TableCell>Issue Date</TableCell>
+                      <TableCell>Design / Color</TableCell>
+                      <TableCell>Component</TableCell>
+                      <TableCell>From</TableCell>
+                      <TableCell align="right">Returned</TableCell>
+                      <TableCell>Remarks</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredReturns.map((r) => (
+                      <TableRow key={r.id} hover>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.return_date)}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.issue_date)}</TableCell>
+                        <TableCell><strong>{r.program_code}</strong> · {formatColorText(r)}</TableCell>
+                        <TableCell>{r.material_type}</TableCell>
+                        <TableCell>{r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.meter_qty)}</TableCell>
+                        <TableCell>{r.remarks || '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Card>
+        </Stack>
+      )}
 
       {isAdmin && (
         <>

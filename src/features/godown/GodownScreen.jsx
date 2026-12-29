@@ -219,8 +219,14 @@ function ColorDetailsCard({
   onToggle,
   onIssueMaterial,
   showIssueButton = false,
+  onSetMainFabric,
+  mainFabricByColorId = null,
 }) {
   const fabricGroups = Array.isArray(color.fabric_type_groups) ? color.fabric_type_groups : [];
+  const mainFabricLabel = mainFabricByColorId?.get(color.program_color_id) || null;
+  const mainFabricKey = mainFabricLabel ? mainFabricLabel.trim().toLowerCase() : null;
+  const hasRelevantNeck = color.neck_meters > 0 || color.neck_pcs > 0;
+  const hasRelevantDupatta = color.dupatta_meters > 0 || color.dupatta_pcs > 0;
 
   return (
     <Box
@@ -277,8 +283,9 @@ function ColorDetailsCard({
                 </Typography>
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                {fabricGroups.length} Fabric Type(s) · {color.received_roll_count || color.roll_count} Roll(s) ·{' '}
-                {formatMeters(color.received_total_meters > 0 ? color.received_total_meters : (color.general_meters + color.neck_meters + color.dupatta_meters))} received
+                {mainFabricLabel ? `Main Fabric: ${mainFabricLabel}` : 'Main Fabric: Not Set'}
+                {' · '}{color.received_roll_count || color.roll_count} {(color.received_roll_count || color.roll_count) === 1 ? 'Roll' : 'Rolls'}
+                {' · '}Received: {formatMeters(color.received_total_meters > 0 ? color.received_total_meters : (color.general_meters + color.neck_meters + color.dupatta_meters))}
               </Typography>
             </Box>
           </Stack>
@@ -288,9 +295,13 @@ function ColorDetailsCard({
             spacing={1.5}
             sx={{ flexWrap: 'wrap', rowGap: 0.75, alignItems: 'center', pl: { xs: 4, md: 0 } }}
           >
-            <StatPair label="General" value={formatMeters(color.general_meters)} />
-            <StatPair label="Neck" value={formatMeters(color.neck_meters)} tone={color.neck_meters > 0 ? 'info.main' : 'text.secondary'} />
-            <StatPair label="Dupatta" value={formatMeters(color.dupatta_meters)} tone={color.dupatta_meters > 0 ? 'warning.main' : 'text.secondary'} />
+            <StatPair label="Available" value={formatMeters(color.general_meters + color.neck_meters + color.dupatta_meters)} tone="primary.main" />
+            {hasRelevantNeck && (
+              <StatPair label="Neck" value={formatMeters(color.neck_meters)} tone="info.main" />
+            )}
+            {hasRelevantDupatta && (
+              <StatPair label="Dupatta" value={formatMeters(color.dupatta_meters)} tone="warning.main" />
+            )}
             {color.neck_pcs > 0 && <StatPair label="Neck PCS" value={`${color.neck_pcs} PCS`} tone="secondary.main" />}
             {color.dupatta_pcs > 0 && <StatPair label="Dupatta PCS" value={`${color.dupatta_pcs} PCS`} tone="warning.main" />}
 
@@ -347,11 +358,43 @@ function ColorDetailsCard({
             </Typography>
           ) : (
             <Stack spacing={1.25} divider={<Divider flexItem />}>
-              {fabricGroups.map((fg) => (
+              {fabricGroups.map((fg) => {
+                const isMain = mainFabricKey && fg.fabric_type_key === mainFabricKey;
+                const matchingBucket = (color.fabrics || []).find(
+                  (fb) => (fb.fabric_type_key || (fb.fabric_type || '').trim().toLowerCase()) === fg.fabric_type_key
+                );
+                const availM = matchingBucket
+                  ? Number(matchingBucket.general_meters ?? 0) + Number(matchingBucket.neck_meters ?? 0) + Number(matchingBucket.dupatta_meters ?? 0)
+                  : 0;
+                return (
                 <Box key={fg.fabric_type_key}>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    {fg.fabric_type} — {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'} — {formatMeters(fg.total_meters)}
-                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        {fg.fabric_type} — {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'} — Received {formatMeters(fg.total_meters)} · Available {formatMeters(availM)}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        color={isMain ? 'success' : 'default'}
+                        variant={isMain ? 'filled' : 'outlined'}
+                        label={isMain ? 'Main Fabric' : 'Other Fabric'}
+                      />
+                    </Stack>
+                    {isAdmin && !isMain && typeof onSetMainFabric === 'function' && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="success"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSetMainFabric(design.program_id, color.program_color_id, fg.fabric_type);
+                        }}
+                        sx={{ minHeight: 26, textTransform: 'none' }}
+                      >
+                        Set as Main
+                      </Button>
+                    )}
+                  </Stack>
                   <Typography variant="body2" sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
                     Rolls: {fg.rolls.map((r) => formatMeters(r.meter_qty)).join(' · ')}
                   </Typography>
@@ -363,7 +406,8 @@ function ColorDetailsCard({
                     ))}
                   </Stack>
                 </Box>
-              ))}
+                );
+              })}
             </Stack>
           )}
         </Box>
@@ -394,6 +438,7 @@ export default function GodownScreen({
   refreshKey = 0,
   onStockChanged,
   onOpenIssueMaterial,
+  onSelectDesign,
   showLegacyGodownUi = false,
 }) {
   const isAdmin = role === 'ADMIN';
@@ -531,6 +576,39 @@ export default function GodownScreen({
       }),
     [programs, programColors, godownRows, colorMetaById, assignedReceipts]
   );
+
+  const mainFabricByColorId = useMemo(() => {
+    const map = new Map();
+    for (const c of programColors || []) {
+      if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
+        map.set(c.id, c.main_fabric_type.trim());
+      }
+    }
+    for (const g of godownRows || []) {
+      if (g?.program_color_id && !map.has(g.program_color_id) && g.main_fabric_type) {
+        map.set(g.program_color_id, g.main_fabric_type);
+      }
+    }
+    return map;
+  }, [programColors, godownRows]);
+
+  const handleSetMainFabric = async (programId, programColorId, fabricType) => {
+    if (!isAdmin || typeof colorService.setColorMainFabric !== 'function') return;
+    setError('');
+    setSuccessMsg('');
+    const res = await colorService.setColorMainFabric({
+      programId,
+      programColorId,
+      mainFabricType: fabricType,
+    });
+    if (!res.success) {
+      setError(res.error || 'Unable to set Main Fabric.');
+      return;
+    }
+    setSuccessMsg(`Main Fabric set to "${fabricType}". Only "${fabricType}" will be available for Neck/Dupatta issue.`);
+    await loadAll();
+    onStockChanged?.();
+  };
 
   const flowByDesignId = useMemo(() => {
     const map = new Map();
@@ -1187,6 +1265,8 @@ export default function GodownScreen({
                         onToggle={() => toggleKey(setExpandedColors, c.key)}
                         onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
                         showIssueButton={showLegacyGodownUi}
+                        onSetMainFabric={handleSetMainFabric}
+                        mainFabricByColorId={mainFabricByColorId}
                       />
                     ))}
                   </Stack>
@@ -1228,7 +1308,10 @@ export default function GodownScreen({
                   }}
                 >
                   <CardContent
-                    onClick={() => toggleKey(setExpandedDesigns, d.program_id)}
+                    onClick={() => {
+                      if (typeof onSelectDesign === 'function') onSelectDesign(d.program_id);
+                      else toggleKey(setExpandedDesigns, d.program_id);
+                    }}
                     sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } }, cursor: 'pointer' }}
                   >
                     <Stack
@@ -1237,7 +1320,15 @@ export default function GodownScreen({
                       sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' } }}
                     >
                       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
-                        <IconButton size="small" aria-label={isOpen ? 'Collapse Design' : 'Expand Design'} sx={{ p: 0.25, mt: 0.25 }}>
+                        <IconButton
+                          size="small"
+                          aria-label={isOpen ? 'Collapse Design' : 'Expand Design'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleKey(setExpandedDesigns, d.program_id);
+                          }}
+                          sx={{ p: 0.25, mt: 0.25 }}
+                        >
                           {isOpen ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
                         </IconButton>
                         <Box sx={{ minWidth: 0 }}>
@@ -1253,16 +1344,38 @@ export default function GodownScreen({
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
                             {d.party_name || 'No Party'} · Colors: {d.received_colors}/{d.total_colors} received
                             {d.pending_colors > 0 ? ` · ${d.pending_colors} pending` : ''}
+                            {(() => {
+                              const rolls = d.colors.reduce((s, c) => s + Number(c.received_roll_count || c.roll_count || 0), 0);
+                              const fts = [...new Set(d.colors.flatMap((c) => (c.fabric_type_groups || []).map((fg) => fg.fabric_type)))];
+                              const parts = [];
+                              if (fts.length > 0) parts.push(`Fabric: ${fts.join(', ')}`);
+                              if (rolls > 0) parts.push(`${rolls} ${rolls === 1 ? 'Roll' : 'Rolls'}`);
+                              return parts.length > 0 ? ` · ${parts.join(' · ')}` : '';
+                            })()}
                           </Typography>
                         </Box>
                       </Stack>
 
-                      <Stack direction="row" spacing={{ xs: 1.75, sm: 2.5 }} sx={{ flexWrap: 'wrap', rowGap: 0.75, pl: { xs: 4, md: 0 } }}>
-                        <StatPair label="General" value={formatMeters(d.general_meters)} />
-                        <StatPair label="Neck" value={formatMeters(d.neck_meters)} tone={d.neck_meters > 0 ? 'info.main' : 'text.secondary'} />
-                        <StatPair label="Dupatta" value={formatMeters(d.dupatta_meters)} tone={d.dupatta_meters > 0 ? 'warning.main' : 'text.secondary'} />
+                      <Stack direction="row" spacing={{ xs: 1.75, sm: 2.5 }} sx={{ flexWrap: 'wrap', rowGap: 0.75, pl: { xs: 4, md: 0 }, alignItems: 'center' }}>
+                        <StatPair label="Available" value={formatMeters(d.general_meters + d.neck_meters + d.dupatta_meters)} tone="primary.main" />
+                        {d.neck_meters > 0 && <StatPair label="Neck" value={formatMeters(d.neck_meters)} tone="info.main" />}
+                        {d.dupatta_meters > 0 && <StatPair label="Dupatta" value={formatMeters(d.dupatta_meters)} tone="warning.main" />}
                         {d.neck_pcs > 0 && <StatPair label="Neck PCS" value={`${d.neck_pcs} PCS`} tone="secondary.main" />}
                         {d.dupatta_pcs > 0 && <StatPair label="Dupatta PCS" value={`${d.dupatta_pcs} PCS`} tone="warning.main" />}
+                        {typeof onSelectDesign === 'function' && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectDesign(d.program_id);
+                            }}
+                            sx={{ borderColor: 'divider', minHeight: 30, textTransform: 'none' }}
+                          >
+                            View Details
+                          </Button>
+                        )}
                       </Stack>
                     </Stack>
                   </CardContent>
@@ -1315,6 +1428,8 @@ export default function GodownScreen({
                               onToggle={() => toggleKey(setExpandedColors, c.key)}
                               onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
                               showIssueButton={showLegacyGodownUi}
+                              onSetMainFabric={handleSetMainFabric}
+                              mainFabricByColorId={mainFabricByColorId}
                             />
                           ))}
                         </Stack>

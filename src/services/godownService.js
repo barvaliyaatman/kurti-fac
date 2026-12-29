@@ -101,6 +101,8 @@ export function normalizeGodownStockRow(row) {
     program_color_id: row.program_color_id,
     color_no: row.color_no ?? null,
     color_name: row.color_name ?? '',
+    main_fabric_type: row.main_fabric_type ?? null,
+    is_main_fabric: Boolean(row.is_main_fabric),
     fabric_type: row.fabric_type ?? '',
     fabric_type_key: row.fabric_type_key ?? (row.fabric_type || '').trim().toLowerCase(),
     general_meters: generalMeters,

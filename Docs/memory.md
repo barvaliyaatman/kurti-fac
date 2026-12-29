@@ -57,6 +57,15 @@
 - Physical roll-number management
 
 ## Key Confirmed Business Rules
+- **Main Fabric & Direct Issue Rule (Updated 2026-12-29):**
+  - Each Design Color designates at most **one Main Fabric** (`program_colors.main_fabric_type`). Non-main fabrics are excluded from Neck/Dupatta issue options and rejected at the DB level.
+  - **Intermediate General → Neck/Dupatta allocation workflow is removed from UI.** Neck & Dupatta issue **directly** from Godown's Main Fabric stock (`GODOWN GENERAL` → `EMBROIDERY_PENDING | KHATLI_PENDING NECK | DUPATTA`) and return directly back to `GODOWN GENERAL`.
+  - Migration `supabase/migrations/20261229091500_phase2_main_fabric_direct_issue.sql` is **applied live** on `bavjqbckftydjpxsemdt` (`22/22` migrations synchronized).
+- **ERP 7-Item Navigation & Workflow (Updated 2026-12-29):**
+  - Navigation: `Dashboard`, `Job Card / Design`, `Fabric Entry`, `Godown`, `Design Register` (nested `Design Detail`), `Issue Material` (`Pending Issue` / `Given / Issue History`), `Return Material` (`Pending Return` / `Completed`).
+  - `Dashboard`: Live counts (`Total Designs`, `Total Colors`, `Pending Neck Issue`, `Pending Dupatta Issue`, `Pending Neck Return`, `Pending Dupatta Return`, `Sent to Cutting` ONLY — NO Cutting Completed count) + Design-wise Stock Overview (Fabric Types, Color count & names; NO meter totals or cross-design sums).
+  - `Design Detail`: Basic details, Color-wise details, per-Color Neck & Dupatta details, direct Admin actions (`Issue Neck`, `Issue Dupatta` via shared `ComponentIssueDialog`, independent `Send to Cutting` via `rpc_send_design_to_cutting`).
+  - `Return Material`: Design enters `Completed` ONLY when all issued Neck and Dupatta returns are fully completed. Cutting status never blocks Neck/Dupatta issue or return.
 - **Phase 2 Complete Workflow (Updated 2026-12-28):**
   - Operational stock reset completed on live `bavjqbckftydjpxsemdt` via audited `STOCK_RESET_ADJUSTMENT` (`id: 0d73e4d6-c9ce-4feb-998f-11556e9b7c0c`, `created_at: 2026-12-28T16:33:26.000792+00:00`). Zero rows deleted; all 5 `stock_balances` buckets = `0.000 m / 0 PCS`. Recoverable backup saved outside Git.
   - Added `Dashboard` (4 clickable metrics) + 4 standalone pages wired in `src/App.jsx`: **`Issue Material`**, **`Return Material`**, **`Cutting`**, **`Cutting Complete`** (reusing canonical services/dialogs, zero duplicate business logic).

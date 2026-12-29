@@ -15,6 +15,7 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
+import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
@@ -23,9 +24,13 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import defaultColorService from '../../services/colorService.js';
+import defaultCuttingService, { getCuttingDispatchLabel } from '../../services/cuttingService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
+import defaultNeckDupattaService from '../../services/neckDupattaService.js';
 import defaultProgramService, { buildDesignDetailColorHierarchy } from '../../services/programService.js';
+import { buildDesignColorComponentStats } from '../../services/workflowSummaryService.js';
+import ComponentIssueDialog from '../neck-dupatta/ComponentIssueDialog.jsx';
 import DeleteDesignDialog from './DeleteDesignDialog.jsx';
 import ProgramColorManager from './ProgramColorManager.jsx';
 
@@ -71,10 +76,13 @@ export default function ProgramDetail({
   onAddFabric,
   onOpenIssueMaterial,
   onDeleted,
+  onDataChanged,
   service = defaultProgramService,
   colorService = defaultColorService,
   fabricService = defaultFabricService,
   godownService = defaultGodownService,
+  neckDupattaService = defaultNeckDupattaService,
+  cuttingService = defaultCuttingService,
   refreshKey = 0,
   showCrossPageShortcuts = true,
 }) {
@@ -85,24 +93,32 @@ export default function ProgramDetail({
   const [programColors, setProgramColors] = useState([]);
   const [receipts, setReceipts] = useState([]);
   const [godownRows, setGodownRows] = useState([]);
+  const [issues, setIssues] = useState([]);
+  const [cuttingInfo, setCuttingInfo] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [sendingCutting, setSendingCutting] = useState(false);
   const [expandedColors, setExpandedColors] = useState(() => new Set());
   const [showColorManager, setShowColorManager] = useState(false);
   const [colorRefreshKey, setColorRefreshKey] = useState(0);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [issueDialog, setIssueDialog] = useState(null); // { color, component }
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
     setError('');
 
-    const [res, sizeRes, colRes, rcptRes, stockRes] = await Promise.all([
+    const [res, sizeRes, colRes, rcptRes, stockRes, issueRes, cutRes] = await Promise.all([
       service.getProgramById(programId),
       service.getProgramColorsWithSizes(programId),
       colorService.listProgramColors(programId),
       fabricService.listFabricReceipts({ status: 'ASSIGNED', programId }),
       canViewGodown ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
+      canViewGodown ? neckDupattaService.listIssues() : Promise.resolve({ data: [], error: null }),
+      cuttingService.listCuttingStatuses(),
     ]);
 
     if (res.error || !res.data) {
@@ -111,6 +127,8 @@ export default function ProgramDetail({
       setProgramColors([]);
       setReceipts([]);
       setGodownRows([]);
+      setIssues([]);
+      setCuttingInfo(null);
       setError(res.error?.message || 'Design not found.');
     } else {
       setProgram(res.data);
@@ -126,13 +144,81 @@ export default function ProgramDetail({
           ? stockRes.data.filter((g) => g.program_id === programId)
           : []
       );
+      setIssues(
+        !issueRes?.error && Array.isArray(issueRes?.data)
+          ? issueRes.data.filter((i) => i.program_id === programId)
+          : []
+      );
+      const cutMatch = !cutRes?.error && Array.isArray(cutRes?.data)
+        ? cutRes.data.find((c) => c.program_id === programId) || null
+        : null;
+      setCuttingInfo(cutMatch);
     }
     setLoading(false);
-  }, [programId, service, colorService, fabricService, godownService, canViewGodown]);
+  }, [programId, service, colorService, fabricService, godownService, neckDupattaService, cuttingService, canViewGodown]);
 
   useEffect(() => {
     loadDetail();
   }, [loadDetail, refreshKey, colorRefreshKey]);
+
+  const mainFabricByColorId = useMemo(() => {
+    const map = new Map();
+    for (const c of programColors || []) {
+      if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
+        map.set(c.id, c.main_fabric_type.trim());
+      }
+    }
+    for (const g of godownRows || []) {
+      if (g?.program_color_id && !map.has(g.program_color_id) && g.main_fabric_type) {
+        map.set(g.program_color_id, g.main_fabric_type);
+      }
+    }
+    return map;
+  }, [programColors, godownRows]);
+
+  const handleSetMainFabric = async (colorId, fabricType) => {
+    if (!canManagePrograms || !program?.id || !fabricType) return;
+    setActionError('');
+    setFeedback('');
+    const res = await colorService.setColorMainFabric({
+      programId: program.id,
+      programColorId: colorId,
+      mainFabricType: fabricType,
+    });
+    if (!res.success) {
+      setActionError(res.error || 'Unable to set Main Fabric.');
+      return;
+    }
+    setFeedback(`Main Fabric set to "${fabricType}". Only "${fabricType}" can be used for Neck / Dupatta issue.`);
+    await loadDetail();
+    onDataChanged?.();
+  };
+
+  const componentStatsByColor = useMemo(
+    () => buildDesignColorComponentStats({ programId, godownRows, issues }),
+    [programId, godownRows, issues]
+  );
+
+  const isSentToCutting = Boolean(cuttingInfo?.is_sent || cuttingInfo?.cutting_status === 'SENT');
+
+  const handleSendToCutting = async () => {
+    if (!canManagePrograms || !program?.id || isSentToCutting || sendingCutting) return;
+    setSendingCutting(true);
+    setActionError('');
+    setFeedback('');
+    try {
+      const res = await cuttingService.sendDesignToCutting({ programId: program.id });
+      if (!res.success) {
+        setActionError(res.error || 'Unable to send Design to Cutting.');
+        return;
+      }
+      setFeedback(`Design ${program.program_code} marked Sent to Cutting. Neck and Dupatta issue/return remain available.`);
+      await loadDetail();
+      onDataChanged?.();
+    } finally {
+      setSendingCutting(false);
+    }
+  };
 
   const hierarchy = useMemo(
     () =>
@@ -227,6 +313,17 @@ export default function ProgramDetail({
 
         {canManagePrograms && (
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+            <Button
+              size="small"
+              variant="contained"
+              color={isSentToCutting ? 'success' : 'secondary'}
+              startIcon={<ContentCutOutlinedIcon fontSize="small" />}
+              disabled={isSentToCutting || sendingCutting}
+              onClick={handleSendToCutting}
+              sx={{ minHeight: 36 }}
+            >
+              {isSentToCutting ? 'Sent to Cutting' : sendingCutting ? 'Sending...' : 'Send to Cutting'}
+            </Button>
             {showCrossPageShortcuts && typeof onAddFabric === 'function' && (
               <Button
                 size="small"
@@ -264,6 +361,16 @@ export default function ProgramDetail({
       </Stack>
 
       {/* Design Header Summary Card */}
+      {feedback && (
+        <Alert severity="success" onClose={() => setFeedback('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
+          {feedback}
+        </Alert>
+      )}
+      {actionError && (
+        <Alert severity="error" role="alert" onClose={() => setActionError('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
+          {actionError}
+        </Alert>
+      )}
       <Card variant="outlined" sx={{ mb: 3 }}>
         <CardContent sx={{ p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }}>
           <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
@@ -272,9 +379,9 @@ export default function ProgramDetail({
             </Typography>
             <Chip
               size="small"
-              label={program.status === 'CLOSED' ? 'Closed' : 'Active'}
-              color={program.status === 'CLOSED' ? 'default' : 'success'}
-              variant="outlined"
+              label={getCuttingDispatchLabel(cuttingInfo?.cutting_status)}
+              color={isSentToCutting ? 'secondary' : 'default'}
+              variant={isSentToCutting ? 'filled' : 'outlined'}
             />
             {program.length_type && (
               <Chip
@@ -520,34 +627,147 @@ export default function ProgramDetail({
                     )}
 
                     {c.fabric_groups.length === 0 ? (
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: canViewGodown ? 2 : 0 }}>
                         No fabric receipts recorded for this Color yet.
                       </Typography>
                     ) : (
-                      <Stack spacing={1.5} divider={<Divider flexItem />}>
-                        {c.fabric_groups.map((fg) => (
-                          <Box key={fg.fabric_type_key}>
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                              {fg.fabric_type} — {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'} — {formatMeters(fg.total_meters)}
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              color="text.primary"
-                              sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}
-                            >
-                              Rolls: {fg.rolls.map((r) => formatMeters(r.meter_qty)).join(' · ')}
-                            </Typography>
-                            <Stack spacing={0.25} sx={{ mt: 0.5 }}>
-                              {fg.sources.map((src) => (
-                                <Typography key={src.key} variant="caption" color="text.secondary">
-                                  Bill {src.bill_number} · {src.supplier_name} · {formatDisplayDate(src.receipt_date)} ({src.roll_count} {src.roll_count === 1 ? 'roll' : 'rolls'} · {formatMeters(src.total_meters)})
-                                </Typography>
-                              ))}
-                            </Stack>
-                          </Box>
-                        ))}
+                      <Stack spacing={1.5} divider={<Divider flexItem />} sx={{ mb: canViewGodown ? 2 : 0 }}>
+                        {c.fabric_groups.map((fg) => {
+                          const mainLabel = mainFabricByColorId.get(c.id) || null;
+                          const isMain = mainLabel && mainLabel.toLowerCase() === fg.fabric_type_key;
+                          const matchingStock = godownRows.find(
+                            (g) => g.program_color_id === c.id && (g.fabric_type_key || '').toLowerCase() === fg.fabric_type_key
+                          );
+                          const availM = matchingStock
+                            ? Number(matchingStock.general_meters ?? 0) + Number(matchingStock.neck_meters ?? 0) + Number(matchingStock.dupatta_meters ?? 0)
+                            : 0;
+                          return (
+                            <Box key={fg.fabric_type_key}>
+                              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                                    {fg.fabric_type} — {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'} — Received {formatMeters(fg.total_meters)} · Available {formatMeters(availM)}
+                                  </Typography>
+                                  <Chip
+                                    size="small"
+                                    color={isMain ? 'success' : 'default'}
+                                    variant={isMain ? 'filled' : 'outlined'}
+                                    label={isMain ? 'Main Fabric' : 'Other Fabric'}
+                                  />
+                                </Stack>
+                                {canManagePrograms && !isMain && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="success"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSetMainFabric(c.id, fg.fabric_type);
+                                    }}
+                                    sx={{ minHeight: 26, textTransform: 'none' }}
+                                  >
+                                    Mark as Main
+                                  </Button>
+                                )}
+                              </Stack>
+                              <Typography
+                                variant="body2"
+                                color="text.primary"
+                                sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}
+                              >
+                                Rolls: {fg.rolls.map((r) => formatMeters(r.meter_qty)).join(' · ')}
+                              </Typography>
+                              <Stack spacing={0.25} sx={{ mt: 0.5 }}>
+                                {fg.sources.map((src) => (
+                                  <Typography key={src.key} variant="caption" color="text.secondary">
+                                    Bill {src.bill_number} · {src.supplier_name} · {formatDisplayDate(src.receipt_date)} ({src.roll_count} {src.roll_count === 1 ? 'roll' : 'rolls'} · {formatMeters(src.total_meters)})
+                                  </Typography>
+                                ))}
+                              </Stack>
+                            </Box>
+                          );
+                        })}
                       </Stack>
                     )}
+
+                    {/* C. Neck Details & D. Dupatta Details + Direct Admin Actions */}
+                    {canViewGodown && (() => {
+                      const cs = componentStatsByColor.get(c.id) || {
+                        neck_available_m: 0,
+                        neck_issued_m: 0,
+                        neck_returned_m: 0,
+                        neck_pending_m: 0,
+                        dupatta_available_m: 0,
+                        dupatta_issued_m: 0,
+                        dupatta_returned_m: 0,
+                        dupatta_pending_m: 0,
+                        general_available_m: 0,
+                      };
+                      const canIssueFromColor = cs.neck_available_m > 0 || cs.dupatta_available_m > 0 || cs.general_available_m > 0;
+                      return (
+                        <Grid container spacing={1.5} sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                          <Grid size={{ xs: 12, sm: 6 }}>
+                            <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: '8px', backgroundColor: 'background.paper' }}>
+                              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 700, color: 'info.main' }}>Neck Details</Typography>
+                                {canManagePrograms && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="info"
+                                    startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                                    disabled={!canIssueFromColor}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setIssueDialog({ color: c, component: 'NECK' });
+                                    }}
+                                    sx={{ minHeight: 28, textTransform: 'none' }}
+                                  >
+                                    Issue Neck
+                                  </Button>
+                                )}
+                              </Stack>
+                              <Grid container spacing={1}>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Available" value={formatMeters(cs.neck_available_m)} /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Issued" value={formatMeters(cs.neck_issued_m)} /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Returned" value={formatMeters(cs.neck_returned_m)} tone="success.main" /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Pending Return" value={formatMeters(cs.neck_pending_m)} tone={cs.neck_pending_m > 0 ? 'warning.main' : 'text.primary'} /></Grid>
+                              </Grid>
+                            </Box>
+                          </Grid>
+
+                          <Grid size={{ xs: 12, sm: 6 }}>
+                            <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: '8px', backgroundColor: 'background.paper' }}>
+                              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                                <Typography variant="body2" sx={{ fontWeight: 700, color: 'warning.main' }}>Dupatta Details</Typography>
+                                {canManagePrograms && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="warning"
+                                    startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                                    disabled={!canIssueFromColor}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setIssueDialog({ color: c, component: 'DUPATTA' });
+                                    }}
+                                    sx={{ minHeight: 28, textTransform: 'none' }}
+                                  >
+                                    Issue Dupatta
+                                  </Button>
+                                )}
+                              </Stack>
+                              <Grid container spacing={1}>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Available" value={formatMeters(cs.dupatta_available_m)} /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Issued" value={formatMeters(cs.dupatta_issued_m)} /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Returned" value={formatMeters(cs.dupatta_returned_m)} tone="success.main" /></Grid>
+                                <Grid size={{ xs: 6 }}><MetaItem label="Pending Return" value={formatMeters(cs.dupatta_pending_m)} tone={cs.dupatta_pending_m > 0 ? 'warning.main' : 'text.primary'} /></Grid>
+                              </Grid>
+                            </Box>
+                          </Grid>
+                        </Grid>
+                      );
+                    })()}
                   </Box>
                 </Collapse>
               </Card>
@@ -585,6 +805,21 @@ export default function ProgramDetail({
           />
         </Box>
       )}
+
+      <ComponentIssueDialog
+        open={Boolean(issueDialog)}
+        program={program}
+        color={issueDialog?.color}
+        component={issueDialog?.component}
+        mainFabricType={issueDialog?.color ? mainFabricByColorId.get(issueDialog.color.id) : null}
+        godownRows={godownRows}
+        onClose={() => setIssueDialog(null)}
+        onCompleted={async (msg) => {
+          setFeedback(msg);
+          await loadDetail();
+          onDataChanged?.();
+        }}
+      />
 
       <DeleteDesignDialog
         open={deleteDialogOpen}

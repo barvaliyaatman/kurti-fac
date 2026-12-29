@@ -26,11 +26,15 @@ import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import RestoreFromTrashOutlinedIcon from '@mui/icons-material/RestoreFromTrashOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import defaultColorService from '../../services/colorService.js';
+import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService from '../../services/godownService.js';
 import defaultProgramService, {
   buildDesignListSummaries,
-  filterPrograms,
 } from '../../services/programService.js';
+import {
+  buildDesignFabricMetaMap,
+  getFabricAvailabilityStatus,
+} from '../../services/workflowSummaryService.js';
 import DeleteDesignDialog from './DeleteDesignDialog.jsx';
 
 const FIELD_SX = {
@@ -86,6 +90,7 @@ export default function ProgramList({
   onProgramsChanged,
   service = defaultProgramService,
   colorService = defaultColorService,
+  fabricService = defaultFabricService,
   godownService = defaultGodownService,
   refreshKey = 0,
   showNewButton = true,
@@ -96,6 +101,7 @@ export default function ProgramList({
   const [programs, setPrograms] = useState([]);
   const [programColors, setProgramColors] = useState([]);
   const [godownRows, setGodownRows] = useState([]);
+  const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -115,10 +121,11 @@ export default function ProgramList({
   const loadPrograms = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [progRes, colRes, stockRes] = await Promise.all([
+    const [progRes, colRes, stockRes, rcptRes] = await Promise.all([
       service.listPrograms(),
       colorService.listAllProgramColors(),
       canViewGodown ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
+      canViewGodown ? fabricService.listFabricReceipts({ status: 'ASSIGNED' }) : Promise.resolve({ data: [], error: null }),
     ]);
 
     if (progRes.error) {
@@ -129,8 +136,9 @@ export default function ProgramList({
     }
     setProgramColors(colRes?.error ? [] : (colRes?.data || []));
     setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
+    setReceipts(rcptRes?.error ? [] : (rcptRes?.data || []));
     setLoading(false);
-  }, [service, colorService, godownService, canViewGodown]);
+  }, [service, colorService, fabricService, godownService, canViewGodown]);
 
   const loadRecycleBin = useCallback(async () => {
     if (!canManagePrograms) return;
@@ -180,10 +188,21 @@ export default function ProgramList({
     [programs, programColors, godownRows]
   );
 
-  const filtered = useMemo(
-    () => filterPrograms(summarizedPrograms, { exactProgramCode, partyName, status }),
-    [summarizedPrograms, exactProgramCode, partyName, status]
+  const fabricTypesByProgram = useMemo(
+    () => buildDesignFabricMetaMap(godownRows, receipts),
+    [godownRows, receipts]
   );
+
+  const filtered = useMemo(() => {
+    const qCode = exactProgramCode.trim().toLowerCase();
+    const qParty = partyName.trim().toLowerCase();
+    return summarizedPrograms.filter((p) => {
+      if (status !== 'ALL' && p.status !== status) return false;
+      if (qCode && !(p.program_code || '').toLowerCase().includes(qCode)) return false;
+      if (qParty && !(p.party_name || '').toLowerCase().includes(qParty)) return false;
+      return true;
+    });
+  }, [summarizedPrograms, exactProgramCode, partyName, status]);
 
   const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL');
 
@@ -331,10 +350,10 @@ export default function ProgramList({
             <Grid size={{ xs: 6, sm: 4 }}>
               <TextField
                 id="program-search-exact"
-                label="Exact Design No."
+                label="Search Design No."
                 size="small"
                 fullWidth
-                placeholder="e.g., 2005-2"
+                placeholder="e.g., 2005"
                 value={exactProgramCode}
                 onChange={(e) => setExactProgramCode(e.target.value)}
                 sx={FIELD_SX}
@@ -422,18 +441,20 @@ export default function ProgramList({
       ) : filtered.length > 0 ? (
         <>
           {/* Mobile compact rows */}
-          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
+          <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' } }}>
             {filtered.map((p) => {
-              const chip = statusChipProps(p.status);
+              const avail = getFabricAvailabilityStatus(p);
+              const fts = fabricTypesByProgram.get(p.id) || [];
               return (
                 <Card
                   key={p.id}
+                  variant="outlined"
                   onClick={() => onSelectProgram?.(p.id)}
                   sx={{ cursor: 'pointer' }}
                 >
-                  <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+                  <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
                     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                      <Box>
+                      <Box sx={{ minWidth: 0 }}>
                         <Typography variant="body1" sx={{ fontWeight: 700 }}>
                           Design {p.program_code}
                         </Typography>
@@ -441,26 +462,18 @@ export default function ProgramList({
                           {p.party_name || 'No Party'} · {p.program_date || '—'}
                           {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
                         </Typography>
-                        <Typography variant="caption" color="text.primary" sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}>
+                        <Typography variant="caption" color="text.primary" sx={{ display: 'block', mt: 0.35, fontWeight: 600 }}>
                           Colors: {p.total_colors}
-                          {canViewGodown ? ` (${p.received_colors} rec / ${p.pending_colors} pend)` : ''}
-                          {p.total_pcs !== null && p.total_pcs !== undefined ? ` · Total: ${p.total_pcs} PCS` : ''}
+                          {p.total_pcs !== null && p.total_pcs !== undefined ? ` · PCS: ${p.total_pcs}` : ''}
                         </Typography>
-                        {canViewGodown && (
-                          <Typography variant="caption" color={p.godown_summary?.has_stock ? 'primary.main' : 'text.secondary'} sx={{ display: 'block' }}>
-                            Godown: {formatGodownCompact(p.godown_summary)}
-                          </Typography>
-                        )}
-                        {p.notes && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                            {p.notes}
-                          </Typography>
-                        )}
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                          Fabric: {fts.length > 0 ? fts.join(', ') : 'Pending'}
+                        </Typography>
                       </Box>
-                      <Chip size="small" label={chip.label} color={chip.color} variant="outlined" />
+                      <Chip size="small" label={avail.label} color={avail.color} variant="outlined" />
                     </Stack>
 
-                    <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
+                    <Stack direction="row" spacing={1} sx={{ mt: 1.25 }}>
                       <Button
                         size="small"
                         variant="outlined"
@@ -470,9 +483,9 @@ export default function ProgramList({
                           e.stopPropagation();
                           onSelectProgram?.(p.id);
                         }}
-                        sx={{ borderColor: 'divider', flex: 1, minHeight: 36 }}
+                        sx={{ borderColor: 'divider', flex: 1, minHeight: 32 }}
                       >
-                        View
+                        Details
                       </Button>
                       {canManagePrograms && typeof onEditProgram === 'function' && (
                         <Button
@@ -483,7 +496,7 @@ export default function ProgramList({
                             e.stopPropagation();
                             onEditProgram(p.id);
                           }}
-                          sx={{ flex: 1, minHeight: 36 }}
+                          sx={{ minHeight: 32 }}
                         >
                           Edit
                         </Button>
@@ -498,7 +511,7 @@ export default function ProgramList({
                             e.stopPropagation();
                             setDeleteTarget(p);
                           }}
-                          sx={{ minHeight: 36 }}
+                          sx={{ minHeight: 32 }}
                         >
                           Delete
                         </Button>
@@ -511,7 +524,7 @@ export default function ProgramList({
           </Stack>
 
           {/* Desktop compact table */}
-          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+          <Card variant="outlined" sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -519,17 +532,18 @@ export default function ProgramList({
                     <TableCell>Design No.</TableCell>
                     <TableCell>Party Name</TableCell>
                     <TableCell>Date</TableCell>
+                    <TableCell>Length</TableCell>
                     <TableCell align="center">Colors</TableCell>
-                    {canViewGodown && <TableCell>Rec / Pend</TableCell>}
                     <TableCell align="right">Total PCS</TableCell>
-                    {canViewGodown && <TableCell>Godown Stock</TableCell>}
-                    <TableCell>Status</TableCell>
+                    <TableCell>Fabric Types</TableCell>
+                    <TableCell>Fabric Status</TableCell>
                     <TableCell align="right">Actions</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {filtered.map((p) => {
-                    const chip = statusChipProps(p.status);
+                    const avail = getFabricAvailabilityStatus(p);
+                    const fts = fabricTypesByProgram.get(p.id) || [];
                     return (
                       <TableRow
                         key={p.id}
@@ -542,37 +556,16 @@ export default function ProgramList({
                         </TableCell>
                         <TableCell>{p.party_name || '—'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{p.program_date || '—'}</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 600 }}>{p.total_colors}</TableCell>
-                        {canViewGodown && (
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                            <Typography variant="caption" sx={{ fontWeight: 600, color: 'success.main' }}>
-                              {p.received_colors}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary"> / </Typography>
-                            <Typography variant="caption" sx={{ fontWeight: 600, color: p.pending_colors > 0 ? 'warning.main' : 'text.secondary' }}>
-                              {p.pending_colors}
-                            </Typography>
-                          </TableCell>
-                        )}
-                        <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs} PCS` : '—'}
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {p.length_type ? (p.length_type === 'SHORT' ? 'Short' : 'Long') : '—'}
                         </TableCell>
-                        {canViewGodown && (
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                fontWeight: p.godown_summary?.has_stock ? 600 : 400,
-                                color: p.godown_summary?.has_stock ? 'primary.main' : 'text.secondary',
-                              }}
-                              title={p.godown_summary?.has_stock ? formatMeters(p.godown_summary.total_meters) : ''}
-                            >
-                              {formatGodownCompact(p.godown_summary)}
-                            </Typography>
-                          </TableCell>
-                        )}
+                        <TableCell align="center" sx={{ fontWeight: 600 }}>{p.total_colors}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs}` : '—'}
+                        </TableCell>
+                        <TableCell>{fts.length > 0 ? fts.join(', ') : '—'}</TableCell>
                         <TableCell>
-                          <Chip size="small" label={chip.label} color={chip.color} variant="outlined" />
+                          <Chip size="small" label={avail.label} color={avail.color} variant="outlined" />
                         </TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                           <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>

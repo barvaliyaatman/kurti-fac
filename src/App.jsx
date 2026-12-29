@@ -19,12 +19,14 @@ import {
 } from '@mui/material';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
 import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOutlined';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
+import DashboardPage from './features/dashboard/DashboardPage';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
 import ProgramDetail from './features/programs/ProgramDetail';
@@ -45,7 +47,7 @@ function getRoleBadgeLabel(role) {
 // Note: user, profile, and role are passed from AuthGate for read-only context.
 // UI visibility is NOT backend security; actual permissions are enforced by Supabase RLS.
 export default function App({ user, profile, role, onSignOut }) {
-  const [currentView, setCurrentView] = useState('list'); // 'new' | 'fabric-entry' | 'godown' | 'list' | 'detail' | 'edit' | 'issue-material' | 'return-material'
+  const [currentView, setCurrentView] = useState('dashboard'); // 'dashboard' | 'new' | 'fabric-entry' | 'godown' | 'list' | 'detail' | 'edit' | 'issue-material' | 'return-material'
   const [selectedProgramId, setSelectedProgramId] = useState(null);
   const [fabricDefaultProgramId, setFabricDefaultProgramId] = useState('');
   const [issuePreselect, setIssuePreselect] = useState(null);
@@ -69,6 +71,11 @@ export default function App({ user, profile, role, onSignOut }) {
     } finally {
       setIsSigningOut(false);
     }
+  };
+
+  const navigateToDashboard = () => {
+    setSelectedProgramId(null);
+    setCurrentView('dashboard');
   };
 
   const navigateToNew = () => {
@@ -119,8 +126,24 @@ export default function App({ user, profile, role, onSignOut }) {
     setCurrentView('return-material');
   };
 
-  // Strictly the 6 approved pages, identical on desktop sidebar and mobile bottom navigation.
+  const handleDashboardNavigate = (view) => {
+    if (view === 'list') navigateToList();
+    else if (view === 'godown') navigateToGodown();
+    else if (view === 'issue-material') navigateToIssueMaterial(null);
+    else if (view === 'return-material') navigateToReturnMaterial();
+    else if (view === 'new') navigateToNew();
+    else if (view === 'fabric-entry') navigateToFabricEntry('');
+  };
+
+  // Strictly the 7 approved navigation items, identical on desktop sidebar and mobile bottom navigation.
   const navItems = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <DashboardOutlinedIcon fontSize="small" />,
+      onClick: navigateToDashboard,
+      active: currentView === 'dashboard',
+    },
     ...(isAdmin
       ? [
         {
@@ -181,7 +204,8 @@ export default function App({ user, profile, role, onSignOut }) {
     currentView === 'detail' || currentView === 'edit' ? 'list' : currentView;
 
   const handleMobileNavChange = (_event, nextValue) => {
-    if (nextValue === 'new') navigateToNew();
+    if (nextValue === 'dashboard') navigateToDashboard();
+    else if (nextValue === 'new') navigateToNew();
     else if (nextValue === 'fabric-entry') navigateToFabricEntry('');
     else if (nextValue === 'godown') navigateToGodown();
     else if (nextValue === 'list') navigateToList();
@@ -221,7 +245,7 @@ export default function App({ user, profile, role, onSignOut }) {
           <Box
             component="button"
             type="button"
-            onClick={navigateToList}
+            onClick={navigateToDashboard}
             sx={{
               display: 'flex',
               alignItems: 'center',
@@ -371,16 +395,25 @@ export default function App({ user, profile, role, onSignOut }) {
             pb: { xs: 18, md: 6 },
           }}
         >
-          {(currentView === 'list' ||
+          {(currentView === 'dashboard' ||
             (!isAdmin && (currentView === 'new' || currentView === 'edit' || currentView === 'fabric-entry')) ||
             (!canViewFabric &&
               (currentView === 'godown' ||
                 currentView === 'issue-material' ||
                 currentView === 'return-material'))) && (
+            <DashboardPage
+              role={role}
+              refreshKey={programsVersion + stockVersion}
+              onNavigate={handleDashboardNavigate}
+              onSelectDesign={navigateToDetail}
+            />
+          )}
+
+          {currentView === 'list' && (
             <ProgramList
               role={role}
               canManagePrograms={isAdmin}
-              refreshKey={programsVersion}
+              refreshKey={programsVersion + stockVersion}
               onSelectProgram={navigateToDetail}
               onNewProgram={isAdmin ? navigateToNew : undefined}
               onEditProgram={isAdmin ? navigateToEdit : undefined}
@@ -425,6 +458,10 @@ export default function App({ user, profile, role, onSignOut }) {
               onAddFabric={isAdmin ? (progId) => navigateToFabricEntry(progId) : undefined}
               onOpenIssueMaterial={canViewFabric ? navigateToIssueMaterial : undefined}
               onDeleted={bumpProgramsVersion}
+              onDataChanged={() => {
+                bumpProgramsVersion();
+                bumpStockVersion();
+              }}
               showCrossPageShortcuts={false}
             />
           )}
@@ -445,6 +482,7 @@ export default function App({ user, profile, role, onSignOut }) {
               refreshKey={stockVersion + programsVersion}
               onStockChanged={bumpStockVersion}
               onOpenIssueMaterial={navigateToIssueMaterial}
+              onSelectDesign={navigateToDetail}
               showLegacyGodownUi={false}
             />
           )}

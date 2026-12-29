@@ -142,6 +142,7 @@
 - [x] Audited operational stock reset executed on live `bavjqbckftydjpxsemdt` (`STOCK_RESET_ADJUSTMENT` transaction `0d73e4d6-c9ce-4feb-998f-11556e9b7c0c`, `2026-12-28T16:33:26.000792+00:00`, all 5 `stock_balances` = `0.000 m / 0 PCS`, zero rows deleted).
 - [x] Dynamic reset cutoff service (`src/services/workflowCutoffService.js`) and active-history filtering wired across `GodownScreen`, `IssueMaterialPage`, `ReturnMaterialPage`, `DashboardPage`, `CuttingPage`, and `CuttingCompletePage`.
 - [x] Four standalone pages + Dashboard implemented and wired in `src/App.jsx` (`Dashboard`, `Issue Material`, `Return Material`, `Cutting`, `Cutting Complete`).
+- [x] Main Fabric & Direct Issue migration `supabase/migrations/20261229091500_phase2_main_fabric_direct_issue.sql` created and **applied live** on `bavjqbckftydjpxsemdt` (`22/22` migrations synchronized).
 - [x] Design-level `Cutting` & `Cutting Complete` forward-only migration `supabase/migrations/20261228221000_phase2_cutting_workflow_and_cutoff.sql` created and **applied live** on `bavjqbckftydjpxsemdt` (`21/21` migrations synchronized).
 - [x] Navigation restricted to the **11 approved items** (`Dashboard`, `Job Card / Design`, `Fabric Entry`, `Godown`, `Design Register`, `Issue Material`, `Return Material`, `Cutting`, `Cutting Complete`, `Settings`, `History / Recycle Bin`). Unnecessary nav items and duplicate shortcuts are **hidden only** (all components/services preserved on disk).
 - [x] Unit & static SQL/UI tests (`tests/phase2-workflow-tests.js`) + related suites + `npm run build` passing.
