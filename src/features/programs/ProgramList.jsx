@@ -28,14 +28,20 @@ import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { InputAdornment } from '@mui/material';
+import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
+import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
+import TableRowsOutlinedIcon from '@mui/icons-material/TableRowsOutlined';
+import { ToggleButton, ToggleButtonGroup } from '@mui/material';
 import {
   ERP_TONES,
   EmptyState,
   LoadingState,
+  MetricTile,
   PageHeader,
   SectionCard,
   StatusPill,
 } from '../../components/ErpUi.jsx';
+import defaultCuttingService from '../../services/cuttingService.js';
 import defaultColorService from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService from '../../services/godownService.js';
@@ -103,6 +109,7 @@ export default function ProgramList({
   colorService = defaultColorService,
   fabricService = defaultFabricService,
   godownService = defaultGodownService,
+  cuttingService = defaultCuttingService,
   refreshKey = 0,
   showNewButton = true,
   showRecycleBinButton = true,
@@ -113,6 +120,7 @@ export default function ProgramList({
   const [programColors, setProgramColors] = useState([]);
   const [godownRows, setGodownRows] = useState([]);
   const [receipts, setReceipts] = useState([]);
+  const [cuttingStatuses, setCuttingStatuses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -120,6 +128,8 @@ export default function ProgramList({
   const [exactProgramCode, setExactProgramCode] = useState('');
   const [partyName, setPartyName] = useState('');
   const [status, setStatus] = useState('ALL');
+  const [cuttingFilter, setCuttingFilter] = useState('ALL'); // 'ALL' | 'SENT' | 'NOT_SENT'
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
   // Admin-only soft-delete & Recycle Bin
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -132,11 +142,14 @@ export default function ProgramList({
   const loadPrograms = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [progRes, colRes, stockRes, rcptRes] = await Promise.all([
+    const [progRes, colRes, stockRes, rcptRes, cutRes] = await Promise.all([
       service.listPrograms(),
       colorService.listAllProgramColors(),
       canViewGodown ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
       canViewGodown ? fabricService.listFabricReceipts({ status: 'ASSIGNED' }) : Promise.resolve({ data: [], error: null }),
+      typeof cuttingService?.listCuttingStatuses === 'function'
+        ? cuttingService.listCuttingStatuses()
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     if (progRes.error) {
@@ -148,8 +161,9 @@ export default function ProgramList({
     setProgramColors(colRes?.error ? [] : (colRes?.data || []));
     setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
     setReceipts(rcptRes?.error ? [] : (rcptRes?.data || []));
+    setCuttingStatuses(cutRes?.error ? [] : (cutRes?.data || []));
     setLoading(false);
-  }, [service, colorService, fabricService, godownService, canViewGodown]);
+  }, [service, colorService, fabricService, godownService, cuttingService, canViewGodown]);
 
   const loadRecycleBin = useCallback(async () => {
     if (!canManagePrograms) return;
@@ -204,16 +218,46 @@ export default function ProgramList({
     [godownRows, receipts]
   );
 
+  const cuttingByProgramId = useMemo(() => {
+    const map = new Map();
+    for (const cs of cuttingStatuses || []) {
+      if (cs?.program_id) {
+        map.set(cs.program_id, Boolean(cs.is_sent || cs.cutting_status === 'SENT'));
+      }
+    }
+    return map;
+  }, [cuttingStatuses]);
+
+  const registerStats = useMemo(() => {
+    let totalColors = 0;
+    let fabricReady = 0;
+    let sentCutting = 0;
+    for (const p of summarizedPrograms) {
+      totalColors += Number(p.total_colors || 0);
+      if (Number(p.received_colors || 0) > 0) fabricReady += 1;
+      if (cuttingByProgramId.get(p.id)) sentCutting += 1;
+    }
+    return {
+      totalDesigns: summarizedPrograms.length,
+      totalColors,
+      fabricReady,
+      sentCutting,
+    };
+  }, [summarizedPrograms, cuttingByProgramId]);
+
   const filtered = useMemo(() => {
     const qCode = exactProgramCode.trim().toLowerCase();
     const qParty = partyName.trim().toLowerCase();
     return summarizedPrograms.filter((p) => {
       if (status !== 'ALL' && p.status !== status) return false;
+      const isSent = Boolean(cuttingByProgramId.get(p.id));
+      if (cuttingFilter === 'SENT' && !isSent) return false;
+      if (cuttingFilter === 'NOT_SENT' && isSent) return false;
       if (qCode && !(p.program_code || '').toLowerCase().includes(qCode)) return false;
       if (qParty && !(p.party_name || '').toLowerCase().includes(qParty)) return false;
       return true;
     });
-  }, [summarizedPrograms, exactProgramCode, partyName, status]);
+  }, [summarizedPrograms, exactProgramCode, partyName, status, cuttingFilter, cuttingByProgramId]);
 
 function availabilityTone(color) {
   if (color === 'success') return 'green';
@@ -222,7 +266,7 @@ function availabilityTone(color) {
   return 'neutral';
 }
 
-  const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL');
+  const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL' || cuttingFilter !== 'ALL');
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
@@ -351,10 +395,31 @@ function availabilityTone(color) {
         </Alert>
       )}
 
+      {/* Compact Summary Strip */}
+      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricTile label="Total Designs" value={registerStats.totalDesigns} tone="blue" />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricTile label="Total Colors" value={registerStats.totalColors} tone="lavender" />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricTile label="Fabric Received" value={registerStats.fabricReady} tone="green" />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <MetricTile
+            label="Sent to Cutting"
+            value={registerStats.sentCutting}
+            tone="amber"
+            onClick={() => setCuttingFilter((prev) => (prev === 'SENT' ? 'ALL' : 'SENT'))}
+          />
+        </Grid>
+      </Grid>
+
       {/* Search & Filter Bar */}
       <SectionCard sx={{ mb: 2.5 }} contentSx={{ p: { xs: 1.75, sm: 2 }, '&:last-child': { pb: { xs: 1.75, sm: 2 } } }}>
         <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
-          <Grid size={{ xs: 6, sm: 4 }}>
+          <Grid size={{ xs: 6, sm: 3 }}>
             <TextField
               id="program-search-exact"
               label="Search Design No."
@@ -376,7 +441,7 @@ function availabilityTone(color) {
             />
           </Grid>
 
-          <Grid size={{ xs: 6, sm: 4 }}>
+          <Grid size={{ xs: 6, sm: 3 }}>
             <TextField
               id="program-filter-party"
               label="Party Name"
@@ -388,7 +453,7 @@ function availabilityTone(color) {
             />
           </Grid>
 
-          <Grid size={{ xs: hasFilters ? 8 : 12, sm: hasFilters ? 3 : 4 }}>
+          <Grid size={{ xs: 6, sm: 2 }}>
             <TextField
               id="program-filter-status"
               label="Status"
@@ -405,23 +470,58 @@ function availabilityTone(color) {
             </TextField>
           </Grid>
 
-          {hasFilters && (
-            <Grid size={{ xs: 4, sm: 1 }}>
-              <Button
+          <Grid size={{ xs: 6, sm: 2 }}>
+            <TextField
+              id="program-filter-cutting"
+              label="Cutting"
+              select
+              size="small"
+              fullWidth
+              value={cuttingFilter}
+              onChange={(e) => setCuttingFilter(e.target.value)}
+              sx={FIELD_SX}
+            >
+              <MenuItem value="ALL">All</MenuItem>
+              <MenuItem value="SENT">Sent to Cutting</MenuItem>
+              <MenuItem value="NOT_SENT">Not Sent</MenuItem>
+            </TextField>
+          </Grid>
+
+          <Grid size={{ xs: 12, sm: 2 }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: { xs: 'space-between', sm: 'flex-end' }, alignItems: 'center' }}>
+              <ToggleButtonGroup
+                exclusive
                 size="small"
-                variant="outlined"
-                color="inherit"
-                onClick={() => {
-                  setExactProgramCode('');
-                  setPartyName('');
-                  setStatus('ALL');
-                }}
-                sx={{ minHeight: 36, width: '100%' }}
+                value={viewMode}
+                onChange={(_e, next) => next && setViewMode(next)}
+                aria-label="View layout"
+                sx={{ display: { xs: 'none', md: 'inline-flex' } }}
               >
-                Clear
-              </Button>
-            </Grid>
-          )}
+                <ToggleButton value="cards" aria-label="Card grid view" sx={{ px: 1 }}>
+                  <GridViewOutlinedIcon fontSize="small" />
+                </ToggleButton>
+                <ToggleButton value="table" aria-label="Table view" sx={{ px: 1 }}>
+                  <TableRowsOutlinedIcon fontSize="small" />
+                </ToggleButton>
+              </ToggleButtonGroup>
+              {hasFilters && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => {
+                    setExactProgramCode('');
+                    setPartyName('');
+                    setStatus('ALL');
+                    setCuttingFilter('ALL');
+                  }}
+                  sx={{ minHeight: 34 }}
+                >
+                  Clear
+                </Button>
+              )}
+            </Stack>
+          </Grid>
         </Grid>
       </SectionCard>
 
@@ -450,98 +550,143 @@ function availabilityTone(color) {
         />
       ) : filtered.length > 0 ? (
         <>
-          {/* Mobile compact cards */}
-          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
+          {/* Responsive Card Grid (always on mobile; default on desktop) */}
+          <Grid
+            container
+            spacing={2}
+            sx={{ display: { xs: 'flex', md: viewMode === 'cards' ? 'flex' : 'none' } }}
+          >
             {filtered.map((p) => {
               const avail = getFabricAvailabilityStatus(p);
               const tone = availabilityTone(avail.color);
+              const isSent = Boolean(cuttingByProgramId.get(p.id));
               const fts = fabricTypesByProgram.get(p.id) || [];
               return (
-                <Card
-                  key={p.id}
-                  onClick={() => onSelectProgram?.(p.id)}
-                  sx={{
-                    cursor: 'pointer',
-                    borderLeft: `4px solid ${ERP_TONES[tone].accent}`,
-                    '&:hover': { borderColor: '#cbd5e1' },
-                  }}
-                >
-                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                          Design {p.program_code}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                          {p.party_name || 'No Party'} · {p.program_date || '—'}
-                          {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
-                        </Typography>
-                      </Box>
-                      <StatusPill label={avail.label} tone={tone} />
-                    </Stack>
+                <Grid key={p.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+                  <Card
+                    onClick={() => onSelectProgram?.(p.id)}
+                    sx={{
+                      height: '100%',
+                      cursor: 'pointer',
+                      borderLeft: `4px solid ${ERP_TONES[tone].accent}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      transition: 'border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease',
+                      '&:hover': {
+                        borderColor: '#cbd5e1',
+                        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.06)',
+                        transform: 'translateY(-1px)',
+                      },
+                    }}
+                  >
+                    <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1 }}>
+                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>
+                            Design {p.program_code}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                            {p.party_name || 'No Party'} · {p.program_date || '—'}
+                          </Typography>
+                        </Box>
+                        <StatusPill label={avail.label} tone={tone} />
+                      </Stack>
 
-                    <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap', rowGap: 0.5 }}>
-                      <StatusPill label={`${p.total_colors} Colors`} tone="lavender" variant="outlined" />
-                      {p.total_pcs !== null && p.total_pcs !== undefined && (
-                        <StatusPill label={`${p.total_pcs} PCS`} tone="blue" variant="outlined" />
-                      )}
-                      {fts.map((ft) => (
-                        <Chip key={ft} size="small" label={ft} sx={{ height: 22, backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }} />
-                      ))}
-                    </Stack>
+                      <Grid container spacing={1}>
+                        <Grid size={{ xs: 4 }}>
+                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#1e40af', fontWeight: 600, fontSize: '0.68rem' }}>Total PCS</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1d4ed8', fontVariantNumeric: 'tabular-nums' }}>
+                              {p.total_pcs !== null && p.total_pcs !== undefined ? p.total_pcs : '—'}
+                            </Typography>
+                          </Box>
+                        </Grid>
+                        <Grid size={{ xs: 4 }}>
+                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#5b21b6', fontWeight: 600, fontSize: '0.68rem' }}>Colors</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#6d28d9' }}>
+                              {p.total_colors}
+                            </Typography>
+                          </Box>
+                        </Grid>
+                        <Grid size={{ xs: 4 }}>
+                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#475569', fontWeight: 600, fontSize: '0.68rem' }}>Length</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>
+                              {p.length_type ? (p.length_type === 'SHORT' ? 'Short' : 'Long') : '—'}
+                            </Typography>
+                          </Box>
+                        </Grid>
+                      </Grid>
 
-                    <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
-                        startIcon={<VisibilityOutlinedIcon fontSize="small" />}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectProgram?.(p.id);
-                        }}
-                        sx={{ flex: 1, minHeight: 34 }}
-                      >
-                        Details
-                      </Button>
-                      {canManagePrograms && typeof onEditProgram === 'function' && (
+                      <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.5, alignItems: 'center' }}>
+                        <StatusPill
+                          icon={<ContentCutOutlinedIcon sx={{ fontSize: 13 }} />}
+                          label={isSent ? 'Sent to Cutting' : 'Not Sent'}
+                          tone={isSent ? 'green' : 'neutral'}
+                          variant={isSent ? 'soft' : 'outlined'}
+                        />
+                        {fts.map((ft) => (
+                          <Chip
+                            key={ft}
+                            size="small"
+                            label={ft}
+                            sx={{ height: 22, backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }}
+                          />
+                        ))}
+                      </Stack>
+
+                      <Stack direction="row" spacing={0.75} sx={{ mt: 'auto', pt: 0.5 }}>
                         <Button
                           size="small"
-                          variant="outlined"
-                          startIcon={<EditOutlinedIcon fontSize="small" />}
+                          variant="contained"
+                          startIcon={<VisibilityOutlinedIcon fontSize="small" />}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onEditProgram(p.id);
+                            onSelectProgram?.(p.id);
                           }}
-                          sx={{ minHeight: 34 }}
+                          sx={{ flex: 1, minHeight: 34 }}
                         >
-                          Edit
+                          Design Details
                         </Button>
-                      )}
-                      {canManagePrograms && (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color="error"
-                          startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteTarget(p);
-                          }}
-                          sx={{ minHeight: 34 }}
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </Stack>
-                  </CardContent>
-                </Card>
+                        {canManagePrograms && typeof onEditProgram === 'function' && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditProgram(p.id);
+                            }}
+                            sx={{ minHeight: 34, px: 1.25 }}
+                          >
+                            <EditOutlinedIcon fontSize="small" />
+                          </Button>
+                        )}
+                        {canManagePrograms && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(p);
+                            }}
+                            sx={{ minHeight: 34, px: 1.25 }}
+                          >
+                            <DeleteOutlineOutlinedIcon fontSize="small" />
+                          </Button>
+                        )}
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Grid>
               );
             })}
-          </Stack>
+          </Grid>
 
-          {/* Desktop professional table */}
-          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+          {/* Desktop professional table (when toggled to table view) */}
+          <Card sx={{ display: { xs: 'none', md: viewMode === 'table' ? 'block' : 'none' }, overflow: 'hidden' }}>
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -552,7 +697,7 @@ function availabilityTone(color) {
                     <TableCell>Length</TableCell>
                     <TableCell align="center">Colors</TableCell>
                     <TableCell align="right">Total PCS</TableCell>
-                    <TableCell>Fabric Types</TableCell>
+                    <TableCell>Cutting Status</TableCell>
                     <TableCell>Fabric Status</TableCell>
                     <TableCell align="right">Actions</TableCell>
                   </TableRow>
@@ -561,7 +706,7 @@ function availabilityTone(color) {
                   {filtered.map((p) => {
                     const avail = getFabricAvailabilityStatus(p);
                     const tone = availabilityTone(avail.color);
-                    const fts = fabricTypesByProgram.get(p.id) || [];
+                    const isSent = Boolean(cuttingByProgramId.get(p.id));
                     return (
                       <TableRow
                         key={p.id}
@@ -584,13 +729,11 @@ function availabilityTone(color) {
                           {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs}` : '—'}
                         </TableCell>
                         <TableCell>
-                          {fts.length > 0 ? (
-                            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
-                              {fts.map((ft) => (
-                                <Chip key={ft} size="small" label={ft} sx={{ height: 22, backgroundColor: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe' }} />
-                              ))}
-                            </Stack>
-                          ) : '—'}
+                          <StatusPill
+                            label={isSent ? 'Sent to Cutting' : 'Not Sent'}
+                            tone={isSent ? 'green' : 'neutral'}
+                            variant={isSent ? 'soft' : 'outlined'}
+                          />
                         </TableCell>
                         <TableCell>
                           <StatusPill label={avail.label} tone={tone} />

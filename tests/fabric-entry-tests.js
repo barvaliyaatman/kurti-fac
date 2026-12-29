@@ -7,10 +7,12 @@ import {
   formatRollMetersExpression,
   getPendingStockSummary,
   groupReceiptsByProgram,
+  hasIssuedStockForReceipt,
   normalizeReceiptRow,
   parseRollMetersInput,
   sumRollMeters,
   validateAssignReceiptInput,
+  validateEditFabricReceiptInput,
   validateFabricBillInput,
   validateFabricReceiptLine,
   validateQuickProgramInput,
@@ -367,4 +369,82 @@ console.log('Running Phase 2 Task 1 — Fabric Entry & Pending Stock tests...\n'
   console.log('PASS 7: Single text-input roll meter parser (space/comma/decimal/invalid) & 4-record RPC verified');
 }
 
-console.log('\nALL 7/7 FABRIC ENTRY & PENDING STOCK TESTS PASSED!\n');
+// 8. Safe Fabric Entry Edit & Delete validation, issued guard, RPCs & local draft migration
+{
+  const invalidEdit = validateEditFabricReceiptInput({
+    receiptId: 'r1',
+    supplierName: '',
+    billNumber: '526',
+    receiptDate: '2026-12-29',
+    programId: 'p1',
+    programColorId: '',
+    fabricType: 'Roman',
+    rollMeters: ['0'],
+  });
+  assert.equal(invalidEdit.valid, false);
+  assert.ok(invalidEdit.errors.supplierName);
+  assert.ok(invalidEdit.errors.programColorId);
+  assert.ok(invalidEdit.errors.rollMeters);
+
+  const validEdit = validateEditFabricReceiptInput({
+    receiptId: 'r1',
+    supplierName: 'Zeel',
+    billNumber: '526',
+    billDate: '2026-12-28',
+    receiptDate: '2026-12-29',
+    programId: 'p1',
+    programColorId: 'c1',
+    colorName: 'Red',
+    fabricType: 'Roman',
+    rollMeters: ['90.5', '100', '50.25'],
+  });
+  assert.equal(validEdit.valid, true);
+  assert.equal(validEdit.sanitized.totalMeters, 240.75);
+
+  const issued = hasIssuedStockForReceipt(
+    { status: 'ASSIGNED', program_id: 'p1', program_color_id: 'c1', fabric_type: 'Roman' },
+    [{ program_id: 'p1', program_color_id: 'c1', fabric_type: 'roman' }]
+  );
+  assert.equal(issued, true);
+  assert.equal(
+    hasIssuedStockForReceipt(
+      { status: 'ASSIGNED', program_id: 'p1', program_color_id: 'c1', fabric_type: 'Mal Chanderi' },
+      [{ program_id: 'p1', program_color_id: 'c1', fabric_type: 'Roman' }]
+    ),
+    false
+  );
+
+  // RPC delegation + PGRST202 clear message before draft migration is applied
+  const svcPending = createFabricService({
+    client: {
+      rpc: async (name) => ({ data: null, error: { code: 'PGRST202', message: `Could not find ${name}` } }),
+    },
+  });
+  const editPend = await svcPending.editFabricReceipt({
+    receiptId: 'r1', supplierName: 'Zeel', billNumber: '526', receiptDate: '2026-12-29',
+    programId: 'p1', programColorId: 'c1', fabricType: 'Roman', rollMeters: ['80'],
+  });
+  assert.equal(editPend.success, false);
+  assert.equal(editPend.code, 'MIGRATION_PENDING');
+
+  const delPend = await svcPending.deleteFabricReceipt({ receiptId: 'r1' });
+  assert.equal(delPend.success, false);
+  assert.equal(delPend.code, 'MIGRATION_PENDING');
+
+  const editDeleteSql = fs.readFileSync('supabase/migrations/20261229224000_phase2_fabric_receipt_edit_delete.sql', 'utf8');
+  const editDeleteSqlNoComments = editDeleteSql.replace(/--.*/g, '');
+  assert.match(editDeleteSql, /CREATE OR REPLACE FUNCTION public\.rpc_edit_fabric_receipt/);
+  assert.match(editDeleteSql, /CREATE OR REPLACE FUNCTION public\.rpc_delete_fabric_receipt/);
+  assert.match(editDeleteSql, /RECEIPT_EDIT_REVERSAL/);
+  assert.match(editDeleteSql, /RECEIPT_EDIT_REPOST/);
+  assert.match(editDeleteSql, /RECEIPT_DELETE_REVERSAL/);
+  assert.match(editDeleteSql, /neck_dupatta_issues/);
+  assert.match(editDeleteSql, /SET search_path = ''/);
+  assert.doesNotMatch(
+    editDeleteSqlNoComments,
+    /DROP TABLE|TRUNCATE TABLE|DELETE FROM public\.stock_ledger\b|DELETE FROM public\.audit_logs\b|DELETE FROM public\.fabric_receipts\b/i
+  );
+  console.log('PASS 8: Fabric Entry Edit/Delete validation, issued guard, RPCs & safe draft SQL verified');
+}
+
+console.log('\nALL 8/8 FABRIC ENTRY & PENDING STOCK TESTS PASSED!\n');

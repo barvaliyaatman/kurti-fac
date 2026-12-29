@@ -23,6 +23,8 @@ import {
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
@@ -39,7 +41,7 @@ import {
   SectionCard,
   StatusPill,
 } from '../../components/ErpUi.jsx';
-import { filterBills } from '../../services/fabricService.js';
+import { filterBills, hasIssuedStockForReceipt } from '../../services/fabricService.js';
 import { formatDisplayDate } from '../../services/godownService.js';
 
 function formatMeters(val) {
@@ -63,6 +65,9 @@ export default function BillHistoryPanel({
   onBackToHistory,
   onRefresh,
   onAddMoreFabric,
+  onEditEntry,
+  onDeleteEntry,
+  issues = [],
   isAdmin = false,
 }) {
   const [search, setSearch] = useState('');
@@ -292,6 +297,75 @@ export default function BillHistoryPanel({
                                 </Stack>
                               </Collapse>
                             </Box>
+
+                            {isAdmin && Array.isArray(fg.receipts) && fg.receipts.length > 0 && (
+                              <Box
+                                sx={{
+                                  pt: 1,
+                                  borderTop: '1px solid #f1f5f9',
+                                }}
+                              >
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.75 }}>
+                                  Individual Entries ({fg.receipts.length})
+                                </Typography>
+                                <Stack spacing={0.75}>
+                                  {fg.receipts.map((entry, ei) => {
+                                    const entryIssued = hasIssuedStockForReceipt(entry, issues);
+                                    const entryRolls = Array.isArray(entry.roll_meters) && entry.roll_meters.length > 0
+                                      ? entry.roll_meters.length
+                                      : 1;
+                                    return (
+                                      <Stack
+                                        key={entry.id || `${rollKey}-e-${ei}`}
+                                        direction={{ xs: 'column', sm: 'row' }}
+                                        spacing={0.75}
+                                        sx={{
+                                          px: 1.25,
+                                          py: 0.75,
+                                          borderRadius: '8px',
+                                          backgroundColor: '#f8fafc',
+                                          border: '1px solid #e2e8f0',
+                                          justifyContent: 'space-between',
+                                          alignItems: { xs: 'stretch', sm: 'center' },
+                                        }}
+                                      >
+                                        <Box sx={{ minWidth: 0 }}>
+                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', display: 'block' }}>
+                                            Entry {ei + 1}: {formatMeters(entry.meter_qty)} ({entryRolls} {entryRolls === 1 ? 'roll' : 'rolls'})
+                                          </Typography>
+                                          <Typography variant="caption" color="text.secondary">
+                                            {formatDisplayDate(entry.receipt_date)}
+                                            {entryIssued ? ' · Issued (locked)' : ''}
+                                          </Typography>
+                                        </Box>
+
+                                        <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0 }}>
+                                          <Button
+                                            size="small"
+                                            variant="outlined"
+                                            startIcon={<EditOutlinedIcon sx={{ fontSize: 14 }} />}
+                                            onClick={() => onEditEntry?.(entry, entryIssued)}
+                                            sx={{ minHeight: 28, px: 1.25, fontSize: '0.74rem' }}
+                                          >
+                                            Edit
+                                          </Button>
+                                          <Button
+                                            size="small"
+                                            variant="outlined"
+                                            color="error"
+                                            startIcon={<DeleteOutlineOutlinedIcon sx={{ fontSize: 14 }} />}
+                                            onClick={() => onDeleteEntry?.(entry, entryIssued)}
+                                            sx={{ minHeight: 28, px: 1.25, fontSize: '0.74rem' }}
+                                          >
+                                            Delete
+                                          </Button>
+                                        </Stack>
+                                      </Stack>
+                                    );
+                                  })}
+                                </Stack>
+                              </Box>
+                            )}
                           </Box>
                         </Grid>
                       );

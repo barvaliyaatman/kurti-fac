@@ -52,6 +52,7 @@ export const FABRIC_RECEIPT_SELECT_V2 = `
   status,
   assigned_at,
   assigned_by,
+  deleted_at,
   created_by,
   created_at,
   updated_at,
@@ -719,7 +720,7 @@ export function groupReceiptsByBill(receipts = [], godownRows = [], programColor
 
   const billMap = new Map();
   for (const r of receipts || []) {
-    if (!r) continue;
+    if (!r || r.deleted_at) continue;
     const sup = (r.supplier_name || '').trim();
     const billNo = (r.bill_number || '').trim();
     const billKey = `${sup.toLowerCase()}::${billNo.toLowerCase()}`;
@@ -790,9 +791,11 @@ export function groupReceiptsByBill(receipts = [], godownRows = [], programColor
         total_received_meters: 0,
         available_meters: availKey ? (availByBucket.get(availKey) ?? 0) : 0,
         rolls: [],
+        receipts: [],
       });
     }
     const fg = color.fabricsMap.get(fKey);
+    fg.receipts.push(r);
     for (const m of rolls) {
       const q = Number(typeof m === 'object' && m !== null ? m.meter_qty : m);
       if (!Number.isFinite(q) || q <= 0) continue;
@@ -870,6 +873,93 @@ export function getPendingStockSummary(receipts) {
  * Creates the Supabase-backed Fabric Entry & Pending Stock service.
  * Strictly zero SQLite usage; relies on RLS and Admin-only SECURITY DEFINER RPCs.
  */
+/**
+ * Pure helper: validates an Edit Fabric Entry form payload.
+ */
+export function validateEditFabricReceiptInput({
+  receiptId,
+  supplierName = '',
+  billNumber = '',
+  billDate = '',
+  receiptDate = '',
+  programId = '',
+  programColorId = '',
+  colorName = '',
+  fabricType = '',
+  rollMeters = [],
+} = {}) {
+  const errors = {};
+  if (!receiptId) errors.form = 'Receipt ID is required.';
+  if (!String(supplierName || '').trim()) errors.supplierName = 'Supplier name is required.';
+  if (!String(billNumber || '').trim()) errors.billNumber = 'Bill number is required.';
+  if (billDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(billDate).trim())) {
+    errors.billDate = 'Enter a valid Bill Date (YYYY-MM-DD).';
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(receiptDate || '').trim())) {
+    errors.receiptDate = 'Enter a valid Received Date (YYYY-MM-DD).';
+  }
+  if (!String(fabricType || '').trim()) errors.fabricType = 'Fabric type is required.';
+
+  if (programId) {
+    if (!programColorId) errors.programColorId = 'Select a Color for the chosen Design.';
+  } else if (!String(colorName || '').trim()) {
+    errors.colorName = 'Color name is required for Pending Stock.';
+  }
+
+  const parsedRolls = [];
+  if (!Array.isArray(rollMeters) || rollMeters.length === 0) {
+    errors.rollMeters = 'Add at least one roll meter entry.';
+  } else {
+    for (let i = 0; i < rollMeters.length; i += 1) {
+      const raw = String(rollMeters[i] ?? '').trim();
+      const num = Number(raw);
+      if (!raw || !POSITIVE_DECIMAL_REGEX.test(raw) || !Number.isFinite(num) || num <= 0) {
+        errors.rollMeters = `Roll ${i + 1} must be a valid positive number (> 0).`;
+        break;
+      }
+      parsedRolls.push(Number(num.toFixed(3)));
+    }
+  }
+
+  const totalMeters = Number(parsedRolls.reduce((s, n) => s + n, 0).toFixed(3));
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    sanitized: Object.keys(errors).length === 0
+      ? {
+        receiptId,
+        supplierName: String(supplierName).trim(),
+        billNumber: String(billNumber).trim(),
+        billDate: String(billDate || '').trim() || null,
+        receiptDate: String(receiptDate).trim(),
+        programId: programId || null,
+        programColorId: programId ? (programColorId || null) : null,
+        colorName: String(colorName || '').trim(),
+        fabricType: String(fabricType).trim(),
+        rollMeters: parsedRolls,
+        totalMeters,
+      }
+      : null,
+  };
+}
+
+/**
+ * Checks whether a single fabric receipt bucket already has recorded issues.
+ */
+export function hasIssuedStockForReceipt(receipt, issues = []) {
+  if (!receipt || receipt.status !== 'ASSIGNED' || !receipt.program_id || !receipt.program_color_id) {
+    return false;
+  }
+  const fKey = (receipt.fabric_type || '').trim().toLowerCase();
+  return (issues || []).some(
+    (i) =>
+      i &&
+      i.program_id === receipt.program_id &&
+      i.program_color_id === receipt.program_color_id &&
+      (i.fabric_type || '').trim().toLowerCase() === fKey
+  );
+}
+
 export function createFabricService({ client = null, env = null } = {}) {
   function resolveClient() {
     if (client) return client;
@@ -963,6 +1053,7 @@ export function createFabricService({ client = null, env = null } = {}) {
       let query = supabase
         .from('fabric_receipts')
         .select(FABRIC_RECEIPT_SELECT_V2)
+        .is('deleted_at', null)
         .order('receipt_date', { ascending: false })
         .order('created_at', { ascending: false });
 
@@ -974,7 +1065,7 @@ export function createFabricService({ client = null, env = null } = {}) {
       }
 
       let { data, error } = await query;
-      if (error && isMissingBillDateColumn(error)) {
+      if (error && (isMissingBillDateColumn(error) || String(error?.message || '').toLowerCase().includes('deleted_at'))) {
         let fbQuery = supabase
           .from('fabric_receipts')
           .select(FABRIC_RECEIPT_SELECT)
@@ -1165,12 +1256,129 @@ export function createFabricService({ client = null, env = null } = {}) {
     }
   }
 
+  async function editFabricReceipt(input = {}) {
+    const validation = validateEditFabricReceiptInput(input);
+    if (!validation.valid) {
+      return {
+        success: false,
+        fieldErrors: validation.errors,
+        error: validation.errors.form || 'Please correct the highlighted fields.',
+        data: null,
+      };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyFabricError(err).message,
+        data: null,
+      };
+    }
+
+    try {
+      const s = validation.sanitized;
+      const { data, error } = await supabase.rpc('rpc_edit_fabric_receipt', {
+        p_receipt_id: s.receiptId,
+        p_supplier_name: s.supplierName,
+        p_bill_number: s.billNumber,
+        p_bill_date: s.billDate,
+        p_receipt_date: s.receiptDate,
+        p_program_id: s.programId,
+        p_program_color_id: s.programColorId,
+        p_color_no: input.colorNo ? String(input.colorNo).trim() : null,
+        p_color_name: s.colorName,
+        p_fabric_type: s.fabricType,
+        p_roll_meters: s.rollMeters,
+        p_remarks: input.remarks ? String(input.remarks).trim() : null,
+        p_reason: input.reason ? String(input.reason).trim() : null,
+      });
+
+      if (error) {
+        const lower = String(error?.message || '').toLowerCase();
+        if (error?.code === 'PGRST202' || lower.includes('rpc_edit_fabric_receipt')) {
+          return {
+            success: false,
+            code: 'MIGRATION_PENDING',
+            fieldErrors: {},
+            error:
+              'Fabric Entry Edit RPC is not yet applied on Supabase. Approve and apply draft migration 20261229224000_phase2_fabric_receipt_edit_delete.sql to enable live edits.',
+            data: null,
+          };
+        }
+        return {
+          success: false,
+          fieldErrors: {},
+          error: classifyFabricError(error).message,
+          data: null,
+        };
+      }
+
+      return {
+        success: true,
+        fieldErrors: {},
+        error: null,
+        data: normalizeReceiptRow(data),
+      };
+    } catch (err) {
+      return {
+        success: false,
+        fieldErrors: {},
+        error: classifyFabricError(err).message,
+        data: null,
+      };
+    }
+  }
+
+  async function deleteFabricReceipt({ receiptId, reason = '' } = {}) {
+    if (!receiptId) {
+      return { success: false, error: 'Fabric entry ID is required.', data: null };
+    }
+
+    let supabase;
+    try {
+      supabase = resolveClient();
+    } catch (err) {
+      return { success: false, error: classifyFabricError(err).message, data: null };
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('rpc_delete_fabric_receipt', {
+        p_receipt_id: receiptId,
+        p_reason: reason ? String(reason).trim() : null,
+      });
+
+      if (error) {
+        const lower = String(error?.message || '').toLowerCase();
+        if (error?.code === 'PGRST202' || lower.includes('rpc_delete_fabric_receipt')) {
+          return {
+            success: false,
+            code: 'MIGRATION_PENDING',
+            error:
+              'Fabric Entry Delete RPC is not yet applied on Supabase. Approve and apply draft migration 20261229224000_phase2_fabric_receipt_edit_delete.sql to enable live deletion.',
+            data: null,
+          };
+        }
+        return { success: false, error: classifyFabricError(error).message, data: null };
+      }
+
+      return { success: true, error: null, data };
+    } catch (err) {
+      return { success: false, error: classifyFabricError(err).message, data: null };
+    }
+  }
+
   return {
     listPrograms,
     createQuickProgram,
     listFabricReceipts,
     createFabricBillReceipts,
     assignPendingFabricReceipt,
+    editFabricReceipt,
+    deleteFabricReceipt,
   };
 }
 
@@ -1181,5 +1389,7 @@ export const createQuickProgram = defaultFabricService.createQuickProgram;
 export const listFabricReceipts = defaultFabricService.listFabricReceipts;
 export const createFabricBillReceipts = defaultFabricService.createFabricBillReceipts;
 export const assignPendingFabricReceipt = defaultFabricService.assignPendingFabricReceipt;
+export const editFabricReceipt = defaultFabricService.editFabricReceipt;
+export const deleteFabricReceipt = defaultFabricService.deleteFabricReceipt;
 
 export default defaultFabricService;

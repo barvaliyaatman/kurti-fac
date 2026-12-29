@@ -266,41 +266,52 @@ export default function ProgramColorManager({
         </Card>
       ) : enrichedColors.length > 0 ? (
         <>
-          {/* Mobile compact rows */}
-          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {enrichedColors.map((c) => {
+          {/* Color-wise Cards (responsive grid for both mobile and desktop) */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' },
+              gap: 1.5,
+            }}
+          >
+            {enrichedColors.map((c, idx) => {
               const isSelected = c.id === selectedColorId;
+              const accents = ['#2563eb', '#7c3aed', '#16a34a', '#db2777', '#d97706'];
+              const barColor = accents[idx % accents.length];
               return (
                 <Card
                   key={c.id}
                   sx={{
-                    borderLeft: '3px solid',
-                    borderLeftColor: isSelected ? 'primary.main' : 'divider',
+                    borderLeft: `4px solid ${isSelected ? '#2563eb' : barColor}`,
+                    backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                    borderColor: isSelected ? '#93c5fd' : '#e2e8f0',
+                    transition: 'border-color 140ms ease, box-shadow 140ms ease',
+                    '&:hover': { boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)' },
                   }}
                 >
-                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                  <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
                     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
                           {formatColorLabel(c)}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {c.receipt_count} receipt(s) · Created {formatDate(c.created_at)}
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.2 }}>
+                          {c.receipt_count} receipt(s) · {formatDate(c.created_at)}
                         </Typography>
                       </Box>
-                      <Typography variant="body2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                         {c.total_meters.toFixed(2)} m
                       </Typography>
                     </Stack>
 
-                    <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+                    <Stack direction="row" spacing={1} sx={{ mt: 1.25 }}>
                       <Button
                         size="small"
                         variant={isSelected ? 'contained' : 'outlined'}
                         color={isSelected ? 'primary' : 'inherit'}
                         startIcon={<HistoryOutlinedIcon fontSize="small" />}
                         onClick={() => setSelectedColorId(isSelected ? null : c.id)}
-                        sx={{ flex: 1, minHeight: 34, borderColor: 'divider' }}
+                        sx={{ flex: 1, minHeight: 32 }}
                       >
                         {isSelected ? 'Hide Receipts' : 'View Receipts'}
                       </Button>
@@ -310,7 +321,7 @@ export default function ProgramColorManager({
                           variant="outlined"
                           startIcon={<EditOutlinedIcon fontSize="small" />}
                           onClick={() => openEditDialog(c)}
-                          sx={{ minHeight: 34 }}
+                          sx={{ minHeight: 32 }}
                         >
                           Edit
                         </Button>
@@ -320,10 +331,10 @@ export default function ProgramColorManager({
                 </Card>
               );
             })}
-          </Stack>
+          </Box>
 
-          {/* Desktop compact table */}
-          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+          {/* Desktop detail table retained hidden when using card grid */}
+          <Card sx={{ display: 'none', overflow: 'hidden' }}>
             <TableContainer>
               <Table size="small">
                 <TableHead>

@@ -45,7 +45,10 @@ import defaultFabricService, {
   validateQuickProgramInput,
 } from '../../services/fabricService.js';
 import defaultGodownService from '../../services/godownService.js';
+import defaultNeckDupattaService from '../../services/neckDupattaService.js';
 import BillHistoryPanel from './BillHistoryPanel.jsx';
+import DeleteFabricReceiptDialog from './DeleteFabricReceiptDialog.jsx';
+import EditFabricReceiptDialog from './EditFabricReceiptDialog.jsx';
 
 const FIELD_SX = {
   '& .MuiInputLabel-root': {
@@ -94,6 +97,7 @@ export default function FabricEntryScreen({
   service = defaultFabricService,
   colorService = defaultColorService,
   godownService = defaultGodownService,
+  neckDupattaService = defaultNeckDupattaService,
   defaultProgramId = '',
   programsVersion = 0,
   onProgramsChanged,
@@ -106,6 +110,9 @@ export default function FabricEntryScreen({
   const [receipts, setReceipts] = useState([]);
   const [godownRows, setGodownRows] = useState([]);
   const [allProgramColors, setAllProgramColors] = useState([]);
+  const [issues, setIssues] = useState([]);
+  const [editTarget, setEditTarget] = useState(null); // { receipt, isIssued }
+  const [deleteTarget, setDeleteTarget] = useState(null); // { receipt, isIssued }
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [selectedBillKey, setSelectedBillKey] = useState(null);
@@ -192,10 +199,13 @@ export default function FabricEntryScreen({
     if (!isAdmin) return;
     setHistoryLoading(true);
     setHistoryError('');
-    const [rcptRes, stockRes, colRes] = await Promise.all([
+    const [rcptRes, stockRes, colRes, issueRes] = await Promise.all([
       service.listFabricReceipts({ status: 'ALL' }),
       godownService.listGodownStock(),
       colorService.listAllProgramColors(),
+      typeof neckDupattaService?.listIssues === 'function'
+        ? neckDupattaService.listIssues()
+        : Promise.resolve({ data: [], error: null }),
     ]);
     if (rcptRes.error) {
       setReceipts([]);
@@ -205,8 +215,9 @@ export default function FabricEntryScreen({
     }
     setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
     setAllProgramColors(colRes?.error ? [] : (colRes?.data || []));
+    setIssues(issueRes?.error ? [] : (issueRes?.data || []));
     setHistoryLoading(false);
-  }, [isAdmin, service, godownService, colorService]);
+  }, [isAdmin, service, godownService, colorService, neckDupattaService]);
 
   useEffect(() => {
     loadPrograms();
@@ -603,6 +614,9 @@ export default function FabricEntryScreen({
           onBackToHistory={() => setSelectedBillKey(null)}
           onRefresh={loadBillHistory}
           onAddMoreFabric={handleStartAddToExistingBill}
+          onEditEntry={(receipt, isIssued) => setEditTarget({ receipt, isIssued })}
+          onDeleteEntry={(receipt, isIssued) => setDeleteTarget({ receipt, isIssued })}
+          issues={issues}
           isAdmin={isAdmin}
         />
       ) : (
@@ -1136,6 +1150,41 @@ export default function FabricEntryScreen({
           </DialogActions>
         </Box>
       </Dialog>
+
+      {/* Safe Fabric Entry Edit & Delete Dialogs (Admin Only) */}
+      <EditFabricReceiptDialog
+        open={Boolean(editTarget)}
+        receipt={editTarget?.receipt || null}
+        isIssued={Boolean(editTarget?.isIssued)}
+        programs={programs}
+        allProgramColors={allProgramColors}
+        service={service}
+        onClose={() => setEditTarget(null)}
+        onSaved={async (updated) => {
+          setSuccessMsg(
+            `Updated Fabric Entry on Bill ${updated?.bill_number || editTarget?.receipt?.bill_number || ''}. Stock balances refreshed.`
+          );
+          await loadBillHistory();
+          onSaved?.(updated);
+          onProgramsChanged?.();
+        }}
+      />
+
+      <DeleteFabricReceiptDialog
+        open={Boolean(deleteTarget)}
+        receipt={deleteTarget?.receipt || null}
+        isIssued={Boolean(deleteTarget?.isIssued)}
+        service={service}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={async () => {
+          setSuccessMsg(
+            `Deleted single Fabric Entry from Bill ${deleteTarget?.receipt?.bill_number || ''}. Remaining bill entries are unchanged.`
+          );
+          await loadBillHistory();
+          onSaved?.();
+          onProgramsChanged?.();
+        }}
+      />
     </Box>
   );
 }

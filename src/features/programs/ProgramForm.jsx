@@ -737,6 +737,30 @@ export default function ProgramForm({
             </CardContent>
           </Card>
 
+          {/* Pre-Save Review Summary */}
+          <Card sx={{ mb: 2, backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}>
+            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75 }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: '#334155' }}>
+                  Pre-Save Summary: <strong>{colors.length}</strong> {colors.length === 1 ? 'Color' : 'Colors'} · Total PCS:{' '}
+                  <Box component="span" sx={{ color: ERP_TONES.blue.value, fontWeight: 800 }}>
+                    {derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : 'Not entered'}
+                  </Box>
+                </Typography>
+                <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+                  {colors.filter((c) => (c.colorName || '').trim()).slice(0, 6).map((c) => (
+                    <Chip
+                      key={`sum-${c.tempKey}`}
+                      size="small"
+                      label={`${c.colorNo ? `#${c.colorNo} ` : ''}${c.colorName.trim()}${c.colorPcs ? ` (${c.colorPcs})` : ''}`}
+                      sx={{ height: 22, backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#334155' }}
+                    />
+                  ))}
+                </Stack>
+              </Stack>
+            </CardContent>
+          </Card>
+
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
               <Button
