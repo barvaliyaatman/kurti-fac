@@ -376,17 +376,17 @@ export default function ProgramForm({
         color="inherit"
         startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
         onClick={onCancel}
-        sx={{ mb: 2 }}
+        sx={{ mb: 1.25 }}
       >
         Back to Design Register
       </Button>
 
-      {/* Premium Wizard Header & Progress */}
-      <Card sx={{ mb: 2.5, overflow: 'hidden' }}>
+      {/* Compact Wizard Header & Progress */}
+      <Card sx={{ mb: 1.5, overflow: 'hidden' }}>
         <Box
           sx={{
-            px: { xs: 2.25, sm: 3 },
-            py: { xs: 2, sm: 2.5 },
+            px: { xs: 1.5, sm: 2.25 },
+            py: { xs: 1.25, sm: 1.5 },
             background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
             borderBottom: '1px solid #e2e8f0',
           }}
@@ -507,7 +507,7 @@ export default function ProgramForm({
           )}
 
           <Box component="form" onSubmit={handleStep1Submit} noValidate>
-            <Grid container spacing={2.25}>
+            <Grid container spacing={1.5}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField
                   id="design-form-code"
@@ -690,10 +690,10 @@ export default function ProgramForm({
             {step2Error && <Alert severity="error" role="alert">{step2Error}</Alert>}
 
             {/* Live Design Summary */}
-            <Grid container spacing={1.5}>
+            <Grid container spacing={1}>
               <Grid size={{ xs: 6, sm: 3 }}>
                 <MetricTile
-                  icon={<ColorLensOutlinedIcon sx={{ fontSize: 15 }} />}
+                  icon={<ColorLensOutlinedIcon sx={{ fontSize: 14 }} />}
                   label="Total Colors"
                   value={colors.length}
                   tone="lavender"
@@ -701,10 +701,9 @@ export default function ProgramForm({
               </Grid>
               <Grid size={{ xs: 6, sm: 3 }}>
                 <MetricTile
-                  icon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />}
+                  icon={<Inventory2OutlinedIcon sx={{ fontSize: 14 }} />}
                   label="Auto Total PCS"
                   value={derivedTotalPcs !== null ? `${derivedTotalPcs}` : '—'}
-                  sublabel="Sum of Color PCS"
                   tone="blue"
                 />
               </Grid>
@@ -763,7 +762,7 @@ export default function ProgramForm({
               </Button>
             </Stack>
 
-            <Grid container spacing={1.75}>
+            <Grid container spacing={1.25}>
               {colors.map((c, idx) => {
                 const err = colorErrors[idx] || {};
                 const barColor = COLOR_CARD_ACCENTS[idx % COLOR_CARD_ACCENTS.length];

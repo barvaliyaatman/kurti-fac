@@ -776,7 +776,7 @@ export default function GodownScreen({
       )}
 
       {/* 3 Clickable Summary Metrics */}
-      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+      <Grid container spacing={1} sx={{ mb: 1.5 }}>
         <Grid size={{ xs: 4 }}>
           <MetricTile
             label="Designs"
@@ -809,7 +809,7 @@ export default function GodownScreen({
       </Grid>
 
       {/* Search, Filters, Pending Stock & Unified History */}
-      <SectionCard sx={{ mb: 2.5 }} contentSx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+      <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.25, sm: 1.5 }, '&:last-child': { pb: { xs: 1.25, sm: 1.5 } } }}>
           <Stack spacing={1.5}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <TextField
@@ -1264,7 +1264,7 @@ export default function GodownScreen({
             </CardContent>
           </Card>
         ) : (
-          <Stack spacing={1.75}>
+          <Stack spacing={1}>
             {filteredDesigns.map((d) => {
               const isOpen = expandedDesigns.has(d.program_id);
               const badge = designStatusMeta(d.status);
@@ -1290,7 +1290,7 @@ export default function GodownScreen({
                       if (typeof onSelectDesign === 'function') onSelectDesign(d.program_id);
                       else toggleKey(setExpandedDesigns, d.program_id);
                     }}
-                    sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } }, cursor: 'pointer' }}
+                    sx={{ px: { xs: 1.35, sm: 1.75 }, py: { xs: 1.1, sm: 1.25 }, '&:last-child': { pb: { xs: 1.1, sm: 1.25 } }, cursor: 'pointer' }}
                   >
                     <Stack
                       direction={{ xs: 'column', md: 'row' }}

@@ -36,6 +36,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import {
+  CompactPagination,
   ERP_TONES,
   EmptyState,
   LoadingState,
@@ -89,6 +90,8 @@ export default function UserManagementPage({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   // Create User dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -152,6 +155,15 @@ export default function UserManagementPage({
   const filtered = useMemo(
     () => filterUsers(users, { search, role: roleFilter, status: statusFilter }),
     [users, search, roleFilter, statusFilter]
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, roleFilter, statusFilter]);
+
+  const pagedUsers = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
   );
 
   if (!isAdmin) {
@@ -429,8 +441,8 @@ export default function UserManagementPage({
       ) : (
         <>
           {/* Mobile Cards */}
-          <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {filtered.map((u) => {
+          <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' } }}>
+            {pagedUsers.map((u) => {
               const isSelf = currentUserId && u.id === currentUserId;
               return (
                 <Card key={u.id} sx={{ borderLeft: `4px solid ${u.is_active ? ERP_TONES.green.accent : ERP_TONES.amber.accent}` }}>
@@ -495,6 +507,12 @@ export default function UserManagementPage({
                 </Card>
               );
             })}
+            <CompactPagination
+              totalItems={filtered.length}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </Stack>
 
           {/* Desktop Table */}
@@ -511,7 +529,7 @@ export default function UserManagementPage({
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((u) => {
+                  {pagedUsers.map((u) => {
                     const isSelf = currentUserId && u.id === currentUserId;
                     return (
                       <TableRow key={u.id} hover>
@@ -582,6 +600,12 @@ export default function UserManagementPage({
                 </TableBody>
               </Table>
             </TableContainer>
+            <CompactPagination
+              totalItems={filtered.length}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </Card>
         </>
       )}

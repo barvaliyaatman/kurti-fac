@@ -41,7 +41,7 @@ import ReturnMaterialPage from './features/neck-dupatta/ReturnMaterialPage';
 import SettingsPage from './features/settings/SettingsPage';
 import UserManagementPage from './features/users/UserManagementPage';
 
-const SIDEBAR_WIDTH = 236;
+const SIDEBAR_WIDTH = 216;
 
 function getRoleBadgeMeta(role) {
   if (role === 'ADMIN') return { label: 'ADMIN', tone: 'blue' };
@@ -261,10 +261,10 @@ export default function App({ user, profile, role, onSignOut }) {
       >
         <Toolbar
           sx={{
-            minHeight: { xs: 56, md: 62 },
-            px: { xs: 2, sm: 3, md: 3.5 },
+            minHeight: { xs: 50, md: 54 },
+            px: { xs: 1.5, sm: 2.5, md: 3 },
             justifyContent: 'space-between',
-            gap: 2,
+            gap: 1.25,
           }}
         >
           <Box
@@ -397,8 +397,8 @@ export default function App({ user, profile, role, onSignOut }) {
             '& .MuiDrawer-paper': {
               width: SIDEBAR_WIDTH,
               boxSizing: 'border-box',
-              top: 62,
-              height: 'calc(100vh - 62px)',
+              top: 54,
+              height: 'calc(100vh - 54px)',
               borderRight: '1px solid #e2e8f0',
               backgroundColor: '#ffffff',
               display: 'flex',
@@ -568,9 +568,9 @@ export default function App({ user, profile, role, onSignOut }) {
           sx={{
             flex: 1,
             minWidth: 0,
-            px: { xs: 2, sm: 3, md: 3.5 },
-            py: { xs: 2.5, sm: 3.5 },
-            pb: { xs: 14, md: 6 },
+            px: { xs: 1.25, sm: 2.25, md: 2.75 },
+            py: { xs: 1.5, sm: 2.25 },
+            pb: { xs: 10.5, md: 4 },
           }}
         >
           {(currentView === 'dashboard' ||
@@ -720,7 +720,7 @@ export default function App({ user, profile, role, onSignOut }) {
           onChange={handleMobileNavChange}
           showLabels
           sx={{
-            height: 64,
+            height: 56,
             overflowX: 'auto',
             justifyContent: { xs: 'flex-start', sm: 'center' },
             backgroundColor: 'transparent',

@@ -588,7 +588,7 @@ export default function FabricEntryScreen({
       )}
 
       {/* Two Main Tabs: New Fabric Entry | Bill History */}
-      <Card variant="outlined" sx={{ mb: 2.5 }}>
+      <Card variant="outlined" sx={{ mb: 1.5 }}>
         <Tabs
           value={activeTab}
           onChange={(_e, next) => {
@@ -666,9 +666,9 @@ export default function FabricEntryScreen({
           title="Bill Details"
           subtitle="Supplier, Bill Number, Bill Date, and Received Date."
           headerTone="blue"
-          sx={{ mb: 2.5 }}
+          sx={{ mb: 1.5 }}
         >
-            <Grid container spacing={2}>
+            <Grid container spacing={1.5}>
               <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   id="fabric-supplier-name"
@@ -782,7 +782,7 @@ export default function FabricEntryScreen({
                   borderLeft: `4px solid ${isPending ? ERP_TONES.amber.accent : ERP_TONES.blue.accent}`,
                 }}
               >
-                <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
+                <CardContent sx={{ p: { xs: 1.25, sm: 1.75 }, '&:last-child': { pb: { xs: 1.25, sm: 1.75 } } }}>
                   <Stack
                     direction="row"
                     sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}

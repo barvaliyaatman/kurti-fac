@@ -166,55 +166,45 @@ export default function DashboardPage({
       {loading ? (
         <LoadingState label="Loading Dashboard..." />
       ) : (
-        <Stack spacing={2.5}>
-          {/* 1. Core Summary Metric Cards */}
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+        <Stack spacing={1.5}>
+          {/* 1. Core Summary Metric Cards — compact, uniform height */}
+          <Grid container spacing={1}>
+            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
               <MetricTile
-                icon={<StyleOutlinedIcon sx={{ fontSize: 16 }} />}
-                label="Total Designs"
+                label="Designs"
                 value={summary.totalDesigns}
-                sublabel="Active designs"
                 tone="blue"
                 onClick={() => onNavigate?.('list')}
               />
             </Grid>
-            <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
               <MetricTile
-                icon={<ColorLensOutlinedIcon sx={{ fontSize: 16 }} />}
-                label="Total Colors"
+                label="Colors"
                 value={summary.totalColors}
-                sublabel="Across all designs"
                 tone="lavender"
                 onClick={() => onNavigate?.('list')}
               />
             </Grid>
-            <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
               <MetricTile
-                icon={<WarehouseOutlinedIcon sx={{ fontSize: 16 }} />}
-                label="Godown Stock"
+                label="In Stock"
                 value={canViewStock ? `${designsWithStockCount}` : '—'}
-                sublabel={canViewStock ? 'Designs with stock' : 'Restricted'}
                 tone="green"
                 onClick={canViewStock ? () => onNavigate?.('godown') : undefined}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
               <MetricTile
-                icon={<HourglassEmptyOutlinedIcon sx={{ fontSize: 16 }} />}
                 label="Pending Fabric"
                 value={canViewStock ? `${designsPendingFabricCount}` : '—'}
-                sublabel={canViewStock ? 'Designs awaiting fabric' : 'Restricted'}
                 tone="amber"
                 onClick={canViewStock ? () => onNavigate?.('godown') : undefined}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
               <MetricTile
-                icon={<ContentCutOutlinedIcon sx={{ fontSize: 16 }} />}
-                label="Cutting Status"
+                label="Sent to Cutting"
                 value={summary.sentToCutting}
-                sublabel="Sent to Cutting"
                 tone="neutral"
                 onClick={() => onNavigate?.('list')}
               />
@@ -224,44 +214,40 @@ export default function DashboardPage({
           {/* 2. Pending Work (Neck & Dupatta strictly separate) */}
           {canViewStock && (
             <SectionCard
-              title="Pending Neck & Dupatta Work"
-              subtitle="Click any metric to jump straight to Issue or Return Material."
-              icon={<OutboundOutlinedIcon fontSize="small" />}
+              title="Pending Work"
+              icon={<OutboundOutlinedIcon sx={{ fontSize: 16 }} />}
               headerTone="white"
+              contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
             >
-              <Grid container spacing={1.5}>
+              <Grid container spacing={1}>
                 <Grid size={{ xs: 6, md: 3 }}>
                   <MetricTile
-                    label="Pending Neck Issue"
+                    label="Neck Issue"
                     value={summary.pendingNeckIssue}
-                    sublabel="Ready in Godown"
                     tone="blue"
                     onClick={() => onNavigate?.('issue-material')}
                   />
                 </Grid>
                 <Grid size={{ xs: 6, md: 3 }}>
                   <MetricTile
-                    label="Pending Dupatta Issue"
+                    label="Dupatta Issue"
                     value={summary.pendingDupattaIssue}
-                    sublabel="Ready in Godown"
                     tone="lavender"
                     onClick={() => onNavigate?.('issue-material')}
                   />
                 </Grid>
                 <Grid size={{ xs: 6, md: 3 }}>
                   <MetricTile
-                    label="Pending Neck Return"
+                    label="Neck Return"
                     value={summary.pendingNeckReturn}
-                    sublabel="At Embroidery / Khatli"
                     tone="amber"
                     onClick={() => onNavigate?.('return-material')}
                   />
                 </Grid>
                 <Grid size={{ xs: 6, md: 3 }}>
                   <MetricTile
-                    label="Pending Dupatta Return"
+                    label="Dupatta Return"
                     value={summary.pendingDupattaReturn}
-                    sublabel="At Embroidery"
                     tone="amber"
                     onClick={() => onNavigate?.('return-material')}
                   />
@@ -270,109 +256,51 @@ export default function DashboardPage({
             </SectionCard>
           )}
 
-          {/* 3. Quick Access Shortcuts */}
-          <SectionCard
-            title="Quick Access"
-            subtitle="Jump directly to everyday factory workflows."
-            headerTone="white"
-          >
-            <Grid container spacing={1.25}>
-              {isAdmin && (
-                <>
-                  <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      startIcon={<AddBoxOutlinedIcon fontSize="small" />}
-                      onClick={() => onNavigate?.('new')}
-                      sx={{ minHeight: 42 }}
-                    >
-                      New Design
-                    </Button>
-                  </Grid>
-                  <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<Inventory2OutlinedIcon fontSize="small" />}
-                      onClick={() => onNavigate?.('fabric-entry')}
-                      sx={{ minHeight: 42 }}
-                    >
-                      Fabric Entry
-                    </Button>
-                  </Grid>
-                </>
-              )}
-              <Grid size={{ xs: 6, sm: 4, md: isAdmin ? 2 : 3 }}>
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  color="inherit"
-                  startIcon={<ListAltOutlinedIcon fontSize="small" />}
-                  onClick={() => onNavigate?.('list')}
-                  sx={{ minHeight: 42 }}
-                >
-                  Designs
+          {/* 3. Quick Access — single tight row */}
+          <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
+            {isAdmin && (
+              <>
+                <Button size="small" variant="contained" startIcon={<AddBoxOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('new')}>
+                  New Design
                 </Button>
-              </Grid>
-              {canViewStock && (
-                <>
-                  <Grid size={{ xs: 6, sm: 4, md: isAdmin ? 2 : 3 }}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<WarehouseOutlinedIcon fontSize="small" />}
-                      onClick={() => onNavigate?.('godown')}
-                      sx={{ minHeight: 42 }}
-                    >
-                      Godown
-                    </Button>
-                  </Grid>
-                  <Grid size={{ xs: 6, sm: 4, md: isAdmin ? 2 : 3 }}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<OutboundOutlinedIcon fontSize="small" />}
-                      onClick={() => onNavigate?.('issue-material')}
-                      sx={{ minHeight: 42 }}
-                    >
-                      Issue
-                    </Button>
-                  </Grid>
-                  <Grid size={{ xs: 6, sm: 4, md: isAdmin ? 2 : 3 }}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
-                      onClick={() => onNavigate?.('return-material')}
-                      sx={{ minHeight: 42 }}
-                    >
-                      Return
-                    </Button>
-                  </Grid>
-                </>
-              )}
-            </Grid>
-          </SectionCard>
+                <Button size="small" variant="outlined" color="inherit" startIcon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('fabric-entry')}>
+                  Fabric Entry
+                </Button>
+              </>
+            )}
+            <Button size="small" variant="outlined" color="inherit" startIcon={<ListAltOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('list')}>
+              Designs
+            </Button>
+            {canViewStock && (
+              <>
+                <Button size="small" variant="outlined" color="inherit" startIcon={<WarehouseOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('godown')}>
+                  Godown
+                </Button>
+                <Button size="small" variant="outlined" color="inherit" startIcon={<OutboundOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('issue-material')}>
+                  Issue
+                </Button>
+                <Button size="small" variant="outlined" color="inherit" startIcon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('return-material')}>
+                  Return
+                </Button>
+              </>
+            )}
+          </Stack>
 
-          {/* 4. Design-wise Stock Overview & Recent Activities */}
-          <Grid container spacing={2.5}>
+          {/* 4. Compact Design-wise Overview & Recent Issues */}
+          <Grid container spacing={1.5}>
             <Grid size={{ xs: 12, lg: canViewStock ? 7 : 12 }}>
               <SectionCard
-                title="Design-wise Stock Overview"
-                subtitle="Available fabric types and color counts per Design."
+                title={`Design Overview (${designStockOverview.length})`}
                 headerTone="white"
+                contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
                 headerRight={
                   <Button
                     size="small"
-                    endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 15 }} />}
+                    endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
                     onClick={() => onNavigate?.('list')}
+                    sx={{ minHeight: 26, py: 0 }}
                   >
-                    Design Register
+                    All
                   </Button>
                 }
               >
@@ -380,10 +308,10 @@ export default function DashboardPage({
                   <EmptyState
                     icon={<StyleOutlinedIcon />}
                     title="No Designs Yet"
-                    description="Create your first Design to track colors, fabric receipts, and production status."
+                    description="Create a Design to track colors and fabric stock."
                   />
                 ) : (
-                  <Stack spacing={1.25}>
+                  <Stack spacing={0.75}>
                     {designStockOverview.map((d) => (
                       <Box
                         key={d.program_id}
@@ -392,72 +320,39 @@ export default function DashboardPage({
                         onClick={() => onSelectDesign?.(d.program_id)}
                         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(d.program_id)}
                         sx={{
-                          p: 1.5,
-                          borderRadius: '12px',
+                          px: 1.25,
+                          py: 0.9,
+                          borderRadius: '8px',
                           border: '1px solid #e2e8f0',
                           borderLeft: `3px solid ${d.has_stock ? ERP_TONES.green.accent : ERP_TONES.amber.accent}`,
                           backgroundColor: '#ffffff',
                           cursor: 'pointer',
-                          transition: 'background-color 140ms ease, border-color 140ms ease',
-                          '&:hover': {
-                            backgroundColor: '#f8fafc',
-                            borderColor: '#cbd5e1',
-                          },
+                          '&:hover': { backgroundColor: '#f8fafc' },
                         }}
                       >
-                        <Stack
-                          direction={{ xs: 'column', sm: 'row' }}
-                          spacing={0.75}
-                          sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
-                        >
-                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                            <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                              Design {d.program_code}
+                        <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                              {d.program_code}
+                              {d.party_name ? (
+                                <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.75 }}>
+                                  {d.party_name}
+                                </Box>
+                              ) : null}
                             </Typography>
-                            {d.party_name && (
-                              <Typography variant="caption" color="text.secondary">
-                                · {d.party_name}
-                              </Typography>
-                            )}
-                          </Stack>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.2 }}>
+                              {d.color_count}C{d.color_names.length > 0 ? ` (${d.color_names.join(', ')})` : ''}
+                              {' · '}
+                              <Box component="span" sx={{ color: d.fabric_types.length > 0 ? ERP_TONES.blue.text : '#92400e', fontWeight: 600 }}>
+                                {d.fabric_types.length > 0 ? d.fabric_types.join(', ') : 'No Fabric'}
+                              </Box>
+                            </Typography>
+                          </Box>
                           <StatusPill
-                            label={d.has_stock ? 'Stock Available' : 'Fabric Pending'}
+                            label={d.has_stock ? 'Ready' : 'Pending'}
                             tone={d.has_stock ? 'green' : 'amber'}
-                            icon={
-                              d.has_stock
-                                ? <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 14 }} />
-                                : <HourglassEmptyOutlinedIcon sx={{ fontSize: 14 }} />
-                            }
                           />
                         </Stack>
-
-                        <Stack direction="row" spacing={0.75} sx={{ mt: 1, flexWrap: 'wrap', rowGap: 0.5, alignItems: 'center' }}>
-                          {d.fabric_types.length > 0 ? (
-                            d.fabric_types.map((ft) => (
-                              <Chip
-                                key={ft}
-                                size="small"
-                                label={ft}
-                                sx={{
-                                  backgroundColor: ERP_TONES.blue.bg,
-                                  color: ERP_TONES.blue.text,
-                                  border: `1px solid ${ERP_TONES.blue.border}`,
-                                  fontWeight: 600,
-                                  height: 22,
-                                }}
-                              />
-                            ))
-                          ) : (
-                            <Typography variant="caption" color="text.secondary">
-                              No fabric received yet
-                            </Typography>
-                          )}
-                        </Stack>
-
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-                          Colors: <Box component="span" sx={{ fontWeight: 700, color: '#334155' }}>{d.color_count}</Box>
-                          {d.color_names.length > 0 ? ` — ${d.color_names.join(', ')}` : ''}
-                        </Typography>
                       </Box>
                     ))}
                   </Stack>
@@ -468,70 +363,65 @@ export default function DashboardPage({
             {canViewStock && (
               <Grid size={{ xs: 12, lg: 5 }}>
                 <SectionCard
-                  title="Recent Material Issues"
-                  subtitle="Latest Neck & Dupatta issue activity."
-                  icon={<HistoryOutlinedIcon fontSize="small" />}
+                  title="Recent Issues"
+                  icon={<HistoryOutlinedIcon sx={{ fontSize: 16 }} />}
                   headerTone="white"
+                  contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
                   headerRight={
                     <Button
                       size="small"
-                      endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 15 }} />}
+                      endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
                       onClick={() => onNavigate?.('issue-material')}
+                      sx={{ minHeight: 26, py: 0 }}
                     >
-                      View All
+                      All
                     </Button>
                   }
                 >
                   {recentActivities.length === 0 ? (
-                    <Box
-                      sx={{
-                        py: 4,
-                        px: 2,
-                        textAlign: 'center',
-                        borderRadius: '10px',
-                        backgroundColor: '#f8fafc',
-                        border: '1px dashed #cbd5e1',
-                      }}
-                    >
-                      <Typography variant="body2" color="text.secondary">
-                        No recent material issues recorded yet.
-                      </Typography>
-                    </Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', py: 2.5, textAlign: 'center' }}>
+                      No recent material issues yet.
+                    </Typography>
                   ) : (
-                    <Stack spacing={1}>
+                    <Stack spacing={0.65}>
                       {recentActivities.map((item) => {
                         const isDup = item.material_type === 'DUPATTA';
                         return (
-                          <Box
+                          <Stack
                             key={item.id}
+                            direction="row"
+                            spacing={1}
                             sx={{
-                              p: 1.25,
-                              borderRadius: '10px',
-                              border: '1px solid #e2e8f0',
+                              px: 1.15,
+                              py: 0.75,
+                              borderRadius: '8px',
+                              border: '1px solid',
                               backgroundColor: isDup ? ERP_TONES.lavender.bg : ERP_TONES.blue.bg,
                               borderColor: isDup ? ERP_TONES.lavender.border : ERP_TONES.blue.border,
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
                             }}
                           >
-                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>
-                                Design {item.program_code} · {item.color_name || '—'}
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', display: 'block', lineHeight: 1.2 }}>
+                                {item.program_code} · {item.color_name || '—'}
                               </Typography>
-                              <Typography
-                                variant="body2"
-                                sx={{
-                                  fontWeight: 800,
-                                  color: isDup ? ERP_TONES.lavender.text : ERP_TONES.blue.text,
-                                  fontVariantNumeric: 'tabular-nums',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {formatMeters(item.meter_qty)}
+                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.67rem' }}>
+                                {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Emb'} · {formatDisplayDate(item.issue_date)}
                               </Typography>
-                            </Stack>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                              {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · {formatDisplayDate(item.issue_date)}
+                            </Box>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                fontWeight: 800,
+                                color: isDup ? ERP_TONES.lavender.text : ERP_TONES.blue.text,
+                                fontVariantNumeric: 'tabular-nums',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {formatMeters(item.meter_qty)}
                             </Typography>
-                          </Box>
+                          </Stack>
                         );
                       })}
                     </Stack>

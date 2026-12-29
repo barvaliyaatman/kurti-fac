@@ -538,16 +538,16 @@ export default function ProgramDetail({
       {/* 1. PREMIUM DESIGN SUMMARY CARD */}
       <Card
         sx={{
-          mb: 2.5,
+          mb: 1.5,
           overflow: 'hidden',
           borderColor: '#e2e8f0',
-          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
         }}
       >
         <Box
           sx={{
-            px: { xs: 2.25, sm: 3.25 },
-            py: { xs: 2, sm: 2.5 },
+            px: { xs: 1.5, sm: 2.25 },
+            py: { xs: 1.25, sm: 1.5 },
             backgroundColor: '#f8fafc',
             borderBottom: '1px solid #e2e8f0',
           }}
@@ -652,8 +652,8 @@ export default function ProgramDetail({
           </Stack>
         </Box>
 
-        <CardContent sx={{ p: { xs: 2.25, sm: 3.25 }, '&:last-child': { pb: { xs: 2.25, sm: 3.25 } } }}>
-          <Grid container spacing={2.25}>
+        <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
+          <Grid container spacing={1.25}>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
               <HeaderMetaItem
                 icon={<PersonOutlineOutlinedIcon sx={{ fontSize: 15 }} />}
@@ -722,7 +722,7 @@ export default function ProgramDetail({
 
       {/* 2. SMART STOCK SUMMARY */}
       {canViewGodown && (
-        <Grid container spacing={1.5} sx={{ mb: 3 }}>
+        <Grid container spacing={1} sx={{ mb: 1.75 }}>
           <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
             <SmartMetricCard
               icon={<WarehouseOutlinedIcon sx={{ fontSize: 16 }} />}
@@ -814,7 +814,7 @@ export default function ProgramDetail({
           </CardContent>
         </Card>
       ) : (
-        <Stack spacing={2.5} sx={{ mb: 3 }}>
+        <Stack spacing={1.5} sx={{ mb: 2 }}>
           {hierarchy.colors.map((c, idx) => {
             const accent = getColorAccent(c.color_name, idx);
             const mainLabel = designMainFabric;
@@ -858,8 +858,8 @@ export default function ProgramDetail({
                 {/* Color Card Header */}
                 <Box
                   sx={{
-                    px: { xs: 2, sm: 3 },
-                    py: 1.75,
+                    px: { xs: 1.5, sm: 2 },
+                    py: 1,
                     backgroundColor: accent.bg,
                     borderBottom: `1px solid ${accent.border}`,
                   }}
@@ -919,7 +919,7 @@ export default function ProgramDetail({
                   )}
                 </Box>
 
-                <CardContent sx={{ p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }}>
+                <CardContent sx={{ p: { xs: 1.25, sm: 1.75 }, '&:last-child': { pb: { xs: 1.25, sm: 1.75 } } }}>
                   {/* 4. FABRIC TYPE CARDS */}
                   {c.fabric_groups.length === 0 ? (
                     <Box

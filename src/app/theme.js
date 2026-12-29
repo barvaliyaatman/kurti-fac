@@ -1,9 +1,8 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Global Textile ERP light theme aligned with Design Detail (commit f707c07).
- * Soft blue, green, lavender, amber, and cool neutral slate palette.
- * JavaScript only.
+ * Compact Textile ERP light theme aligned with Design Detail (commit f707c07).
+ * Optimized for high information density without sacrificing readability or touch targets.
  */
 export const theme = createTheme({
   palette: {
@@ -53,19 +52,19 @@ export const theme = createTheme({
   },
   typography: {
     fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontSize: 14,
-    h1: { fontSize: '1.625rem', fontWeight: 800, lineHeight: 1.25, letterSpacing: '-0.02em', color: '#0f172a' },
-    h2: { fontSize: '1.375rem', fontWeight: 800, lineHeight: 1.28, letterSpacing: '-0.015em', color: '#0f172a' },
-    h3: { fontSize: '1.2rem', fontWeight: 800, lineHeight: 1.3, letterSpacing: '-0.01em', color: '#0f172a' },
-    h4: { fontSize: '1.05rem', fontWeight: 700, lineHeight: 1.35, color: '#0f172a' },
-    body1: { fontSize: '0.875rem', lineHeight: 1.48, color: '#0f172a' },
-    body2: { fontSize: '0.8125rem', lineHeight: 1.48, color: '#334155' },
-    caption: { fontSize: '0.75rem', lineHeight: 1.4, color: '#64748b' },
+    fontSize: 13,
+    h1: { fontSize: '1.3rem', fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', color: '#0f172a' },
+    h2: { fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.22, letterSpacing: '-0.015em', color: '#0f172a' },
+    h3: { fontSize: '1.05rem', fontWeight: 800, lineHeight: 1.25, letterSpacing: '-0.01em', color: '#0f172a' },
+    h4: { fontSize: '0.94rem', fontWeight: 700, lineHeight: 1.28, color: '#0f172a' },
+    body1: { fontSize: '0.84rem', lineHeight: 1.38, color: '#0f172a' },
+    body2: { fontSize: '0.78rem', lineHeight: 1.38, color: '#334155' },
+    caption: { fontSize: '0.71rem', lineHeight: 1.3, color: '#64748b' },
     button: { textTransform: 'none', fontWeight: 600, letterSpacing: '0em' },
   },
   spacing: 4,
   shape: {
-    borderRadius: 10,
+    borderRadius: 8,
   },
   components: {
     MuiButton: {
@@ -74,10 +73,13 @@ export const theme = createTheme({
       },
       styleOverrides: {
         root: {
-          borderRadius: 10,
-          minHeight: 38,
+          borderRadius: 8,
+          minHeight: 34,
+          fontSize: '0.78rem',
           fontWeight: 600,
-          transition: 'background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease',
+          paddingLeft: 12,
+          paddingRight: 12,
+          transition: 'background-color 140ms ease, border-color 140ms ease',
         },
         containedPrimary: {
           '&:hover': {
@@ -97,10 +99,10 @@ export const theme = createTheme({
           },
         },
         sizeSmall: {
-          minHeight: 34,
-          fontSize: '0.8125rem',
-          paddingLeft: 12,
-          paddingRight: 12,
+          minHeight: 30,
+          fontSize: '0.75rem',
+          paddingLeft: 10,
+          paddingRight: 10,
         },
       },
     },
@@ -110,10 +112,20 @@ export const theme = createTheme({
       },
       styleOverrides: {
         root: {
-          borderRadius: 14,
+          borderRadius: 10,
           border: '1px solid #e2e8f0',
           backgroundColor: '#ffffff',
-          boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
+          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.035)',
+        },
+      },
+    },
+    MuiCardContent: {
+      styleOverrides: {
+        root: {
+          padding: 12,
+          '&:last-child': {
+            paddingBottom: 12,
+          },
         },
       },
     },
@@ -129,18 +141,19 @@ export const theme = createTheme({
         root: {
           borderRadius: 9999,
           fontWeight: 600,
-          fontSize: '0.75rem',
+          fontSize: '0.7rem',
         },
         sizeSmall: {
-          height: 24,
+          height: 21,
         },
       },
     },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: 8,
           backgroundColor: '#ffffff',
+          fontSize: '0.8rem',
           '& .MuiOutlinedInput-notchedOutline': {
             borderColor: '#cbd5e1',
           },
@@ -157,6 +170,9 @@ export const theme = createTheme({
           boxShadow: 'none',
           backgroundColor: 'transparent',
         },
+        inputSizeSmall: {
+          padding: '7px 10px',
+        },
       },
     },
     MuiInputLabel: {
@@ -165,7 +181,7 @@ export const theme = createTheme({
           textTransform: 'none',
           letterSpacing: 'normal',
           marginBottom: 0,
-          fontSize: '0.8125rem',
+          fontSize: '0.76rem',
           fontWeight: 500,
           color: '#64748b',
         },
@@ -174,10 +190,10 @@ export const theme = createTheme({
     MuiTabs: {
       styleOverrides: {
         root: {
-          minHeight: 44,
+          minHeight: 38,
         },
         indicator: {
-          height: 3,
+          height: 2.5,
           borderRadius: '3px 3px 0 0',
         },
       },
@@ -187,10 +203,9 @@ export const theme = createTheme({
         root: {
           textTransform: 'none',
           fontWeight: 600,
-          fontSize: '0.84rem',
-          minHeight: 44,
-          paddingLeft: 16,
-          paddingRight: 16,
+          fontSize: '0.79rem',
+          minHeight: 38,
+          padding: '6px 12px',
           color: '#64748b',
           '&.Mui-selected': {
             color: '#2563eb',
@@ -202,16 +217,17 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           borderBottomColor: '#f1f5f9',
-          fontSize: '0.8125rem',
-          padding: '10px 14px',
+          fontSize: '0.77rem',
+          padding: '6px 10px',
         },
         head: {
           backgroundColor: '#f8fafc',
           color: '#475569',
           fontWeight: 700,
-          fontSize: '0.73rem',
+          fontSize: '0.69rem',
           letterSpacing: '0.02em',
           borderBottom: '1px solid #e2e8f0',
+          padding: '7px 10px',
           whiteSpace: 'nowrap',
         },
       },
@@ -219,53 +235,57 @@ export const theme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 16,
+          borderRadius: 12,
           border: '1px solid #e2e8f0',
-          boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
+          boxShadow: '0 16px 36px rgba(15, 23, 42, 0.14)',
         },
       },
     },
     MuiDialogTitle: {
       styleOverrides: {
         root: {
-          fontSize: '1.05rem',
+          fontSize: '0.96rem',
           fontWeight: 800,
           color: '#0f172a',
           borderBottom: '1px solid #f1f5f9',
-          padding: '16px 24px',
+          padding: '12px 18px',
         },
       },
     },
     MuiDialogContent: {
       styleOverrides: {
         root: {
-          padding: '18px 24px',
+          padding: '14px 18px',
         },
       },
     },
     MuiDialogActions: {
       styleOverrides: {
         root: {
-          padding: '12px 24px 18px',
+          padding: '10px 18px 14px',
           borderTop: '1px solid #f1f5f9',
-          gap: 8,
+          gap: 6,
         },
       },
     },
     MuiAlert: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
-          fontSize: '0.8125rem',
+          borderRadius: 8,
+          fontSize: '0.76rem',
+          padding: '4px 10px',
           alignItems: 'flex-start',
+        },
+        message: {
+          padding: '4px 0',
         },
       },
     },
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          borderRadius: 8,
-          fontSize: '0.73rem',
+          borderRadius: 6,
+          fontSize: '0.7rem',
           backgroundColor: '#0f172a',
         },
       },

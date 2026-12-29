@@ -28,6 +28,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
 import { InputAdornment } from '@mui/material';
 import {
+  CompactPagination,
   ERP_TONES,
   EmptyState,
   LoadingState,
@@ -118,6 +119,9 @@ export default function IssueMaterialPage({
   const [successMsg, setSuccessMsg] = useState('');
 
   const [search, setSearch] = useState('');
+  const [eligiblePage, setEligiblePage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const PAGE_SIZE = 15;
   const [settingMainKey, setSettingMainKey] = useState('');
 
   // Direct Issue Entry Form
@@ -245,6 +249,21 @@ export default function IssueMaterialPage({
         .includes(q)
     );
   }, [activeIssues, search]);
+
+  useEffect(() => {
+    setEligiblePage(1);
+    setHistoryPage(1);
+  }, [search]);
+
+  const pagedEligible = useMemo(
+    () => filteredEligible.slice((eligiblePage - 1) * PAGE_SIZE, eligiblePage * PAGE_SIZE),
+    [filteredEligible, eligiblePage]
+  );
+
+  const pagedIssues = useMemo(
+    () => filteredIssues.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE),
+    [filteredIssues, historyPage]
+  );
 
   if (!canView) {
     return (
@@ -705,8 +724,8 @@ export default function IssueMaterialPage({
             ) : (
               <>
                 {/* Mobile Cards */}
-                <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
-                  {filteredEligible.map((r) => {
+                <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
+                  {pagedEligible.map((r) => {
                     const isSelected = selectedRow?.key === r.key;
                     return (
                       <Box
@@ -762,7 +781,7 @@ export default function IssueMaterialPage({
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {filteredEligible.map((r) => (
+                      {filteredEligible && pagedEligible.map((r) => (
                         <TableRow key={r.key} hover selected={selectedRow?.key === r.key}>
                           <TableCell sx={{ fontWeight: 800 }}>{r.program_code}</TableCell>
                           <TableCell>{r.party_name || '—'}</TableCell>
@@ -785,6 +804,12 @@ export default function IssueMaterialPage({
                     </TableBody>
                   </Table>
                 </TableContainer>
+                <CompactPagination
+                  totalItems={filteredEligible.length}
+                  page={eligiblePage}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setEligiblePage}
+                />
               </>
             )}
           </SectionCard>
@@ -809,8 +834,8 @@ export default function IssueMaterialPage({
             </Box>
           ) : (
             <>
-              <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
-                {filteredIssues.map((i) => {
+              <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
+                {pagedIssues.map((i) => {
                   const isDup = i.material_type === 'DUPATTA';
                   return (
                     <Box
@@ -857,7 +882,7 @@ export default function IssueMaterialPage({
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {filteredIssues.map((i) => (
+                    {pagedIssues.map((i) => (
                       <TableRow key={i.id} hover>
                         <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(i.issue_date)}</TableCell>
                         <TableCell sx={{ fontWeight: 800 }}>{i.program_code}</TableCell>
@@ -881,6 +906,12 @@ export default function IssueMaterialPage({
                   </TableBody>
                 </Table>
               </TableContainer>
+              <CompactPagination
+                totalItems={filteredIssues.length}
+                page={historyPage}
+                pageSize={PAGE_SIZE}
+                onPageChange={setHistoryPage}
+              />
             </>
           )}
         </SectionCard>

@@ -289,7 +289,7 @@ export default function ProgramColorManager({
                     '&:hover': { boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)' },
                   }}
                 >
-                  <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
+                  <CardContent sx={{ p: 1.25, '&:last-child': { pb: 1.25 } }}>
                     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                       <Box sx={{ minWidth: 0 }}>
                         <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>

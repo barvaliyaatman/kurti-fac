@@ -33,6 +33,7 @@ import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
 import TableRowsOutlinedIcon from '@mui/icons-material/TableRowsOutlined';
 import { ToggleButton, ToggleButtonGroup } from '@mui/material';
 import {
+  CompactPagination,
   ERP_TONES,
   EmptyState,
   LoadingState,
@@ -131,6 +132,8 @@ export default function ProgramList({
   const [status, setStatus] = useState('ALL');
   const [cuttingFilter, setCuttingFilter] = useState('ALL'); // 'ALL' | 'SENT' | 'NOT_SENT'
   const [viewMode, setViewMode] = useState(() => getSavedDesignRegisterView()); // 'cards' | 'table'
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 12;
 
   // Admin-only soft-delete & Recycle Bin
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -268,6 +271,15 @@ function availabilityTone(color) {
 }
 
   const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL' || cuttingFilter !== 'ALL');
+
+  useEffect(() => {
+    setPage(1);
+  }, [exactProgramCode, partyName, status, cuttingFilter]);
+
+  const pagedDesigns = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
 
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
@@ -554,10 +566,10 @@ function availabilityTone(color) {
           {/* Responsive Card Grid (always on mobile; default on desktop) */}
           <Grid
             container
-            spacing={2}
+            spacing={1.25}
             sx={{ display: { xs: 'flex', md: viewMode === 'cards' ? 'flex' : 'none' } }}
           >
-            {filtered.map((p) => {
+            {pagedDesigns.map((p) => {
               const avail = getFabricAvailabilityStatus(p);
               const tone = availabilityTone(avail.color);
               const isSent = Boolean(cuttingByProgramId.get(p.id));
@@ -704,7 +716,7 @@ function availabilityTone(color) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((p) => {
+                  {pagedDesigns.map((p) => {
                     const avail = getFabricAvailabilityStatus(p);
                     const tone = availabilityTone(avail.color);
                     const isSent = Boolean(cuttingByProgramId.get(p.id));
@@ -788,7 +800,23 @@ function availabilityTone(color) {
                 </TableBody>
               </Table>
             </TableContainer>
+            <CompactPagination
+              totalItems={filtered.length}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </Card>
+          {viewMode === 'cards' && filtered.length > PAGE_SIZE && (
+            <Card sx={{ mt: 1.5, overflow: 'hidden' }}>
+              <CompactPagination
+                totalItems={filtered.length}
+                page={page}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+              />
+            </Card>
+          )}
         </>
       ) : null}
 

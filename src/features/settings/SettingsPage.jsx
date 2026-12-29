@@ -231,7 +231,7 @@ export default function SettingsPage({
         </Alert>
       )}
 
-      <Card sx={{ mb: 2.5 }}>
+      <Card sx={{ mb: 1.5 }}>
         <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ px: 1 }}>
           <Tab value="SIZES" icon={<StraightenOutlinedIcon fontSize="small" />} iconPosition="start" label="Size Combinations" />
           <Tab value="ACCOUNT" icon={<PersonOutlineOutlinedIcon fontSize="small" />} iconPosition="start" label="Account" />
@@ -258,7 +258,7 @@ export default function SettingsPage({
               description="Create reusable ordered ranges like M-XXL, M-3XL, or L-3XL for use in Designs."
             />
           ) : (
-            <Grid container spacing={1.75}>
+            <Grid container spacing={1.25}>
               {combinations.map((sc) => {
                 const inUse = Number(sc.usage_count || 0) > 0;
                 return (
@@ -269,7 +269,7 @@ export default function SettingsPage({
                         borderLeft: `4px solid ${sc.is_active ? ERP_TONES.blue.accent : ERP_TONES.neutral.accent}`,
                       }}
                     >
-                      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5, height: '100%' }}>
+                      <CardContent sx={{ p: 1.35, '&:last-child': { pb: 1.35 }, display: 'flex', flexDirection: 'column', gap: 1, height: '100%' }}>
                         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
                           <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
                             {sc.label}

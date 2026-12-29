@@ -34,6 +34,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import {
+  CompactPagination,
   ERP_TONES,
   EmptyState,
   InfoDatum,
@@ -72,6 +73,8 @@ export default function BillHistoryPanel({
 }) {
   const [search, setSearch] = useState('');
   const [expandedRolls, setExpandedRolls] = useState(() => new Set());
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   const toggleRolls = (key) => {
     setExpandedRolls((prev) => {
@@ -83,6 +86,15 @@ export default function BillHistoryPanel({
   };
 
   const filteredBills = useMemo(() => filterBills(bills, search), [bills, search]);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  const pagedBills = useMemo(
+    () => filteredBills.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredBills, page]
+  );
 
   const selectedBill = useMemo(
     () => (selectedBillKey ? bills.find((b) => b.key === selectedBillKey) || null : null),
@@ -434,42 +446,42 @@ export default function BillHistoryPanel({
         />
       ) : (
         <>
-          {/* Mobile attractive bill cards */}
-          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {filteredBills.map((b) => (
+          {/* Mobile compact bill cards */}
+          <Stack spacing={0.9} sx={{ display: { xs: 'flex', md: 'none' } }}>
+            {pagedBills.map((b) => (
               <Card
                 key={b.key}
                 onClick={() => onSelectBill?.(b.key)}
                 sx={{
                   cursor: 'pointer',
-                  borderLeft: `4px solid ${ERP_TONES.blue.accent}`,
+                  borderLeft: `3px solid ${ERP_TONES.blue.accent}`,
                   '&:hover': { borderColor: '#cbd5e1' },
                 }}
               >
-                <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                <CardContent sx={{ px: 1.35, py: 1, '&:last-child': { pb: 1 } }}>
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
                         Bill {b.bill_number}
+                        <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.75 }}>
+                          {b.supplier_name}
+                        </Box>
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                        {b.supplier_name}
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.2 }}>
+                        Bill: {formatDisplayDate(b.bill_date)} · Rec: {formatDisplayDate(b.receipt_date)} · {b.design_count}D · {b.total_rolls}R
                       </Typography>
                     </Box>
                     <StatusPill label={formatMeters(b.total_meters)} tone="blue" />
                   </Stack>
-
-                  <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap', rowGap: 0.5 }}>
-                    <StatusPill label={`${b.design_count} Designs`} tone="lavender" variant="outlined" />
-                    <StatusPill label={`${b.total_rolls} Rolls`} tone="neutral" variant="outlined" />
-                  </Stack>
-
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                    Bill: {formatDisplayDate(b.bill_date)} · Rec: {formatDisplayDate(b.receipt_date)}
-                  </Typography>
                 </CardContent>
               </Card>
             ))}
+            <CompactPagination
+              totalItems={filteredBills.length}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </Stack>
 
           {/* Desktop table */}
@@ -490,7 +502,7 @@ export default function BillHistoryPanel({
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredBills.map((b) => (
+                  {pagedBills.map((b) => (
                     <TableRow
                       key={b.key}
                       hover
@@ -525,6 +537,12 @@ export default function BillHistoryPanel({
                 </TableBody>
               </Table>
             </TableContainer>
+            <CompactPagination
+              totalItems={filteredBills.length}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
           </Card>
         </>
       )}

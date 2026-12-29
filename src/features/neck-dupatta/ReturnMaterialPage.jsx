@@ -27,6 +27,7 @@ import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import { InputAdornment } from '@mui/material';
 import {
+  CompactPagination,
   ERP_TONES,
   EmptyState,
   LoadingState,
@@ -112,6 +113,8 @@ export default function ReturnMaterialPage({
   const [search, setSearch] = useState('');
   const [componentFilter, setComponentFilter] = useState('ALL');
   const [destFilter, setDestFilter] = useState('ALL');
+  const [pendingPage, setPendingPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   const [returnTarget, setReturnTarget] = useState(null);
   const [neckPcsTarget, setNeckPcsTarget] = useState(null);
@@ -190,6 +193,15 @@ export default function ReturnMaterialPage({
         .includes(q);
     });
   }, [activeReturns, search, componentFilter, destFilter]);
+
+  useEffect(() => {
+    setPendingPage(1);
+  }, [search, componentFilter, destFilter]);
+
+  const pagedPendingReturns = useMemo(
+    () => pendingReturns.slice((pendingPage - 1) * PAGE_SIZE, pendingPage * PAGE_SIZE),
+    [pendingReturns, pendingPage]
+  );
 
   if (!canView) {
     return (
@@ -368,8 +380,8 @@ export default function ReturnMaterialPage({
             ) : (
               <>
                 {/* Mobile Return Cards */}
-                <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
-                  {pendingReturns.map((issue) => {
+                <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
+                  {pagedPendingReturns.map((issue) => {
                     const isDup = issue.material_type === 'DUPATTA';
                     return (
                       <Box
@@ -474,7 +486,7 @@ export default function ReturnMaterialPage({
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {pendingReturns.map((issue) => (
+                      {pagedPendingReturns.map((issue) => (
                         <TableRow key={issue.id} hover>
                           <TableCell sx={{ fontWeight: 800 }}>{issue.program_code}</TableCell>
                           <TableCell>{formatColorText(issue)}</TableCell>
@@ -540,6 +552,12 @@ export default function ReturnMaterialPage({
                     </TableBody>
                   </Table>
                 </TableContainer>
+                <CompactPagination
+                  totalItems={pendingReturns.length}
+                  page={pendingPage}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setPendingPage}
+                />
               </>
             )}
           </SectionCard>
