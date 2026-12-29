@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import {
   buildDashboardOverview,
   buildDesignColorComponentStats,
+  buildDesignColorIssueLogs,
   buildDesignFabricMetaMap,
   getFabricAvailabilityStatus,
   partitionReturnDesigns,
@@ -116,6 +117,23 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
   });
   assert.equal(stats.get('c1').neck_pending_m, 15);
 
+  // Fabric Diary issue-only logs preserve separate dates & expose ZERO return fields
+  const logs = buildDesignColorIssueLogs({
+    programId: 'p1',
+    issues: [
+      { id: 'i1', program_id: 'p1', program_color_id: 'c1', material_type: 'NECK', meter_qty: 12.5, issue_date: '2026-12-27', total_returned_meters: 5, outstanding_meters: 7.5 },
+      { id: 'i2', program_id: 'p1', program_color_id: 'c1', material_type: 'NECK', meter_qty: 8, issue_date: '2026-12-29', total_returned_meters: 0, outstanding_meters: 8 },
+      { id: 'i3', program_id: 'p2', program_color_id: 'c1', material_type: 'DUPATTA', meter_qty: 99, issue_date: '2026-12-29' },
+    ],
+  });
+  const c1Log = logs.get('c1');
+  assert.equal(c1Log.neck_total_issued_m, 20.5);
+  assert.equal(c1Log.neck_entries.length, 2, 'Separate issue dates must not be merged');
+  assert.equal(c1Log.dupatta_total_issued_m, 0);
+  assert.equal('total_returned_meters' in c1Log.neck_entries[0], false);
+  assert.equal('outstanding_meters' in c1Log.neck_entries[0], false);
+  assert.equal('return_date' in c1Log.neck_entries[0], false);
+
   const { pendingDesigns, completedDesigns } = partitionReturnDesigns([
     { id: 'i1', program_id: 'p1', program_code: '2005', material_type: 'NECK', meter_qty: 10, total_returned_meters: 10, outstanding_meters: 0 },
     { id: 'i2', program_id: 'p1', program_code: '2005', material_type: 'DUPATTA', meter_qty: 15, total_returned_meters: 5, outstanding_meters: 10 },
@@ -179,7 +197,16 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
   const dashNoComments = fs.readFileSync('src/features/dashboard/DashboardPage.jsx', 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
   assert.doesNotMatch(dashNoComments, /Cutting Completed/i);
-  console.log('PASS 6: Intermediate allocation removed from UI; 7-item nav & Dashboard clean');
+
+  // Fabric Diary Design Detail checks: NO returned meters/dates/history; sequential Roll labels; Back to Design Register
+  const detailNoComments = fs.readFileSync('src/features/programs/ProgramDetail.jsx', 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
+  assert.match(detailNoComments, /Back to Design Register/);
+  assert.match(detailNoComments, /Color-wise Fabric Diary/);
+  assert.match(detailNoComments, /Roll \{ri \+ 1\}:/);
+  assert.match(detailNoComments, /0 \/ No Issue/);
+  assert.doesNotMatch(detailNoComments, /Pending Return|Return History|Return Date|Returned:/i);
+  console.log('PASS 6: Intermediate allocation removed, Fabric Diary Detail clean, 7-item nav & Dashboard ok');
 }
 
 console.log('\nALL 6/6 ERP WORKFLOW & MAIN FABRIC TESTS PASSED!\n');

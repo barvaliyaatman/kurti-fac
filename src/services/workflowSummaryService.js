@@ -168,6 +168,62 @@ export function buildDesignColorComponentStats({
 }
 
 /**
+ * Builds per-Color Neck & Dupatta ISSUE-ONLY logs for the Fabric Diary Design Detail page.
+ * - Preserves every individual issue entry separately (never merges distinct dates).
+ * - Excludes ALL return fields (returned meters, return dates, return history).
+ */
+export function buildDesignColorIssueLogs({ programId, issues = [] } = {}) {
+  const byColor = new Map();
+  const ensure = (colorId) => {
+    if (!byColor.has(colorId)) {
+      byColor.set(colorId, {
+        neck_total_issued_m: 0,
+        neck_entries: [],
+        dupatta_total_issued_m: 0,
+        dupatta_entries: [],
+      });
+    }
+    return byColor.get(colorId);
+  };
+
+  for (const i of issues || []) {
+    if (programId && i.program_id !== programId) continue;
+    if (!i.program_color_id) continue;
+    const qty = Number(i.meter_qty || 0);
+    if (!Number.isFinite(qty) || qty <= 0) continue;
+
+    const bucket = ensure(i.program_color_id);
+    const entry = {
+      id: i.id,
+      issue_date: i.issue_date || '',
+      meter_qty: round3(qty),
+      destination: i.destination || '',
+      fabric_type: i.fabric_type || '',
+      created_at: i.created_at || '',
+    };
+
+    if (i.material_type === 'DUPATTA') {
+      bucket.dupatta_total_issued_m = round3(bucket.dupatta_total_issued_m + qty);
+      bucket.dupatta_entries.push(entry);
+    } else if (i.material_type === 'NECK') {
+      bucket.neck_total_issued_m = round3(bucket.neck_total_issued_m + qty);
+      bucket.neck_entries.push(entry);
+    }
+  }
+
+  const sortEntries = (a, b) =>
+    (a.issue_date || '').localeCompare(b.issue_date || '') ||
+    (a.created_at || '').localeCompare(b.created_at || '');
+
+  for (const bucket of byColor.values()) {
+    bucket.neck_entries.sort(sortEntries);
+    bucket.dupatta_entries.sort(sortEntries);
+  }
+
+  return byColor;
+}
+
+/**
  * Groups issued material entries by Design for the Return Material page so:
  * - A Design appears in `pendingDesigns` if ANY of its Neck OR Dupatta returns remain pending.
  * - A Design appears in `completedDesigns` ONLY when ALL issued Neck AND Dupatta quantities
