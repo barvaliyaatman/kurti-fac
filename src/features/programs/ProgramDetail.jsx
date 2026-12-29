@@ -8,8 +8,13 @@ import {
   Chip,
   CircularProgress,
   Collapse,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Grid,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
@@ -23,11 +28,14 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
 import StraightenOutlinedIcon from '@mui/icons-material/StraightenOutlined';
+import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import defaultColorService from '../../services/colorService.js';
 import defaultCuttingService, { getCuttingDispatchLabel } from '../../services/cuttingService.js';
 import defaultFabricService from '../../services/fabricService.js';
@@ -44,7 +52,7 @@ function formatMeters(val) {
   return `${Number.isInteger(num) ? num : num.toFixed(2)} m`;
 }
 
-// Soft, low-saturation ERP color accents cycled subtly per Color card header.
+// Low-saturation textile ERP accents cycled subtly per Color card header.
 const COLOR_HEADER_ACCENTS = [
   { bg: '#eff6ff', border: '#bfdbfe', bar: '#2563eb', text: '#1e40af' }, // soft blue
   { bg: '#f5f3ff', border: '#ddd6fe', bar: '#7c3aed', text: '#5b21b6' }, // soft lavender
@@ -73,20 +81,12 @@ function getColorAccent(colorName = '', index = 0) {
   return COLOR_HEADER_ACCENTS[index % COLOR_HEADER_ACCENTS.length];
 }
 
-function SummaryInfoTile({ icon, label, value, valueColor = 'text.primary' }) {
+function HeaderMetaItem({ icon, label, value, valueColor = '#0f172a' }) {
   return (
-    <Box
-      sx={{
-        p: 1.5,
-        borderRadius: '10px',
-        backgroundColor: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        height: '100%',
-      }}
-    >
-      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'text.secondary', mb: 0.5 }}>
+    <Box>
+      <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', color: '#64748b', mb: 0.35 }}>
         {icon}
-        <Typography variant="caption" sx={{ fontWeight: 600, lineHeight: 1.15 }}>
+        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', lineHeight: 1.15 }}>
           {label}
         </Typography>
       </Stack>
@@ -97,14 +97,52 @@ function SummaryInfoTile({ icon, label, value, valueColor = 'text.primary' }) {
   );
 }
 
+function SmartMetricCard({ icon, label, value, bg, border, accentColor }) {
+  return (
+    <Box
+      sx={{
+        p: { xs: 1.5, sm: 2 },
+        borderRadius: '12px',
+        backgroundColor: bg,
+        border: `1px solid ${border}`,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: 0.75,
+      }}
+    >
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: accentColor }}>
+        {icon}
+        <Typography variant="caption" sx={{ fontWeight: 700, color: accentColor, lineHeight: 1.2 }}>
+          {label}
+        </Typography>
+      </Stack>
+      <Typography
+        variant="h4"
+        sx={{
+          fontSize: { xs: '1.05rem', sm: '1.25rem' },
+          fontWeight: 800,
+          color: '#0f172a',
+          lineHeight: 1.15,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
 /**
- * Full Design Detail Page — Modern Textile ERP Card View:
- *  - Design Summary Card (Design No., Party, Date, Length Type, Total PCS, Total Colors, Cutting Status)
- *  - Color-wise Cards (subtle header accents, Color No., Color Name, Size Combination, PCS)
- *  - Compact Fabric Stock Cards (blue Total Received, green Available, Main/Other badge, Mark as Main)
- *  - Collapsible Roll Details (hidden by default: "View Roll Details (N)")
- *  - Separate Neck & Dupatta Issue-Only Cards (NO returned meters, return dates, or return history)
- *  - Compact Bottom Design Summary (Total Colors, Total Fabric Types, Total Received Fabric Meters)
+ * Premium Design Detail Page — Commercial Textile ERP UI:
+ *  1. Design Summary Card (optional real thumbnail only if saved on record)
+ *  2. Smart Stock Summary (Received, Available, Issued, Colors, Fabric Types — zero double-counting)
+ *  3. Color-wise Cards (subtle header accents, Color No., Name, Size Combo, PCS)
+ *  4. Fabric Type Cards (blue Total Received, green Current Available, Main/Other badge, Mark as Main)
+ *  5. Collapsible Roll Details ("View Roll Details (N)")
+ *  6. Separate Neck & Dupatta Issue-Only Cards (NO return history or returned meters)
+ *  7. Confirmation dialog for Send to Cutting + existing Delete confirmation dialog
  */
 export default function ProgramDetail({
   role = null,
@@ -138,6 +176,7 @@ export default function ProgramDetail({
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [actionError, setActionError] = useState('');
+  const [confirmCuttingOpen, setConfirmCuttingOpen] = useState(false);
   const [sendingCutting, setSendingCutting] = useState(false);
   const [expandedRolls, setExpandedRolls] = useState(() => new Set());
   const [showColorManager, setShowColorManager] = useState(false);
@@ -251,7 +290,7 @@ export default function ProgramDetail({
 
   const isSentToCutting = Boolean(cuttingInfo?.is_sent || cuttingInfo?.cutting_status === 'SENT');
 
-  const handleSendToCutting = async () => {
+  const handleConfirmSendToCutting = async () => {
     if (!canManagePrograms || !program?.id || isSentToCutting || sendingCutting) return;
     setSendingCutting(true);
     setActionError('');
@@ -262,7 +301,8 @@ export default function ProgramDetail({
         setActionError(res.error || 'Unable to send Design to Cutting.');
         return;
       }
-      setFeedback(`Design ${program.program_code} marked Sent to Cutting. Neck and Dupatta issue/return remain available.`);
+      setConfirmCuttingOpen(false);
+      setFeedback(`Design ${program.program_code} marked Sent to Cutting. Neck and Dupatta issue remains available.`);
       await loadDetail();
       onDataChanged?.();
     } finally {
@@ -282,8 +322,8 @@ export default function ProgramDetail({
     [programId, colorsWithSizes, programColors, receipts, godownRows]
   );
 
-  // Bottom Design Summary derived strictly from existing hierarchy (no double-counting).
-  const bottomSummary = useMemo(() => {
+  // Smart Stock Summary computed strictly from canonical data (zero double-counting).
+  const smartSummary = useMemo(() => {
     const distinctFabricKeys = new Set();
     let totalReceivedMeters = 0;
 
@@ -299,12 +339,27 @@ export default function ProgramDetail({
       totalReceivedMeters += Number(r?.meter_qty || 0);
     }
 
+    let totalAvailableMeters = 0;
+    for (const g of godownRows || []) {
+      totalAvailableMeters +=
+        Number(g.general_meters ?? 0) +
+        Number(g.neck_meters ?? 0) +
+        Number(g.dupatta_meters ?? 0);
+    }
+
+    let totalIssuedMeters = 0;
+    for (const i of issues || []) {
+      totalIssuedMeters += Number(i.meter_qty || 0);
+    }
+
     return {
       totalColors: hierarchy.total_colors,
       totalFabricTypes: distinctFabricKeys.size,
       totalReceivedMeters: Number(totalReceivedMeters.toFixed(3)),
+      totalAvailableMeters: Number(totalAvailableMeters.toFixed(3)),
+      totalIssuedMeters: Number(totalIssuedMeters.toFixed(3)),
     };
-  }, [hierarchy]);
+  }, [hierarchy, godownRows, issues]);
 
   if (loading) {
     return (
@@ -353,16 +408,24 @@ export default function ProgramDetail({
 
   const cuttingLabel = getCuttingDispatchLabel(cuttingInfo?.cutting_status);
 
+  // Use an actual saved image ONLY if present on the record (never placeholder images).
+  const actualThumbnailUrl =
+    typeof program.image_url === 'string' && program.image_url.trim()
+      ? program.image_url.trim()
+      : typeof program.thumbnail_url === 'string' && program.thumbnail_url.trim()
+        ? program.thumbnail_url.trim()
+        : null;
+
   return (
     <Box
       sx={{
-        maxWidth: 1080,
+        maxWidth: 1120,
         mx: 'auto',
-        pb: { xs: 16, md: 8 },
+        pb: { xs: 18, md: 8 },
         overflowX: 'hidden',
       }}
     >
-      {/* Top Action Bar */}
+      {/* Top Navigation & Actions Bar */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1.5}
@@ -379,8 +442,8 @@ export default function ProgramDetail({
           startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
           onClick={onBack}
           sx={{
-            borderColor: 'divider',
-            backgroundColor: 'background.paper',
+            borderColor: '#cbd5e1',
+            backgroundColor: '#ffffff',
             minHeight: 38,
             alignSelf: { xs: 'flex-start', sm: 'auto' },
           }}
@@ -389,35 +452,32 @@ export default function ProgramDetail({
         </Button>
 
         {canManagePrograms && (
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ flexWrap: 'wrap', rowGap: 1 }}
-          >
-            <Button
-              size="small"
-              variant="contained"
-              color={isSentToCutting ? 'success' : 'primary'}
-              startIcon={
-                isSentToCutting
-                  ? <CheckCircleOutlineOutlinedIcon fontSize="small" />
-                  : <ContentCutOutlinedIcon fontSize="small" />
-              }
-              disabled={isSentToCutting || sendingCutting}
-              onClick={handleSendToCutting}
-              sx={{
-                minHeight: 38,
-                backgroundColor: isSentToCutting ? '#16a34a' : '#7c3aed',
-                '&:hover': {
-                  backgroundColor: isSentToCutting ? '#15803d' : '#6d28d9',
-                },
-                '&.Mui-disabled': isSentToCutting
-                  ? { backgroundColor: '#dcfce7', color: '#166534' }
-                  : undefined,
-              }}
-            >
-              {isSentToCutting ? 'Sent to Cutting' : sendingCutting ? 'Sending...' : 'Send to Cutting'}
-            </Button>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+            <Tooltip title={isSentToCutting ? 'This Design has already been sent to Cutting' : 'Mark this Design as Sent to Cutting'}>
+              <span>
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={
+                    isSentToCutting
+                      ? <CheckCircleOutlineOutlinedIcon fontSize="small" />
+                      : <ContentCutOutlinedIcon fontSize="small" />
+                  }
+                  disabled={isSentToCutting || sendingCutting}
+                  onClick={() => setConfirmCuttingOpen(true)}
+                  sx={{
+                    minHeight: 38,
+                    backgroundColor: isSentToCutting ? '#16a34a' : '#2563eb',
+                    '&:hover': { backgroundColor: isSentToCutting ? '#15803d' : '#1d4ed8' },
+                    '&.Mui-disabled': isSentToCutting
+                      ? { backgroundColor: '#dcfce7', color: '#166534' }
+                      : undefined,
+                  }}
+                >
+                  {isSentToCutting ? 'Sent to Cutting' : 'Send to Cutting'}
+                </Button>
+              </span>
+            </Tooltip>
 
             {showCrossPageShortcuts && typeof onAddFabric === 'function' && (
               <Button
@@ -425,7 +485,7 @@ export default function ProgramDetail({
                 variant="outlined"
                 startIcon={<Inventory2OutlinedIcon fontSize="small" />}
                 onClick={() => onAddFabric(program.id)}
-                sx={{ minHeight: 38, backgroundColor: 'background.paper' }}
+                sx={{ minHeight: 38, backgroundColor: '#ffffff' }}
               >
                 Fabric Entry
               </Button>
@@ -437,7 +497,7 @@ export default function ProgramDetail({
                 variant="outlined"
                 startIcon={<EditOutlinedIcon fontSize="small" />}
                 onClick={() => onEdit(program.id)}
-                sx={{ minHeight: 38, backgroundColor: 'background.paper' }}
+                sx={{ minHeight: 38, backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a' }}
               >
                 Edit Design
               </Button>
@@ -449,7 +509,7 @@ export default function ProgramDetail({
               color="error"
               startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
               onClick={() => setDeleteDialogOpen(true)}
-              sx={{ minHeight: 38, backgroundColor: 'background.paper' }}
+              sx={{ minHeight: 38, backgroundColor: '#ffffff', borderColor: '#fecaca' }}
             >
               Delete
             </Button>
@@ -468,49 +528,73 @@ export default function ProgramDetail({
         </Alert>
       )}
 
-      {/* 1. DESIGN SUMMARY CARD */}
+      {/* 1. PREMIUM DESIGN SUMMARY CARD */}
       <Card
         sx={{
-          mb: 3,
+          mb: 2.5,
           overflow: 'hidden',
-          borderColor: '#dbeafe',
-          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+          borderColor: '#e2e8f0',
+          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
         }}
       >
         <Box
           sx={{
-            px: { xs: 2.5, sm: 3.5 },
-            py: 2.5,
-            backgroundColor: '#eff6ff',
-            borderBottom: '1px solid #dbeafe',
+            px: { xs: 2.25, sm: 3.25 },
+            py: { xs: 2, sm: 2.5 },
+            backgroundColor: '#f8fafc',
+            borderBottom: '1px solid #e2e8f0',
           }}
         >
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.25}
+            spacing={1.5}
             sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
           >
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-              <Box
-                sx={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: '10px',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <CheckroomOutlinedIcon fontSize="small" />
-              </Box>
+            <Stack direction="row" spacing={1.75} sx={{ alignItems: 'center' }}>
+              {actualThumbnailUrl ? (
+                <Box
+                  component="img"
+                  src={actualThumbnailUrl}
+                  alt={`Design ${program.program_code}`}
+                  sx={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: '10px',
+                    objectFit: 'cover',
+                    border: '1px solid #cbd5e1',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : (
+                <Box
+                  sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: '11px',
+                    backgroundColor: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    color: '#2563eb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <CheckroomOutlinedIcon fontSize="small" />
+                </Box>
+              )}
               <Box>
-                <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Design Overview
+                <Typography
+                  variant="caption"
+                  sx={{ color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                >
+                  Design Summary
                 </Typography>
-                <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.35rem', sm: '1.6rem' }, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                <Typography
+                  variant="h2"
+                  component="h1"
+                  sx={{ fontSize: { xs: '1.35rem', sm: '1.65rem' }, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}
+                >
                   Design {program.program_code}
                 </Typography>
               </Box>
@@ -545,31 +629,31 @@ export default function ProgramDetail({
           </Stack>
         </Box>
 
-        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 }, '&:last-child': { pb: { xs: 2.5, sm: 3.5 } } }}>
-          <Grid container spacing={2}>
+        <CardContent sx={{ p: { xs: 2.25, sm: 3.25 }, '&:last-child': { pb: { xs: 2.25, sm: 3.25 } } }}>
+          <Grid container spacing={2.25}>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<PersonOutlineOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Party Name"
                 value={program.party_name || '—'}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Design Date"
                 value={formatDisplayDate(program.program_date)}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<StraightenOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Length Type"
                 value={lengthLabel}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Total PCS"
                 value={displayTotalPcs}
@@ -577,7 +661,7 @@ export default function ProgramDetail({
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<ColorLensOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Total Colors"
                 value={`${hierarchy.total_colors}`}
@@ -585,11 +669,11 @@ export default function ProgramDetail({
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
-              <SummaryInfoTile
+              <HeaderMetaItem
                 icon={<ContentCutOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Cutting Status"
                 value={cuttingLabel}
-                valueColor={isSentToCutting ? '#15803d' : 'text.primary'}
+                valueColor={isSentToCutting ? '#15803d' : '#0f172a'}
               />
             </Grid>
           </Grid>
@@ -597,18 +681,15 @@ export default function ProgramDetail({
           {program.notes && (
             <Box
               sx={{
-                mt: 2,
-                px: 2,
-                py: 1.5,
-                borderRadius: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                mt: 2.25,
+                pt: 1.75,
+                borderTop: '1px solid #f1f5f9',
               }}
             >
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block' }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.25 }}>
                 Remarks
               </Typography>
-              <Typography variant="body2" sx={{ mt: 0.25 }}>
+              <Typography variant="body2" sx={{ color: '#334155' }}>
                 {program.notes}
               </Typography>
             </Box>
@@ -616,7 +697,63 @@ export default function ProgramDetail({
         </CardContent>
       </Card>
 
-      {/* 2. COLOR-WISE CARD VIEW HEADER */}
+      {/* 2. SMART STOCK SUMMARY */}
+      {canViewGodown && (
+        <Grid container spacing={1.5} sx={{ mb: 3 }}>
+          <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <SmartMetricCard
+              icon={<WarehouseOutlinedIcon sx={{ fontSize: 16 }} />}
+              label="Total Received"
+              value={formatMeters(smartSummary.totalReceivedMeters)}
+              bg="#eff6ff"
+              border="#bfdbfe"
+              accentColor="#1e40af"
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <SmartMetricCard
+              icon={<CheckCircleOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
+              label="Current Available"
+              value={formatMeters(smartSummary.totalAvailableMeters)}
+              bg="#f0fdf4"
+              border="#bbf7d0"
+              accentColor="#166534"
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <SmartMetricCard
+              icon={<LocalShippingOutlinedIcon sx={{ fontSize: 16 }} />}
+              label="Total Issued"
+              value={formatMeters(smartSummary.totalIssuedMeters)}
+              bg="#f5f3ff"
+              border="#ddd6fe"
+              accentColor="#5b21b6"
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
+            <SmartMetricCard
+              icon={<ColorLensOutlinedIcon sx={{ fontSize: 16 }} />}
+              label="Total Colors"
+              value={`${smartSummary.totalColors}`}
+              bg="#f8fafc"
+              border="#e2e8f0"
+              accentColor="#334155"
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <SmartMetricCard
+              icon={<LayersOutlinedIcon sx={{ fontSize: 16 }} />}
+              label="Fabric Types"
+              value={`${smartSummary.totalFabricTypes}`}
+              bg="#fffbeb"
+              border="#fde68a"
+              accentColor="#92400e"
+            />
+          </Grid>
+        </Grid>
+      )}
+
+      {/* 3. COLOR-WISE CARD VIEW HEADER */}
       <Stack
         direction="row"
         sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1.5 }}
@@ -626,7 +763,7 @@ export default function ProgramDetail({
             Color-wise Fabric Diary ({hierarchy.total_colors})
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Tap &quot;View Roll Details&quot; inside any fabric card to inspect individual roll meters.
+            Each color displays its fabric stock, collapsible roll meters, and Neck/Dupatta issue log.
           </Typography>
         </Box>
 
@@ -637,7 +774,7 @@ export default function ProgramDetail({
             color={showColorManager ? 'primary' : 'inherit'}
             startIcon={<SettingsOutlinedIcon fontSize="small" />}
             onClick={() => setShowColorManager((p) => !p)}
-            sx={{ borderColor: 'divider', backgroundColor: showColorManager ? undefined : 'background.paper', minHeight: 36 }}
+            sx={{ borderColor: '#cbd5e1', backgroundColor: showColorManager ? undefined : '#ffffff', minHeight: 36 }}
           >
             {showColorManager ? 'Hide Color Manager' : 'Manage Colors'}
           </Button>
@@ -668,6 +805,11 @@ export default function ProgramDetail({
               ? Number(Number(mainStock.general_meters ?? mainStock.available_meters ?? 0).toFixed(3))
               : 0;
             const canIssueMain = Boolean(mainLabel) && mainAvailableMeters > 0;
+            const issueDisabledReason = !mainLabel
+              ? 'Mark a Main Fabric for this Color before issuing'
+              : mainAvailableMeters <= 0
+                ? `No available Godown stock for Main Fabric ${mainLabel}`
+                : '';
             const issueLog = issueLogsByColor.get(c.id) || {
               neck_total_issued_m: 0,
               neck_entries: [],
@@ -680,9 +822,9 @@ export default function ProgramDetail({
                 key={c.id}
                 sx={{
                   overflow: 'hidden',
-                  borderColor: accent.border,
+                  borderColor: '#e2e8f0',
                   borderLeft: `4px solid ${accent.bar}`,
-                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
+                  boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
                 }}
               >
                 {/* Color Card Header */}
@@ -702,8 +844,8 @@ export default function ProgramDetail({
                     <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
                       <Box
                         sx={{
-                          width: 12,
-                          height: 12,
+                          width: 11,
+                          height: 11,
                           borderRadius: '50%',
                           backgroundColor: accent.bar,
                           flexShrink: 0,
@@ -750,7 +892,7 @@ export default function ProgramDetail({
                 </Box>
 
                 <CardContent sx={{ p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }}>
-                  {/* 3. FABRIC STOCK CARDS */}
+                  {/* 4. FABRIC TYPE CARDS */}
                   {c.fabric_groups.length === 0 ? (
                     <Box
                       sx={{
@@ -786,9 +928,9 @@ export default function ProgramDetail({
                             <Box
                               sx={{
                                 p: 2,
-                                borderRadius: '10px',
+                                borderRadius: '12px',
                                 border: '1px solid',
-                                borderColor: isMain ? '#93c5fd' : '#e2e8f0',
+                                borderColor: isMain ? '#86efac' : '#e2e8f0',
                                 backgroundColor: '#ffffff',
                                 height: '100%',
                                 display: 'flex',
@@ -800,7 +942,7 @@ export default function ProgramDetail({
                               <Stack
                                 direction="row"
                                 spacing={1}
-                                sx={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 1 }}
+                                sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}
                               >
                                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75 }}>
                                   <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
@@ -840,15 +982,17 @@ export default function ProgramDetail({
                                 </Stack>
 
                                 {canManagePrograms && !isMain && (
-                                  <Button
-                                    size="small"
-                                    variant="outlined"
-                                    color="success"
-                                    onClick={() => handleSetMainFabric(c.id, fg.fabric_type)}
-                                    sx={{ minHeight: 30, px: 1.5, textTransform: 'none', fontSize: '0.75rem' }}
-                                  >
-                                    Mark as Main
-                                  </Button>
+                                  <Tooltip title="Set as the sole fabric eligible for Neck / Dupatta issue for this Color">
+                                    <Button
+                                      size="small"
+                                      variant="outlined"
+                                      color="success"
+                                      onClick={() => handleSetMainFabric(c.id, fg.fabric_type)}
+                                      sx={{ minHeight: 30, px: 1.5, textTransform: 'none', fontSize: '0.75rem' }}
+                                    >
+                                      Mark as Main
+                                    </Button>
+                                  </Tooltip>
                                 )}
                               </Stack>
 
@@ -913,7 +1057,7 @@ export default function ProgramDetail({
                                 </Grid>
                               </Grid>
 
-                              {/* 4. COLLAPSIBLE ROLL DETAILS (Collapsed by default) */}
+                              {/* 5. COLLAPSIBLE ROLL DETAILS (Collapsed by default) */}
                               <Box>
                                 <Button
                                   size="small"
@@ -947,25 +1091,30 @@ export default function ProgramDetail({
                                       border: '1px solid #e2e8f0',
                                     }}
                                   >
-                                    <Grid container spacing={1}>
+                                    <Stack spacing={0.5}>
                                       {fg.rolls.map((r, ri) => (
-                                        <Grid key={r.id || `${rollKey}-${ri}`} size={{ xs: 6, sm: 4 }}>
-                                          <Box
-                                            sx={{
-                                              px: 1.25,
-                                              py: 0.75,
-                                              borderRadius: '6px',
-                                              backgroundColor: '#ffffff',
-                                              border: '1px solid #e2e8f0',
-                                            }}
-                                          >
-                                            <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                                              Roll {ri + 1}: <strong>{formatMeters(r.meter_qty)}</strong>
-                                            </Typography>
-                                          </Box>
-                                        </Grid>
+                                        <Stack
+                                          key={r.id || `${rollKey}-${ri}`}
+                                          direction="row"
+                                          sx={{
+                                            px: 1.25,
+                                            py: 0.65,
+                                            borderRadius: '6px',
+                                            backgroundColor: '#ffffff',
+                                            border: '1px solid #e2e8f0',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                          }}
+                                        >
+                                          <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
+                                            Roll {ri + 1}:
+                                          </Typography>
+                                          <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                            {formatMeters(r.meter_qty)}
+                                          </Typography>
+                                        </Stack>
                                       ))}
-                                    </Grid>
+                                    </Stack>
 
                                     {fg.sources.length > 0 && (
                                       <Stack spacing={0.25} sx={{ mt: 1.25, pt: 1, borderTop: '1px solid #e2e8f0' }}>
@@ -986,7 +1135,7 @@ export default function ProgramDetail({
                     </Grid>
                   )}
 
-                  {/* 5. NECK & DUPATTA ISSUE-ONLY CARDS (Zero return fields!) */}
+                  {/* 6. NECK & DUPATTA ISSUE-ONLY CARDS (Zero return fields!) */}
                   {canViewGodown && (
                     <Grid container spacing={2}>
                       {/* Neck Card */}
@@ -994,7 +1143,7 @@ export default function ProgramDetail({
                         <Box
                           sx={{
                             p: 2,
-                            borderRadius: '10px',
+                            borderRadius: '12px',
                             backgroundColor: '#f0f7ff',
                             border: '1px solid #bfdbfe',
                             height: '100%',
@@ -1005,15 +1154,26 @@ export default function ProgramDetail({
                           }}
                         >
                           <Box>
-                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e40af' }}>
-                                Neck
+                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e40af' }}>
+                                  Neck
+                                </Typography>
+                                <Chip
+                                  size="small"
+                                  label={issueLog.neck_total_issued_m > 0 ? 'Issued' : 'Not Issued'}
+                                  sx={{
+                                    height: 20,
+                                    fontSize: '0.68rem',
+                                    backgroundColor: issueLog.neck_total_issued_m > 0 ? '#dbeafe' : '#ffffff',
+                                    color: issueLog.neck_total_issued_m > 0 ? '#1e40af' : '#64748b',
+                                    border: '1px solid #bfdbfe',
+                                  }}
+                                />
+                              </Stack>
+                              <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 600 }}>
+                                Embroidery / Khatli
                               </Typography>
-                              <Chip
-                                size="small"
-                                label="Embroidery / Khatli"
-                                sx={{ backgroundColor: '#ffffff', color: '#1e40af', border: '1px solid #bfdbfe', fontSize: '0.7rem', height: 22 }}
-                              />
                             </Stack>
 
                             <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
@@ -1027,41 +1187,51 @@ export default function ProgramDetail({
                             ) : (
                               <Stack spacing={0.5}>
                                 {issueLog.neck_entries.map((ev) => (
-                                  <Box
+                                  <Stack
                                     key={ev.id}
+                                    direction="row"
                                     sx={{
                                       px: 1.25,
-                                      py: 0.5,
+                                      py: 0.55,
                                       borderRadius: '6px',
                                       backgroundColor: '#ffffff',
                                       border: '1px solid #dbeafe',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
                                     }}
                                   >
-                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                                      {formatDisplayDate(ev.issue_date)} — {formatMeters(ev.meter_qty)}
+                                    <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
+                                      {formatDisplayDate(ev.issue_date)}
                                     </Typography>
-                                  </Box>
+                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                      {formatMeters(ev.meter_qty)}
+                                    </Typography>
+                                  </Stack>
                                 ))}
                               </Stack>
                             )}
                           </Box>
 
                           {canManagePrograms && (
-                            <Button
-                              size="small"
-                              variant="contained"
-                              fullWidth
-                              startIcon={<OutboundOutlinedIcon fontSize="small" />}
-                              disabled={!canIssueMain}
-                              onClick={() => setIssueDialog({ color: c, component: 'NECK' })}
-                              sx={{
-                                minHeight: 38,
-                                backgroundColor: '#2563eb',
-                                '&:hover': { backgroundColor: '#1d4ed8' },
-                              }}
-                            >
-                              Issue Neck
-                            </Button>
+                            <Tooltip title={issueDisabledReason}>
+                              <span>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  fullWidth
+                                  startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                                  disabled={!canIssueMain}
+                                  onClick={() => setIssueDialog({ color: c, component: 'NECK' })}
+                                  sx={{
+                                    minHeight: 38,
+                                    backgroundColor: '#2563eb',
+                                    '&:hover': { backgroundColor: '#1d4ed8' },
+                                  }}
+                                >
+                                  Issue Neck
+                                </Button>
+                              </span>
+                            </Tooltip>
                           )}
                         </Box>
                       </Grid>
@@ -1071,7 +1241,7 @@ export default function ProgramDetail({
                         <Box
                           sx={{
                             p: 2,
-                            borderRadius: '10px',
+                            borderRadius: '12px',
                             backgroundColor: '#f5f3ff',
                             border: '1px solid #ddd6fe',
                             height: '100%',
@@ -1082,15 +1252,26 @@ export default function ProgramDetail({
                           }}
                         >
                           <Box>
-                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#5b21b6' }}>
-                                Dupatta
+                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#5b21b6' }}>
+                                  Dupatta
+                                </Typography>
+                                <Chip
+                                  size="small"
+                                  label={issueLog.dupatta_total_issued_m > 0 ? 'Issued' : 'Not Issued'}
+                                  sx={{
+                                    height: 20,
+                                    fontSize: '0.68rem',
+                                    backgroundColor: issueLog.dupatta_total_issued_m > 0 ? '#ede9fe' : '#ffffff',
+                                    color: issueLog.dupatta_total_issued_m > 0 ? '#5b21b6' : '#64748b',
+                                    border: '1px solid #ddd6fe',
+                                  }}
+                                />
+                              </Stack>
+                              <Typography variant="caption" sx={{ color: '#5b21b6', fontWeight: 600 }}>
+                                Embroidery Only
                               </Typography>
-                              <Chip
-                                size="small"
-                                label="Embroidery Only"
-                                sx={{ backgroundColor: '#ffffff', color: '#5b21b6', border: '1px solid #ddd6fe', fontSize: '0.7rem', height: 22 }}
-                              />
                             </Stack>
 
                             <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
@@ -1104,41 +1285,51 @@ export default function ProgramDetail({
                             ) : (
                               <Stack spacing={0.5}>
                                 {issueLog.dupatta_entries.map((ev) => (
-                                  <Box
+                                  <Stack
                                     key={ev.id}
+                                    direction="row"
                                     sx={{
                                       px: 1.25,
-                                      py: 0.5,
+                                      py: 0.55,
                                       borderRadius: '6px',
                                       backgroundColor: '#ffffff',
                                       border: '1px solid #ede9fe',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
                                     }}
                                   >
-                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                                      {formatDisplayDate(ev.issue_date)} — {formatMeters(ev.meter_qty)}
+                                    <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
+                                      {formatDisplayDate(ev.issue_date)}
                                     </Typography>
-                                  </Box>
+                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                      {formatMeters(ev.meter_qty)}
+                                    </Typography>
+                                  </Stack>
                                 ))}
                               </Stack>
                             )}
                           </Box>
 
                           {canManagePrograms && (
-                            <Button
-                              size="small"
-                              variant="contained"
-                              fullWidth
-                              startIcon={<OutboundOutlinedIcon fontSize="small" />}
-                              disabled={!canIssueMain}
-                              onClick={() => setIssueDialog({ color: c, component: 'DUPATTA' })}
-                              sx={{
-                                minHeight: 38,
-                                backgroundColor: '#7c3aed',
-                                '&:hover': { backgroundColor: '#6d28d9' },
-                              }}
-                            >
-                              Issue Dupatta
-                            </Button>
+                            <Tooltip title={issueDisabledReason}>
+                              <span>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  fullWidth
+                                  startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                                  disabled={!canIssueMain}
+                                  onClick={() => setIssueDialog({ color: c, component: 'DUPATTA' })}
+                                  sx={{
+                                    minHeight: 38,
+                                    backgroundColor: '#7c3aed',
+                                    '&:hover': { backgroundColor: '#6d28d9' },
+                                  }}
+                                >
+                                  Issue Dupatta
+                                </Button>
+                              </span>
+                            </Tooltip>
                           )}
                         </Box>
                       </Grid>
@@ -1169,65 +1360,6 @@ export default function ProgramDetail({
         </Card>
       )}
 
-      {/* 6. COMPACT BOTTOM DESIGN SUMMARY */}
-      <Card
-        sx={{
-          mb: 3,
-          backgroundColor: '#f8fafc',
-          borderColor: '#cbd5e1',
-        }}
-      >
-        <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
-          <Typography
-            variant="caption"
-            sx={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', mb: 1.5 }}
-          >
-            Design Summary
-          </Typography>
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 4 }}>
-              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', textAlign: 'center' }}>
-                <Typography variant="caption" sx={{ color: '#5b21b6', fontWeight: 700, display: 'block' }}>
-                  Total Colors
-                </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: '#5b21b6', mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
-                  {bottomSummary.totalColors}
-                </Typography>
-              </Box>
-            </Grid>
-            <Grid size={{ xs: 4 }}>
-              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', textAlign: 'center' }}>
-                <Typography variant="caption" sx={{ color: '#166534', fontWeight: 700, display: 'block' }}>
-                  Fabric Types
-                </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: '#15803d', mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
-                  {bottomSummary.totalFabricTypes}
-                </Typography>
-              </Box>
-            </Grid>
-            <Grid size={{ xs: 4 }}>
-              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', textAlign: 'center' }}>
-                <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 700, display: 'block' }}>
-                  Total Received
-                </Typography>
-                <Typography
-                  variant="h4"
-                  sx={{
-                    fontSize: { xs: '0.95rem', sm: '1.125rem' },
-                    fontWeight: 800,
-                    color: '#1d4ed8',
-                    mt: 0.25,
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {formatMeters(bottomSummary.totalReceivedMeters)}
-                </Typography>
-              </Box>
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-
       {/* Color Manager for Admin */}
       {canManagePrograms && (showColorManager || hierarchy.colors.length === 0) && (
         <Box sx={{ mt: 2 }}>
@@ -1239,6 +1371,37 @@ export default function ProgramDetail({
           />
         </Box>
       )}
+
+      {/* Confirmation Dialog: Send to Cutting */}
+      <Dialog
+        open={confirmCuttingOpen}
+        onClose={() => !sendingCutting && setConfirmCuttingOpen(false)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle sx={{ pb: 1 }}>
+          Send Design {program.program_code} to Cutting?
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            This will mark Design <strong>{program.program_code}</strong> as <strong>Sent to Cutting</strong>.
+            You can still issue Neck and Dupatta material afterwards.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button color="inherit" onClick={() => setConfirmCuttingOpen(false)} disabled={sendingCutting}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<ContentCutOutlinedIcon fontSize="small" />}
+            onClick={handleConfirmSendToCutting}
+            disabled={sendingCutting}
+          >
+            {sendingCutting ? 'Sending...' : 'Confirm Send'}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <ComponentIssueDialog
         open={Boolean(issueDialog)}
