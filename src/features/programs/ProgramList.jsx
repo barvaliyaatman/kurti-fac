@@ -409,7 +409,7 @@ function availabilityTone(color) {
       )}
 
       {/* Compact Summary Strip */}
-      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+      <Grid container spacing={1} sx={{ mb: 1.5 }}>
         <Grid size={{ xs: 6, sm: 3 }}>
           <MetricTile label="Total Designs" value={registerStats.totalDesigns} tone="blue" />
         </Grid>
@@ -430,8 +430,8 @@ function availabilityTone(color) {
       </Grid>
 
       {/* Search & Filter Bar */}
-      <SectionCard sx={{ mb: 2.5 }} contentSx={{ p: { xs: 1.75, sm: 2 }, '&:last-child': { pb: { xs: 1.75, sm: 2 } } }}>
-        <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
+      <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.15, sm: 1.35 }, '&:last-child': { pb: { xs: 1.15, sm: 1.35 } } }}>
+        <Grid container spacing={1} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 6, sm: 3 }}>
             <TextField
               id="program-search-exact"
@@ -563,11 +563,106 @@ function availabilityTone(color) {
         />
       ) : filtered.length > 0 ? (
         <>
-          {/* Responsive Card Grid (always on mobile; default on desktop) */}
+          {/* Compact Mobile Design Rows (xs only — fits 5–6 Designs per screen) */}
+          <Stack spacing={0.75} sx={{ display: { xs: 'flex', sm: 'none' } }}>
+            {pagedDesigns.map((p) => {
+              const avail = getFabricAvailabilityStatus(p);
+              const tone = availabilityTone(avail.color);
+              const isSent = Boolean(cuttingByProgramId.get(p.id));
+              const fts = fabricTypesByProgram.get(p.id) || [];
+              return (
+                <Card
+                  key={p.id}
+                  onClick={() => onSelectProgram?.(p.id)}
+                  sx={{
+                    cursor: 'pointer',
+                    borderLeft: `3px solid ${ERP_TONES[tone].accent}`,
+                  }}
+                >
+                  <CardContent sx={{ px: 1.2, py: 0.9, '&:last-child': { pb: 0.9 } }}>
+                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 0.75 }}>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                          {p.program_code}
+                          <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.65, fontSize: '0.78rem' }}>
+                            {p.party_name || 'No Party'}
+                          </Box>
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25, mt: 0.2 }}>
+                          {p.program_date || '—'} · {p.total_colors}C ·{' '}
+                          <Box component="span" sx={{ fontWeight: 700, color: '#1d4ed8', fontVariantNumeric: 'tabular-nums' }}>
+                            {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs} PCS` : '—'}
+                          </Box>
+                          {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
+                          {fts.length > 0 ? ` · ${fts.slice(0, 2).join(', ')}${fts.length > 2 ? ` +${fts.length - 2}` : ''}` : ''}
+                        </Typography>
+                      </Box>
+                      <Stack spacing={0.35} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                        <StatusPill label={avail.label} tone={tone} />
+                      </Stack>
+                    </Stack>
+
+                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 0.65, gap: 0.5 }}>
+                      <StatusPill
+                        icon={<ContentCutOutlinedIcon sx={{ fontSize: 12 }} />}
+                        label={isSent ? 'Sent' : 'Not Sent'}
+                        tone={isSent ? 'green' : 'neutral'}
+                        variant={isSent ? 'soft' : 'outlined'}
+                      />
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                        <Button
+                          size="small"
+                          variant="text"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectProgram?.(p.id);
+                          }}
+                          sx={{ minHeight: 28, px: 0.9, fontSize: '0.75rem', fontWeight: 700 }}
+                        >
+                          Details
+                        </Button>
+                        {canManagePrograms && typeof onEditProgram === 'function' && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            aria-label={`Edit Design ${p.program_code}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditProgram(p.id);
+                            }}
+                            sx={{ minWidth: 30, minHeight: 28, px: 0.6 }}
+                          >
+                            <EditOutlinedIcon sx={{ fontSize: 15 }} />
+                          </Button>
+                        )}
+                        {canManagePrograms && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            color="error"
+                            aria-label={`Delete Design ${p.program_code}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget(p);
+                            }}
+                            sx={{ minWidth: 30, minHeight: 28, px: 0.6 }}
+                          >
+                            <DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />
+                          </Button>
+                        )}
+                      </Stack>
+                    </Stack>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </Stack>
+
+          {/* Tablet/Desktop Card Grid (sm+; hidden on desktop table view) */}
           <Grid
             container
             spacing={1.25}
-            sx={{ display: { xs: 'flex', md: viewMode === 'cards' ? 'flex' : 'none' } }}
+            sx={{ display: { xs: 'none', sm: 'flex', md: viewMode === 'cards' ? 'flex' : 'none' } }}
           >
             {pagedDesigns.map((p) => {
               const avail = getFabricAvailabilityStatus(p);
@@ -593,10 +688,10 @@ function availabilityTone(color) {
                       },
                     }}
                   >
-                    <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1 }}>
+                    <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, display: 'flex', flexDirection: 'column', gap: 1, flex: 1 }}>
                       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1rem' }}>
+                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem', lineHeight: 1.2 }}>
                             Design {p.program_code}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
@@ -606,26 +701,26 @@ function availabilityTone(color) {
                         <StatusPill label={avail.label} tone={tone} />
                       </Stack>
 
-                      <Grid container spacing={1}>
+                      <Grid container spacing={0.75}>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', textAlign: 'center' }}>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#1e40af', fontWeight: 600, fontSize: '0.68rem' }}>Total PCS</Typography>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#1e40af', fontWeight: 600, fontSize: '0.65rem' }}>Total PCS</Typography>
                             <Typography variant="body2" sx={{ fontWeight: 800, color: '#1d4ed8', fontVariantNumeric: 'tabular-nums' }}>
                               {p.total_pcs !== null && p.total_pcs !== undefined ? p.total_pcs : '—'}
                             </Typography>
                           </Box>
                         </Grid>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', textAlign: 'center' }}>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#5b21b6', fontWeight: 600, fontSize: '0.68rem' }}>Colors</Typography>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#5b21b6', fontWeight: 600, fontSize: '0.65rem' }}>Colors</Typography>
                             <Typography variant="body2" sx={{ fontWeight: 800, color: '#6d28d9' }}>
                               {p.total_colors}
                             </Typography>
                           </Box>
                         </Grid>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 1, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#475569', fontWeight: 600, fontSize: '0.68rem' }}>Length</Typography>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#475569', fontWeight: 600, fontSize: '0.65rem' }}>Length</Typography>
                             <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>
                               {p.length_type ? (p.length_type === 'SHORT' ? 'Short' : 'Long') : '—'}
                             </Typography>
@@ -633,9 +728,9 @@ function availabilityTone(color) {
                         </Grid>
                       </Grid>
 
-                      <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.5, alignItems: 'center' }}>
+                      <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.4, alignItems: 'center' }}>
                         <StatusPill
-                          icon={<ContentCutOutlinedIcon sx={{ fontSize: 13 }} />}
+                          icon={<ContentCutOutlinedIcon sx={{ fontSize: 12 }} />}
                           label={isSent ? 'Sent to Cutting' : 'Not Sent'}
                           tone={isSent ? 'green' : 'neutral'}
                           variant={isSent ? 'soft' : 'outlined'}
@@ -645,12 +740,12 @@ function availabilityTone(color) {
                             key={ft}
                             size="small"
                             label={ft}
-                            sx={{ height: 22, backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }}
+                            sx={{ height: 20, fontSize: '0.68rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }}
                           />
                         ))}
                       </Stack>
 
-                      <Stack direction="row" spacing={0.75} sx={{ mt: 'auto', pt: 0.5 }}>
+                      <Stack direction="row" spacing={0.6} sx={{ mt: 'auto', pt: 0.25 }}>
                         <Button
                           size="small"
                           variant="contained"
@@ -659,7 +754,7 @@ function availabilityTone(color) {
                             e.stopPropagation();
                             onSelectProgram?.(p.id);
                           }}
-                          sx={{ flex: 1, minHeight: 34 }}
+                          sx={{ flex: 1, minHeight: 30 }}
                         >
                           Design Details
                         </Button>
@@ -671,7 +766,7 @@ function availabilityTone(color) {
                               e.stopPropagation();
                               onEditProgram(p.id);
                             }}
-                            sx={{ minHeight: 34, px: 1.25 }}
+                            sx={{ minHeight: 30, px: 1 }}
                           >
                             <EditOutlinedIcon fontSize="small" />
                           </Button>
@@ -685,7 +780,7 @@ function availabilityTone(color) {
                               e.stopPropagation();
                               setDeleteTarget(p);
                             }}
-                            sx={{ minHeight: 34, px: 1.25 }}
+                            sx={{ minHeight: 30, px: 1 }}
                           >
                             <DeleteOutlineOutlinedIcon fontSize="small" />
                           </Button>

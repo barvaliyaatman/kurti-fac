@@ -189,20 +189,20 @@ export default function LoginScreen({
       >
         <Box
           sx={{
-            px: { xs: 3, sm: 4 },
-            pt: { xs: 3.5, sm: 4 },
-            pb: 2.5,
+            px: { xs: 2.25, sm: 3 },
+            pt: { xs: 2.5, sm: 3 },
+            pb: 2,
             background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
             borderBottom: '1px solid #e2e8f0',
             textAlign: 'center',
           }}
         >
-          <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Stack spacing={1} sx={{ alignItems: 'center' }}>
             <Box
               sx={{
-                width: 48,
-                height: 48,
-                borderRadius: '14px',
+                width: 42,
+                height: 42,
+                borderRadius: '12px',
                 background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
                 color: '#ffffff',
                 display: 'flex',
@@ -217,15 +217,15 @@ export default function LoginScreen({
               <Typography variant="h3" component="h1" sx={{ fontWeight: 800, color: '#0f172a' }}>
                 Kurti Factory ERP
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
                 Sign in with your mobile number and password
               </Typography>
             </Box>
           </Stack>
         </Box>
 
-        <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
-          <Stack spacing={2.5}>
+        <CardContent sx={{ p: { xs: 2.25, sm: 3 }, '&:last-child': { pb: { xs: 2.25, sm: 3 } } }}>
+          <Stack spacing={1.75}>
 
             {!configured && (
               <Alert severity="warning" sx={{ fontSize: '0.8125rem' }}>
@@ -241,7 +241,7 @@ export default function LoginScreen({
             )}
 
             <Box component="form" onSubmit={handleSubmit} noValidate>
-              <Stack spacing={2.5}>
+              <Stack spacing={1.75}>
                 <Box>
                   <Typography
                     component="label"

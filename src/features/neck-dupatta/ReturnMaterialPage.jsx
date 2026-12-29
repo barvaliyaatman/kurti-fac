@@ -63,7 +63,7 @@ const FIELD_SX = {
     border: 'none',
     boxShadow: 'none',
     backgroundColor: 'transparent',
-    padding: '8px 12px',
+    padding: '6px 10px',
   },
 };
 
@@ -114,6 +114,8 @@ export default function ReturnMaterialPage({
   const [componentFilter, setComponentFilter] = useState('ALL');
   const [destFilter, setDestFilter] = useState('ALL');
   const [pendingPage, setPendingPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [completedPage, setCompletedPage] = useState(1);
   const PAGE_SIZE = 15;
 
   const [returnTarget, setReturnTarget] = useState(null);
@@ -196,11 +198,23 @@ export default function ReturnMaterialPage({
 
   useEffect(() => {
     setPendingPage(1);
+    setHistoryPage(1);
+    setCompletedPage(1);
   }, [search, componentFilter, destFilter]);
 
   const pagedPendingReturns = useMemo(
     () => pendingReturns.slice((pendingPage - 1) * PAGE_SIZE, pendingPage * PAGE_SIZE),
     [pendingReturns, pendingPage]
+  );
+
+  const pagedCompletedDesigns = useMemo(
+    () => filteredCompletedDesigns.slice((completedPage - 1) * PAGE_SIZE, completedPage * PAGE_SIZE),
+    [filteredCompletedDesigns, completedPage]
+  );
+
+  const pagedReturns = useMemo(
+    () => filteredReturns.slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE),
+    [filteredReturns, historyPage]
   );
 
   if (!canView) {
@@ -254,7 +268,7 @@ export default function ReturnMaterialPage({
       )}
 
       {/* KPI Strip */}
-      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+      <Grid container spacing={1} sx={{ mb: 1.5 }}>
         <Grid size={{ xs: 6, sm: 4 }}>
           <MetricTile
             label="Pending Designs"
@@ -285,8 +299,8 @@ export default function ReturnMaterialPage({
       </Grid>
 
       {/* Search & Filters */}
-      <SectionCard sx={{ mb: 2 }} contentSx={{ p: { xs: 1.5, sm: 1.75 }, '&:last-child': { pb: { xs: 1.5, sm: 1.75 } } }}>
-        <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
+      <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.15, sm: 1.35 }, '&:last-child': { pb: { xs: 1.15, sm: 1.35 } } }}>
+        <Grid container spacing={1} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
               id="return-material-search"
@@ -337,7 +351,7 @@ export default function ReturnMaterialPage({
       </SectionCard>
 
       {/* Main 2 Tabs: Pending Return | Completed */}
-      <Card sx={{ mb: 2.5 }}>
+      <Card sx={{ mb: 1.5 }}>
         <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1 }}>
           <Tab value="PENDING" label={`Pending Return (${pendingDesigns.length})`} />
           <Tab value="COMPLETED" label={`Completed (${completedDesigns.length})`} />
@@ -380,17 +394,17 @@ export default function ReturnMaterialPage({
             ) : (
               <>
                 {/* Mobile Return Cards */}
-                <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
+                <Stack spacing={0.75} sx={{ display: { xs: 'flex', md: 'none' }, p: 1 }}>
                   {pagedPendingReturns.map((issue) => {
                     const isDup = issue.material_type === 'DUPATTA';
                     return (
                       <Box
                         key={issue.id}
                         sx={{
-                          p: 1.5,
-                          borderRadius: '12px',
+                          p: 1.1,
+                          borderRadius: '10px',
                           border: '1px solid #e2e8f0',
-                          borderLeft: `4px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
+                          borderLeft: `3px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
                         }}
                       >
                         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
@@ -564,10 +578,10 @@ export default function ReturnMaterialPage({
         </Stack>
       ) : (
         /* Tab 2: Completed Designs (ONLY designs where ALL Neck & Dupatta returns are complete) + History */
-        <Stack spacing={2.5}>
+        <Stack spacing={1.5}>
           <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-            <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-              <Typography variant="body1" sx={{ fontWeight: 700 }}>
+            <Box sx={{ px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
                 Fully Completed Designs ({filteredCompletedDesigns.length})
               </Typography>
               <Typography variant="caption" color="text.secondary">
@@ -575,82 +589,98 @@ export default function ReturnMaterialPage({
               </Typography>
             </Box>
             {filteredCompletedDesigns.length === 0 ? (
-              <Box sx={{ p: 4, textAlign: 'center' }}>
+              <Box sx={{ p: 3, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
                   No Designs have completed all Neck and Dupatta returns yet.
                 </Typography>
               </Box>
             ) : (
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Design No.</TableCell>
-                      <TableCell>Party</TableCell>
-                      <TableCell>Neck Status</TableCell>
-                      <TableCell>Dupatta Status</TableCell>
-                      <TableCell align="right">Neck Returned</TableCell>
-                      <TableCell align="right">Dupatta Returned</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredCompletedDesigns.map((d) => (
-                      <TableRow key={d.program_id} hover>
-                        <TableCell sx={{ fontWeight: 700 }}>{d.program_code}</TableCell>
-                        <TableCell>{d.party_name || '—'}</TableCell>
-                        <TableCell><ComponentStatusChip label="Neck" status={d.neck_status} /></TableCell>
-                        <TableCell><ComponentStatusChip label="Dupatta" status={d.dupatta_status} /></TableCell>
-                        <TableCell align="right">{formatMeters(d.neck_returned_m)}</TableCell>
-                        <TableCell align="right">{formatMeters(d.dupatta_returned_m)}</TableCell>
+              <>
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Design No.</TableCell>
+                        <TableCell>Party</TableCell>
+                        <TableCell>Neck Status</TableCell>
+                        <TableCell>Dupatta Status</TableCell>
+                        <TableCell align="right">Neck Returned</TableCell>
+                        <TableCell align="right">Dupatta Returned</TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {pagedCompletedDesigns.map((d) => (
+                        <TableRow key={d.program_id} hover>
+                          <TableCell sx={{ fontWeight: 700 }}>{d.program_code}</TableCell>
+                          <TableCell>{d.party_name || '—'}</TableCell>
+                          <TableCell><ComponentStatusChip label="Neck" status={d.neck_status} /></TableCell>
+                          <TableCell><ComponentStatusChip label="Dupatta" status={d.dupatta_status} /></TableCell>
+                          <TableCell align="right">{formatMeters(d.neck_returned_m)}</TableCell>
+                          <TableCell align="right">{formatMeters(d.dupatta_returned_m)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                <CompactPagination
+                  totalItems={filteredCompletedDesigns.length}
+                  page={completedPage}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setCompletedPage}
+                />
+              </>
             )}
           </Card>
 
           <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-            <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-              <Typography variant="body1" sx={{ fontWeight: 700 }}>
+            <Box sx={{ px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
                 Return Records History ({filteredReturns.length})
               </Typography>
             </Box>
             {filteredReturns.length === 0 ? (
-              <Box sx={{ p: 4, textAlign: 'center' }}>
+              <Box sx={{ p: 3, textAlign: 'center' }}>
                 <Typography variant="body2" color="text.secondary">
                   No return records recorded yet.
                 </Typography>
               </Box>
             ) : (
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Return Date</TableCell>
-                      <TableCell>Issue Date</TableCell>
-                      <TableCell>Design / Color</TableCell>
-                      <TableCell>Component</TableCell>
-                      <TableCell>From</TableCell>
-                      <TableCell align="right">Returned</TableCell>
-                      <TableCell>Remarks</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredReturns.map((r) => (
-                      <TableRow key={r.id} hover>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.return_date)}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.issue_date)}</TableCell>
-                        <TableCell><strong>{r.program_code}</strong> · {formatColorText(r)}</TableCell>
-                        <TableCell>{r.material_type}</TableCell>
-                        <TableCell>{r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.meter_qty)}</TableCell>
-                        <TableCell>{r.remarks || '—'}</TableCell>
+              <>
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Return Date</TableCell>
+                        <TableCell>Issue Date</TableCell>
+                        <TableCell>Design / Color</TableCell>
+                        <TableCell>Component</TableCell>
+                        <TableCell>From</TableCell>
+                        <TableCell align="right">Returned</TableCell>
+                        <TableCell>Remarks</TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {pagedReturns.map((r) => (
+                        <TableRow key={r.id} hover>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.return_date)}</TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(r.issue_date)}</TableCell>
+                          <TableCell><strong>{r.program_code}</strong> · {formatColorText(r)}</TableCell>
+                          <TableCell>{r.material_type}</TableCell>
+                          <TableCell>{r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.meter_qty)}</TableCell>
+                          <TableCell>{r.remarks || '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                <CompactPagination
+                  totalItems={filteredReturns.length}
+                  page={historyPage}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setHistoryPage}
+                />
+              </>
             )}
           </Card>
         </Stack>

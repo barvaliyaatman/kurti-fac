@@ -72,6 +72,7 @@ export default function BillHistoryPanel({
   isAdmin = false,
 }) {
   const [search, setSearch] = useState('');
+  const [designFilter, setDesignFilter] = useState('ALL');
   const [expandedRolls, setExpandedRolls] = useState(() => new Set());
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
@@ -101,14 +102,21 @@ export default function BillHistoryPanel({
     [bills, selectedBillKey]
   );
 
+  React.useEffect(() => {
+    setDesignFilter('ALL');
+  }, [selectedBillKey]);
+
   // Full Bill Detail View
   if (selectedBill) {
+    const visibleDesigns = designFilter === 'ALL'
+      ? selectedBill.designs
+      : selectedBill.designs.filter((d) => d.key === designFilter);
     return (
-      <Stack spacing={2.25}>
+      <Stack spacing={1.25}>
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.25}
-          sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
+          direction="row"
+          spacing={1}
+          sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75 }}
         >
           <Button
             size="small"
@@ -142,31 +150,31 @@ export default function BillHistoryPanel({
             <StatusPill label={formatMeters(selectedBill.total_meters)} tone="blue" />
           }
         >
-          <Grid container spacing={2}>
+          <Grid container spacing={1.25}>
             <Grid size={{ xs: 6, sm: 3 }}>
               <InfoDatum
-                icon={<StorefrontOutlinedIcon sx={{ fontSize: 14 }} />}
+                icon={<StorefrontOutlinedIcon sx={{ fontSize: 13 }} />}
                 label="Supplier Name"
                 value={selectedBill.supplier_name || '—'}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 3 }}>
               <InfoDatum
-                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} />}
+                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 13 }} />}
                 label="Bill Date"
                 value={formatDisplayDate(selectedBill.bill_date)}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 3 }}>
               <InfoDatum
-                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} />}
+                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 13 }} />}
                 label="Received Date"
                 value={formatDisplayDate(selectedBill.receipt_date)}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 3 }}>
               <InfoDatum
-                icon={<LayersOutlinedIcon sx={{ fontSize: 14 }} />}
+                icon={<LayersOutlinedIcon sx={{ fontSize: 13 }} />}
                 label="Designs / Entries / Rolls"
                 value={`${selectedBill.design_count} / ${selectedBill.entry_count} / ${selectedBill.total_rolls}`}
                 valueColor={ERP_TONES.blue.value}
@@ -175,8 +183,32 @@ export default function BillHistoryPanel({
           </Grid>
         </SectionCard>
 
+        {selectedBill.designs.length > 1 && (
+          <Stack direction="row" spacing={0.6} sx={{ flexWrap: 'wrap', rowGap: 0.5, alignItems: 'center' }}>
+            <Chip
+              size="small"
+              label={`All Designs (${selectedBill.designs.length})`}
+              color={designFilter === 'ALL' ? 'primary' : 'default'}
+              variant={designFilter === 'ALL' ? 'filled' : 'outlined'}
+              clickable
+              onClick={() => setDesignFilter('ALL')}
+            />
+            {selectedBill.designs.map((d) => (
+              <Chip
+                key={d.key}
+                size="small"
+                label={d.program_id ? `Design ${d.program_code}` : 'Pending Stock'}
+                color={designFilter === d.key ? 'primary' : 'default'}
+                variant={designFilter === d.key ? 'filled' : 'outlined'}
+                clickable
+                onClick={() => setDesignFilter(d.key)}
+              />
+            ))}
+          </Stack>
+        )}
+
         {/* Design -> Color -> Fabric Type -> Collapsible Roll Meters */}
-        {selectedBill.designs.map((d) => (
+        {visibleDesigns.map((d) => (
           <SectionCard
             key={d.key}
             title={d.program_id ? `Design ${d.program_code}` : 'Pending Stock (Unassigned)'}
@@ -191,14 +223,14 @@ export default function BillHistoryPanel({
               />
             }
           >
-            <Stack spacing={2} divider={<Divider flexItem />}>
+            <Stack spacing={1.25} divider={<Divider flexItem />}>
               {d.colors.map((c) => (
                 <Box key={c.key}>
-                  <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', mb: 1.25 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', mb: 0.75 }}>
                     {c.color_no ? `#${c.color_no} ` : ''}{c.color_name || '—'}
                   </Typography>
 
-                  <Grid container spacing={1.5}>
+                  <Grid container spacing={1}>
                     {c.fabrics.map((fg) => {
                       const rollKey = `${selectedBill.key}::${d.key}::${c.key}::${fg.fabric_type_key}`;
                       const rollsOpen = expandedRolls.has(rollKey);
@@ -206,14 +238,14 @@ export default function BillHistoryPanel({
                         <Grid key={fg.fabric_type_key} size={{ xs: 12, md: c.fabrics.length > 1 ? 6 : 12 }}>
                           <Box
                             sx={{
-                              p: 1.75,
-                              borderRadius: '12px',
+                              p: 1.15,
+                              borderRadius: '10px',
                               border: '1px solid',
                               borderColor: fg.is_main_fabric ? ERP_TONES.green.strongBorder : '#e2e8f0',
                               backgroundColor: '#ffffff',
                               display: 'flex',
                               flexDirection: 'column',
-                              gap: 1.25,
+                              gap: 0.85,
                               height: '100%',
                             }}
                           >
@@ -233,13 +265,13 @@ export default function BillHistoryPanel({
                               />
                             </Stack>
 
-                            <Grid container spacing={1.25}>
+                            <Grid container spacing={0.85}>
                               <Grid size={{ xs: 6 }}>
-                                <Box sx={{ p: 1.25, borderRadius: '10px', backgroundColor: ERP_TONES.blue.bg, border: `1px solid ${ERP_TONES.blue.border}` }}>
-                                  <Typography variant="caption" sx={{ color: ERP_TONES.blue.text, fontWeight: 700, display: 'block' }}>
+                                <Box sx={{ px: 1, py: 0.7, borderRadius: '8px', backgroundColor: ERP_TONES.blue.bg, border: `1px solid ${ERP_TONES.blue.border}` }}>
+                                  <Typography variant="caption" sx={{ color: ERP_TONES.blue.text, fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}>
                                     Total Received
                                   </Typography>
-                                  <Typography variant="body1" sx={{ fontWeight: 800, color: ERP_TONES.blue.value, fontVariantNumeric: 'tabular-nums' }}>
+                                  <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.blue.value, fontVariantNumeric: 'tabular-nums', mt: 0.15 }}>
                                     {formatMeters(fg.total_received_meters)}
                                   </Typography>
                                 </Box>
@@ -247,21 +279,22 @@ export default function BillHistoryPanel({
                               <Grid size={{ xs: 6 }}>
                                 <Box
                                   sx={{
-                                    p: 1.25,
-                                    borderRadius: '10px',
+                                    px: 1,
+                                    py: 0.7,
+                                    borderRadius: '8px',
                                     backgroundColor: fg.available_meters > 0 ? ERP_TONES.green.bg : '#f8fafc',
                                     border: `1px solid ${fg.available_meters > 0 ? ERP_TONES.green.border : '#e2e8f0'}`,
                                   }}
                                 >
                                   <Typography
                                     variant="caption"
-                                    sx={{ color: fg.available_meters > 0 ? ERP_TONES.green.text : '#64748b', fontWeight: 700, display: 'block' }}
+                                    sx={{ color: fg.available_meters > 0 ? ERP_TONES.green.text : '#64748b', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}
                                   >
                                     Current Available
                                   </Typography>
                                   <Typography
-                                    variant="body1"
-                                    sx={{ fontWeight: 800, color: fg.available_meters > 0 ? ERP_TONES.green.value : '#64748b', fontVariantNumeric: 'tabular-nums' }}
+                                    variant="body2"
+                                    sx={{ fontWeight: 800, color: fg.available_meters > 0 ? ERP_TONES.green.value : '#64748b', fontVariantNumeric: 'tabular-nums', mt: 0.15 }}
                                   >
                                     {formatMeters(fg.available_meters)}
                                   </Typography>
@@ -394,8 +427,8 @@ export default function BillHistoryPanel({
 
   // Bill History List View
   return (
-    <Stack spacing={2}>
-      <SectionCard contentSx={{ p: { xs: 1.75, sm: 2 }, '&:last-child': { pb: { xs: 1.75, sm: 2 } } }}>
+    <Stack spacing={1.25}>
+      <SectionCard contentSx={{ p: { xs: 1.15, sm: 1.35 }, '&:last-child': { pb: { xs: 1.15, sm: 1.35 } } }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
           <TextField
             id="bill-history-search"

@@ -65,7 +65,7 @@ const FIELD_SX = {
     border: 'none',
     boxShadow: 'none',
     backgroundColor: 'transparent',
-    padding: '10px 12px',
+    padding: '6px 10px',
   },
 };
 
@@ -560,13 +560,13 @@ export default function FabricEntryScreen({
       />
 
       {programsError && (
-        <Alert severity="warning" sx={{ mb: 3, fontSize: '0.8125rem' }}>
+        <Alert severity="warning" sx={{ mb: 1.25, fontSize: '0.8125rem' }}>
           {programsError}
         </Alert>
       )}
 
       {colorLoadError && (
-        <Alert severity="info" sx={{ mb: 3, fontSize: '0.8125rem' }}>
+        <Alert severity="info" sx={{ mb: 1.25, fontSize: '0.8125rem' }}>
           {colorLoadError}
         </Alert>
       )}
@@ -575,14 +575,14 @@ export default function FabricEntryScreen({
         <Alert
           severity="success"
           onClose={() => setSuccessMsg('')}
-          sx={{ mb: 3, fontSize: '0.8125rem' }}
+          sx={{ mb: 1.25, fontSize: '0.8125rem' }}
         >
           {successMsg}
         </Alert>
       )}
 
       {submitError && (
-        <Alert severity="error" role="alert" sx={{ mb: 3, fontSize: '0.8125rem' }}>
+        <Alert severity="error" role="alert" sx={{ mb: 1.25, fontSize: '0.8125rem' }}>
           {submitError}
         </Alert>
       )}

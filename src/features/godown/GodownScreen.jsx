@@ -251,17 +251,17 @@ function ColorDetailsCard({
       <Box
         onClick={onToggle}
         sx={{
-          px: 1.5,
-          py: 1.25,
+          px: 1.2,
+          py: 0.85,
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
+          gap: 0.55,
         }}
       >
         <Stack
           direction={{ xs: 'column', md: 'row' }}
-          spacing={1}
+          spacing={0.65}
           sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'center' } }}
         >
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
@@ -302,8 +302,8 @@ function ColorDetailsCard({
 
           <Stack
             direction="row"
-            spacing={1.5}
-            sx={{ flexWrap: 'wrap', rowGap: 0.75, alignItems: 'center', pl: { xs: 4, md: 0 } }}
+            spacing={1.1}
+            sx={{ flexWrap: 'wrap', rowGap: 0.45, alignItems: 'center', pl: { xs: 3.5, md: 0 } }}
           >
             <StatPair label="Available" value={formatMeters(color.general_meters + color.neck_meters + color.dupatta_meters)} tone="primary.main" />
             {hasRelevantNeck && (
@@ -359,7 +359,7 @@ function ColorDetailsCard({
       </Box>
 
       <Collapse in={expanded} timeout="auto" unmountOnExit>
-        <Box sx={{ px: 2, py: 1.5, backgroundColor: 'surfaceMuted', borderTop: '1px solid', borderColor: 'divider' }}>
+        <Box sx={{ px: 1.25, py: 0.9, backgroundColor: 'surfaceMuted', borderTop: '1px solid', borderColor: 'divider' }}>
           {fabricGroups.length === 0 ? (
             <Typography variant="caption" color="text.secondary">
               {color.has_stock
@@ -367,7 +367,7 @@ function ColorDetailsCard({
                 : 'No positive Godown stock recorded for this Color yet.'}
             </Typography>
           ) : (
-            <Stack spacing={1.25} divider={<Divider flexItem />}>
+            <Stack spacing={0.85} divider={<Divider flexItem />}>
               {fabricGroups.map((fg) => {
                 const isMain = mainFabricKey && fg.fabric_type_key === mainFabricKey;
                 const matchingBucket = (color.fabrics || []).find(

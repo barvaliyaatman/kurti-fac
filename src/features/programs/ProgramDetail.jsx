@@ -963,26 +963,28 @@ export default function ProgramDetail({
                                 height: '100%',
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 1.5,
+                                gap: 1,
                               }}
                             >
                               {/* Fabric Header + Main Fabric Badge + Action */}
                               <Stack
                                 direction="row"
-                                spacing={1}
-                                sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}
+                                spacing={0.75}
+                                sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
                               >
-                                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75 }}>
-                                  <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                                <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.4 }}>
+                                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
                                     {fg.fabric_type}
                                   </Typography>
                                   <Chip
                                     size="small"
-                                    icon={isMain ? <StarOutlinedIcon sx={{ fontSize: 14 }} /> : undefined}
+                                    icon={isMain ? <StarOutlinedIcon sx={{ fontSize: 13 }} /> : undefined}
                                     label={isMain ? 'Main Fabric' : 'Other Fabric'}
                                     sx={
                                       isMain
                                         ? {
+                                            height: 21,
+                                            fontSize: '0.68rem',
                                             backgroundColor: '#dcfce7',
                                             color: '#166534',
                                             border: '1px solid #86efac',
@@ -990,6 +992,8 @@ export default function ProgramDetail({
                                             '& .MuiChip-icon': { color: '#16a34a' },
                                           }
                                         : {
+                                            height: 21,
+                                            fontSize: '0.68rem',
                                             backgroundColor: '#f1f5f9',
                                             color: '#475569',
                                             border: '1px solid #cbd5e1',
@@ -1001,6 +1005,8 @@ export default function ProgramDetail({
                                     size="small"
                                     label={`${fg.roll_count} ${fg.roll_count === 1 ? 'Roll' : 'Rolls'}`}
                                     sx={{
+                                      height: 21,
+                                      fontSize: '0.68rem',
                                       backgroundColor: '#f8fafc',
                                       color: '#334155',
                                       border: '1px solid #e2e8f0',
@@ -1016,7 +1022,7 @@ export default function ProgramDetail({
                                       variant="outlined"
                                       color="success"
                                       onClick={() => handleSetMainFabric(fg.fabric_type)}
-                                      sx={{ minHeight: 30, px: 1.5, textTransform: 'none', fontSize: '0.75rem' }}
+                                      sx={{ minHeight: 26, px: 1.1, textTransform: 'none', fontSize: '0.72rem' }}
                                     >
                                       Mark as Main (Design)
                                     </Button>
@@ -1025,26 +1031,28 @@ export default function ProgramDetail({
                               </Stack>
 
                               {/* Received (Blue) & Available (Green) Stock Cards */}
-                              <Grid container spacing={1.5}>
+                              <Grid container spacing={0.85}>
                                 <Grid size={{ xs: 6 }}>
                                   <Box
                                     sx={{
-                                      p: 1.5,
-                                      borderRadius: '10px',
+                                      px: 1.1,
+                                      py: 0.75,
+                                      borderRadius: '8px',
                                       backgroundColor: '#eff6ff',
                                       border: '1px solid #bfdbfe',
                                     }}
                                   >
-                                    <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 700, display: 'block' }}>
+                                    <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}>
                                       Total Received
                                     </Typography>
                                     <Typography
-                                      variant="h4"
+                                      variant="body1"
                                       sx={{
-                                        fontSize: { xs: '1.05rem', sm: '1.15rem' },
+                                        fontSize: { xs: '0.94rem', sm: '1rem' },
                                         fontWeight: 800,
                                         color: '#1d4ed8',
-                                        mt: 0.25,
+                                        mt: 0.15,
+                                        lineHeight: 1.2,
                                         fontVariantNumeric: 'tabular-nums',
                                       }}
                                     >
@@ -1056,8 +1064,9 @@ export default function ProgramDetail({
                                 <Grid size={{ xs: 6 }}>
                                   <Box
                                     sx={{
-                                      p: 1.5,
-                                      borderRadius: '10px',
+                                      px: 1.1,
+                                      py: 0.75,
+                                      borderRadius: '8px',
                                       backgroundColor: availM > 0 ? '#f0fdf4' : '#f8fafc',
                                       border: '1px solid',
                                       borderColor: availM > 0 ? '#bbf7d0' : '#e2e8f0',
@@ -1065,17 +1074,18 @@ export default function ProgramDetail({
                                   >
                                     <Typography
                                       variant="caption"
-                                      sx={{ color: availM > 0 ? '#166534' : '#64748b', fontWeight: 700, display: 'block' }}
+                                      sx={{ color: availM > 0 ? '#166534' : '#64748b', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}
                                     >
                                       Current Available
                                     </Typography>
                                     <Typography
-                                      variant="h4"
+                                      variant="body1"
                                       sx={{
-                                        fontSize: { xs: '1.05rem', sm: '1.15rem' },
+                                        fontSize: { xs: '0.94rem', sm: '1rem' },
                                         fontWeight: 800,
                                         color: availM > 0 ? '#15803d' : '#64748b',
-                                        mt: 0.25,
+                                        mt: 0.15,
+                                        lineHeight: 1.2,
                                         fontVariantNumeric: 'tabular-nums',
                                       }}
                                     >
@@ -1098,10 +1108,11 @@ export default function ProgramDetail({
                                     borderColor: '#e2e8f0',
                                     backgroundColor: '#f8fafc',
                                     color: '#334155',
-                                    minHeight: 34,
+                                    minHeight: 30,
                                     width: '100%',
                                     justifyContent: 'space-between',
-                                    px: 1.75,
+                                    px: 1.25,
+                                    fontSize: '0.76rem',
                                   }}
                                 >
                                   {rollsOpen
@@ -1112,21 +1123,21 @@ export default function ProgramDetail({
                                 <Collapse in={rollsOpen} timeout="auto" unmountOnExit>
                                   <Box
                                     sx={{
-                                      mt: 1.25,
-                                      p: 1.5,
+                                      mt: 0.75,
+                                      p: 1,
                                       borderRadius: '8px',
                                       backgroundColor: '#f8fafc',
                                       border: '1px solid #e2e8f0',
                                     }}
                                   >
-                                    <Stack spacing={0.5}>
+                                    <Stack spacing={0.35}>
                                       {fg.rolls.map((r, ri) => (
                                         <Stack
                                           key={r.id || `${rollKey}-${ri}`}
                                           direction="row"
                                           sx={{
-                                            px: 1.25,
-                                            py: 0.65,
+                                            px: 1,
+                                            py: 0.4,
                                             borderRadius: '6px',
                                             backgroundColor: '#ffffff',
                                             border: '1px solid #e2e8f0',
@@ -1137,7 +1148,7 @@ export default function ProgramDetail({
                                           <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
                                             Roll {ri + 1}:
                                           </Typography>
-                                          <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                          <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                                             {formatMeters(r.meter_qty)}
                                           </Typography>
                                         </Stack>
@@ -1145,7 +1156,7 @@ export default function ProgramDetail({
                                     </Stack>
 
                                     {fg.sources.length > 0 && (
-                                      <Stack spacing={0.25} sx={{ mt: 1.25, pt: 1, borderTop: '1px solid #e2e8f0' }}>
+                                      <Stack spacing={0.2} sx={{ mt: 0.85, pt: 0.7, borderTop: '1px solid #e2e8f0' }}>
                                         {fg.sources.map((src) => (
                                           <Typography key={src.key} variant="caption" color="text.secondary">
                                             Bill {src.bill_number} · {src.supplier_name} · {formatDisplayDate(src.receipt_date)}
@@ -1165,24 +1176,24 @@ export default function ProgramDetail({
 
                   {/* 6. NECK & DUPATTA ISSUE-ONLY CARDS (Zero return fields!) */}
                   {canViewGodown && (
-                    <Grid container spacing={2}>
+                    <Grid container spacing={1}>
                       {/* Neck Card */}
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <Box
                           sx={{
-                            p: 2,
-                            borderRadius: '12px',
+                            p: 1.25,
+                            borderRadius: '10px',
                             backgroundColor: '#f0f7ff',
                             border: '1px solid #bfdbfe',
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
-                            gap: 1.25,
+                            gap: 0.85,
                           }}
                         >
                           <Box>
-                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 0.75, mb: 0.5, flexWrap: 'wrap' }}>
                               <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                                 <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e40af' }}>
                                   Neck
@@ -1251,7 +1262,7 @@ export default function ProgramDetail({
                                   disabled={!canIssueMain}
                                   onClick={() => setIssueDialog({ color: c, component: 'NECK' })}
                                   sx={{
-                                    minHeight: 38,
+                                    minHeight: 32,
                                     backgroundColor: '#2563eb',
                                     '&:hover': { backgroundColor: '#1d4ed8' },
                                   }}
@@ -1268,19 +1279,19 @@ export default function ProgramDetail({
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <Box
                           sx={{
-                            p: 2,
-                            borderRadius: '12px',
+                            p: 1.25,
+                            borderRadius: '10px',
                             backgroundColor: '#f5f3ff',
                             border: '1px solid #ddd6fe',
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
-                            gap: 1.25,
+                            gap: 0.85,
                           }}
                         >
                           <Box>
-                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 0.75, mb: 0.5, flexWrap: 'wrap' }}>
                               <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                                 <Typography variant="body2" sx={{ fontWeight: 800, color: '#5b21b6' }}>
                                   Dupatta
@@ -1349,7 +1360,7 @@ export default function ProgramDetail({
                                   disabled={!canIssueMain}
                                   onClick={() => setIssueDialog({ color: c, component: 'DUPATTA' })}
                                   sx={{
-                                    minHeight: 38,
+                                    minHeight: 32,
                                     backgroundColor: '#7c3aed',
                                     '&:hover': { backgroundColor: '#6d28d9' },
                                   }}
