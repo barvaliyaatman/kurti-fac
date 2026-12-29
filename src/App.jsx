@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   AppBar,
+  Avatar,
   BottomNavigation,
   BottomNavigationAction,
   Box,
   Button,
-  Chip,
   Divider,
   Drawer,
   List,
@@ -26,6 +26,7 @@ import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
+import { ERP_TONES, StatusPill } from './components/ErpUi.jsx';
 import DashboardPage from './features/dashboard/DashboardPage';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
@@ -35,13 +36,20 @@ import GodownScreen from './features/godown/GodownScreen';
 import IssueMaterialPage from './features/neck-dupatta/IssueMaterialPage';
 import ReturnMaterialPage from './features/neck-dupatta/ReturnMaterialPage';
 
-const SIDEBAR_WIDTH = 220;
+const SIDEBAR_WIDTH = 236;
 
-function getRoleBadgeLabel(role) {
-  if (role === 'ADMIN') return 'ADMIN';
-  if (role === 'OWNER') return 'OWNER';
-  if (role === 'CUTTING_MASTER') return 'CUTTING MASTER';
-  return 'READ ONLY';
+function getRoleBadgeMeta(role) {
+  if (role === 'ADMIN') return { label: 'ADMIN', tone: 'blue' };
+  if (role === 'OWNER') return { label: 'OWNER', tone: 'amber' };
+  if (role === 'CUTTING_MASTER') return { label: 'CUTTING MASTER', tone: 'lavender' };
+  return { label: 'READ ONLY', tone: 'neutral' };
+}
+
+function getInitials(name, phone) {
+  const raw = (name || phone || 'KF').trim();
+  const parts = raw.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return raw.slice(0, 2).toUpperCase();
 }
 
 // Note: user, profile, and role are passed from AuthGate for read-only context.
@@ -60,6 +68,7 @@ export default function App({ user, profile, role, onSignOut }) {
 
   const isAdmin = role === 'ADMIN';
   const canViewFabric = role === 'ADMIN' || role === 'OWNER';
+  const roleBadge = getRoleBadgeMeta(role);
 
   const handleSignOutClick = async () => {
     if (!onSignOut || isSigningOut) return;
@@ -228,16 +237,16 @@ export default function App({ user, profile, role, onSignOut }) {
         elevation={0}
         color="inherit"
         sx={{
-          backgroundColor: 'background.paper',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
+          backgroundColor: 'rgba(255, 255, 255, 0.96)',
+          backdropFilter: 'blur(8px)',
+          borderBottom: '1px solid #e2e8f0',
           zIndex: (theme) => theme.zIndex.drawer + 1,
         }}
       >
         <Toolbar
           sx={{
-            minHeight: { xs: 56, md: 60 },
-            px: { xs: 3, md: 4 },
+            minHeight: { xs: 56, md: 62 },
+            px: { xs: 2, sm: 3, md: 3.5 },
             justifyContent: 'space-between',
             gap: 2,
           }}
@@ -249,55 +258,52 @@ export default function App({ user, profile, role, onSignOut }) {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 2,
+              gap: 1.5,
               cursor: 'pointer',
               background: 'none',
               border: 'none',
               padding: 0,
               textAlign: 'left',
+              minWidth: 0,
             }}
           >
             <Box
               sx={{
-                width: 34,
-                height: 34,
-                borderRadius: '8px',
-                backgroundColor: 'primary.main',
-                color: 'primary.contrastText',
+                width: 36,
+                height: 36,
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
+                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)',
               }}
             >
               <FactoryOutlinedIcon fontSize="small" />
             </Box>
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography
                 variant="body1"
-                sx={{ fontWeight: 700, lineHeight: 1.2, color: 'text.primary' }}
+                sx={{ fontWeight: 800, lineHeight: 1.15, color: '#0f172a', letterSpacing: '-0.01em' }}
               >
-                Kurti Factory
+                Kurti Factory ERP
               </Typography>
               <Typography
                 variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', lineHeight: 1.1 }}
+                sx={{ display: 'block', lineHeight: 1.15, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
-                {profile?.full_name || user?.phone || 'Production App'}
+                {profile?.full_name || user?.phone || 'Production Workspace'}
               </Typography>
             </Box>
           </Box>
 
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
             {role && (
-              <Chip
-                size="small"
-                label={getRoleBadgeLabel(role)}
-                color={role === 'ADMIN' ? 'primary' : role === 'OWNER' ? 'warning' : 'info'}
-                variant="outlined"
-                sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
-              />
+              <Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+                <StatusPill label={roleBadge.label} tone={roleBadge.tone} />
+              </Box>
             )}
 
             {onSignOut && (
@@ -310,9 +316,9 @@ export default function App({ user, profile, role, onSignOut }) {
                 disabled={isSigningOut}
                 aria-label="Sign out"
                 sx={{
-                  borderColor: 'divider',
+                  borderColor: '#cbd5e1',
                   minHeight: 36,
-                  px: { xs: 2, sm: 3 },
+                  px: { xs: 1.5, sm: 2 },
                 }}
               >
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
@@ -325,7 +331,7 @@ export default function App({ user, profile, role, onSignOut }) {
       </AppBar>
 
       {/* Body: Desktop Sidebar + Main Content */}
-      <Box sx={{ display: 'flex', flex: 1 }}>
+      <Box sx={{ display: 'flex', flex: 1, minWidth: 0 }}>
         <Drawer
           variant="permanent"
           sx={{
@@ -335,37 +341,57 @@ export default function App({ user, profile, role, onSignOut }) {
             '& .MuiDrawer-paper': {
               width: SIDEBAR_WIDTH,
               boxSizing: 'border-box',
-              top: 60,
-              height: 'calc(100vh - 60px)',
-              borderRight: '1px solid',
-              borderColor: 'divider',
-              backgroundColor: 'background.paper',
+              top: 62,
+              height: 'calc(100vh - 62px)',
+              borderRight: '1px solid #e2e8f0',
+              backgroundColor: '#ffffff',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
             },
           }}
         >
-          <Box sx={{ p: 2 }}>
+          <Box sx={{ p: 2, overflowY: 'auto' }}>
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ px: 2, py: 1, display: 'block', fontWeight: 700, textTransform: 'uppercase' }}
+              sx={{
+                px: 1.5,
+                py: 0.75,
+                display: 'block',
+                fontWeight: 700,
+                fontSize: '0.68rem',
+                color: '#94a3b8',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+              }}
             >
-              Navigation
+              Main Menu
             </Typography>
-            <List disablePadding>
+            <List disablePadding sx={{ mt: 0.5 }}>
               {navItems.map((item) => (
                 <ListItemButton
                   key={item.id}
                   selected={item.active}
                   onClick={item.onClick}
                   sx={{
-                    borderRadius: '8px',
+                    borderRadius: '10px',
                     mb: 0.5,
+                    px: 1.5,
                     minHeight: 42,
+                    border: '1px solid',
+                    borderColor: item.active ? ERP_TONES.blue.border : 'transparent',
+                    color: item.active ? ERP_TONES.blue.text : '#334155',
+                    '& .MuiListItemIcon-root': {
+                      color: item.active ? ERP_TONES.blue.accent : '#64748b',
+                    },
+                    '&:hover': {
+                      backgroundColor: item.active ? ERP_TONES.blue.bg : '#f8fafc',
+                    },
                     '&.Mui-selected': {
-                      backgroundColor: 'primary.light',
-                      color: 'primary.main',
-                      '& .MuiListItemIcon-root': {
-                        color: 'primary.main',
+                      backgroundColor: ERP_TONES.blue.bg,
+                      color: ERP_TONES.blue.text,
+                      '&:hover': {
+                        backgroundColor: ERP_TONES.blue.chipBg,
                       },
                     },
                   }}
@@ -373,15 +399,68 @@ export default function App({ user, profile, role, onSignOut }) {
                   <ListItemIcon sx={{ minWidth: 34 }}>{item.icon}</ListItemIcon>
                   <ListItemText
                     primary={item.label}
-                    slotProps={{ primary: { variant: 'body2', fontWeight: item.active ? 600 : 500 } }}
+                    slotProps={{
+                      primary: {
+                        variant: 'body2',
+                        sx: {
+                          fontWeight: item.active ? 700 : 500,
+                          color: 'inherit',
+                        },
+                      },
+                    }}
                   />
                 </ListItemButton>
               ))}
             </List>
-            <Divider sx={{ my: 2 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ px: 2, display: 'block' }}>
-              Factory Workspace
-            </Typography>
+          </Box>
+
+          {/* Subtle User Context Footer */}
+          <Box sx={{ p: 2 }}>
+            <Divider sx={{ mb: 1.75 }} />
+            <Box
+              sx={{
+                p: 1.25,
+                borderRadius: '12px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+              }}
+            >
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+                <Avatar
+                  sx={{
+                    width: 34,
+                    height: 34,
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    backgroundColor: ERP_TONES.blue.chipBg,
+                    color: ERP_TONES.blue.text,
+                  }}
+                >
+                  {getInitials(profile?.full_name, user?.phone)}
+                </Avatar>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: 'block',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {profile?.full_name || 'Factory User'}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ display: 'block', fontSize: '0.7rem', color: '#64748b' }}
+                  >
+                    {roleBadge.label}
+                  </Typography>
+                </Box>
+              </Stack>
+            </Box>
           </Box>
         </Drawer>
 
@@ -390,9 +469,9 @@ export default function App({ user, profile, role, onSignOut }) {
           sx={{
             flex: 1,
             minWidth: 0,
-            px: { xs: 3, sm: 4 },
-            py: { xs: 4, sm: 5 },
-            pb: { xs: 18, md: 6 },
+            px: { xs: 2, sm: 3, md: 3.5 },
+            py: { xs: 2.5, sm: 3.5 },
+            pb: { xs: 14, md: 6 },
           }}
         >
           {(currentView === 'dashboard' ||
@@ -506,9 +585,9 @@ export default function App({ user, profile, role, onSignOut }) {
         </Box>
       </Box>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation — Scrollable, touch-friendly, never covers content */}
       <Paper
-        elevation={3}
+        elevation={0}
         sx={{
           display: { xs: 'block', md: 'none' },
           position: 'fixed',
@@ -516,8 +595,10 @@ export default function App({ user, profile, role, onSignOut }) {
           left: 0,
           right: 0,
           zIndex: (theme) => theme.zIndex.appBar,
-          borderTop: '1px solid',
-          borderColor: 'divider',
+          borderTop: '1px solid #e2e8f0',
+          backgroundColor: 'rgba(255, 255, 255, 0.98)',
+          backdropFilter: 'blur(8px)',
+          boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.06)',
         }}
       >
         <BottomNavigation
@@ -525,9 +606,12 @@ export default function App({ user, profile, role, onSignOut }) {
           onChange={handleMobileNavChange}
           showLabels
           sx={{
-            height: 58,
+            height: 64,
             overflowX: 'auto',
             justifyContent: { xs: 'flex-start', sm: 'center' },
+            backgroundColor: 'transparent',
+            '&::-webkit-scrollbar': { display: 'none' },
+            scrollbarWidth: 'none',
           }}
         >
           {navItems.map((item) => (
@@ -537,10 +621,22 @@ export default function App({ user, profile, role, onSignOut }) {
               label={item.label}
               icon={item.icon}
               sx={{
-                minWidth: 72,
+                minWidth: 78,
                 flexShrink: 0,
-                padding: '6px 8px',
-                borderRadius: 0,
+                px: 1,
+                py: 1,
+                color: '#64748b',
+                borderTop: '2px solid',
+                borderTopColor: item.active ? '#2563eb' : 'transparent',
+                '& .MuiBottomNavigationAction-label': {
+                  fontSize: '0.67rem',
+                  fontWeight: item.active ? 700 : 500,
+                  mt: 0.25,
+                  whiteSpace: 'nowrap',
+                },
+                '&.Mui-selected': {
+                  color: '#2563eb',
+                },
               }}
             />
           ))}

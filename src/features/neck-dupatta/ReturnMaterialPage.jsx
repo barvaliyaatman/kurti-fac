@@ -24,6 +24,17 @@ import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOu
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import InventoryOutlinedIcon from '@mui/icons-material/InventoryOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
+import { InputAdornment } from '@mui/material';
+import {
+  ERP_TONES,
+  EmptyState,
+  LoadingState,
+  MetricTile,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import { formatDisplayDate } from '../../services/godownService.js';
 import defaultHandworkService from '../../services/handworkService.js';
 import defaultNeckDupattaService, {
@@ -199,106 +210,139 @@ export default function ReturnMaterialPage({
   }
 
   return (
-    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: 12 }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.25}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 2 }}
-      >
-        <Box>
-          <Typography variant="h3" component="h1">Return Material</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Record partial or full Neck and Dupatta returns back to Godown. Independent of Cutting status.
-          </Typography>
-        </Box>
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          startIcon={<RefreshOutlinedIcon fontSize="small" />}
-          onClick={loadData}
-          disabled={loading}
-          sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
-        >
-          Refresh
-        </Button>
-      </Stack>
+    <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
+      <PageHeader
+        icon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+        title="Return Material"
+        subtitle="Record partial or full Neck and Dupatta returns back to Godown. Independent of Cutting status."
+        tone="amber"
+        actions={
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={loadData}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
       {successMsg && (
-        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
+        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2 }}>
           {successMsg}
         </Alert>
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2, fontSize: '0.8125rem' }}>
+        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
 
+      {/* KPI Strip */}
+      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <MetricTile
+            label="Pending Designs"
+            value={pendingDesigns.length}
+            sublabel="With pending returns"
+            tone={pendingDesigns.length > 0 ? 'amber' : 'neutral'}
+            onClick={() => setTab('PENDING')}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <MetricTile
+            label="Pending Entries"
+            value={pendingReturns.length}
+            sublabel="Open issue lines"
+            tone="blue"
+            onClick={() => setTab('PENDING')}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <MetricTile
+            label="Completed Designs"
+            value={completedDesigns.length}
+            sublabel="All returns finished"
+            tone="green"
+            onClick={() => setTab('COMPLETED')}
+          />
+        </Grid>
+      </Grid>
+
       {/* Search & Filters */}
-      <Card variant="outlined" sx={{ mb: 2 }}>
-        <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
-          <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <TextField
-                id="return-material-search"
-                label="Search Design No., Party, Color, or Fabric"
-                size="small"
-                fullWidth
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                sx={FIELD_SX}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                {['ALL', 'NECK', 'DUPATTA'].map((opt) => (
-                  <Chip
-                    key={opt}
-                    size="small"
-                    label={opt === 'ALL' ? 'All Components' : opt === 'NECK' ? 'Neck' : 'Dupatta'}
-                    color={componentFilter === opt ? 'primary' : 'default'}
-                    variant={componentFilter === opt ? 'filled' : 'outlined'}
-                    clickable
-                    onClick={() => setComponentFilter(opt)}
-                  />
-                ))}
-                {['ALL', 'EMBROIDERY', 'KHATLI'].map((opt) => (
-                  <Chip
-                    key={opt}
-                    size="small"
-                    label={opt === 'ALL' ? 'All Stages' : opt === 'KHATLI' ? 'Khatli' : 'Embroidery'}
-                    color={destFilter === opt ? 'info' : 'default'}
-                    variant={destFilter === opt ? 'filled' : 'outlined'}
-                    clickable
-                    onClick={() => setDestFilter(opt)}
-                  />
-                ))}
-              </Stack>
-            </Grid>
+      <SectionCard sx={{ mb: 2 }} contentSx={{ p: { xs: 1.5, sm: 1.75 }, '&:last-child': { pb: { xs: 1.5, sm: 1.75 } } }}>
+        <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField
+              id="return-material-search"
+              label="Search Design No., Party, Color, or Fabric"
+              size="small"
+              fullWidth
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlinedIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+              sx={FIELD_SX}
+            />
           </Grid>
-        </CardContent>
-      </Card>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+              {['ALL', 'NECK', 'DUPATTA'].map((opt) => (
+                <Chip
+                  key={opt}
+                  size="small"
+                  label={opt === 'ALL' ? 'All Components' : opt === 'NECK' ? 'Neck' : 'Dupatta'}
+                  color={componentFilter === opt ? 'primary' : 'default'}
+                  variant={componentFilter === opt ? 'filled' : 'outlined'}
+                  clickable
+                  onClick={() => setComponentFilter(opt)}
+                />
+              ))}
+              {['ALL', 'EMBROIDERY', 'KHATLI'].map((opt) => (
+                <Chip
+                  key={opt}
+                  size="small"
+                  label={opt === 'ALL' ? 'All Stages' : opt === 'KHATLI' ? 'Khatli' : 'Embroidery'}
+                  color={destFilter === opt ? 'secondary' : 'default'}
+                  variant={destFilter === opt ? 'filled' : 'outlined'}
+                  clickable
+                  onClick={() => setDestFilter(opt)}
+                />
+              ))}
+            </Stack>
+          </Grid>
+        </Grid>
+      </SectionCard>
 
       {/* Main 2 Tabs: Pending Return | Completed */}
-      <Card variant="outlined" sx={{ mb: 2.5 }}>
+      <Card sx={{ mb: 2.5 }}>
         <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1 }}>
-          <Tab value="PENDING" label={`Pending Return (${pendingDesigns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
-          <Tab value="COMPLETED" label={`Completed (${completedDesigns.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab value="PENDING" label={`Pending Return (${pendingDesigns.length})`} />
+          <Tab value="COMPLETED" label={`Completed (${completedDesigns.length})`} />
         </Tabs>
       </Card>
 
       {loading ? (
-        <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box>
+        <LoadingState label="Loading returns..." />
       ) : tab === 'PENDING' ? (
         <Stack spacing={2}>
           {/* Design-level independent component status summary for pending designs */}
           {pendingDesigns.length > 0 && (
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
               {pendingDesigns.map((d) => (
-                <Card key={d.program_id} variant="outlined" sx={{ px: 1.5, py: 1 }}>
+                <Card key={d.program_id} sx={{ px: 1.5, py: 1, backgroundColor: '#ffffff' }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700 }}>Design {d.program_code}</Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 800, color: '#0f172a' }}>Design {d.program_code}</Typography>
                     <ComponentStatusChip label="Neck" status={d.neck_status} />
                     <ComponentStatusChip label="Dupatta" status={d.dupatta_status} />
                   </Stack>
@@ -307,92 +351,198 @@ export default function ReturnMaterialPage({
             </Stack>
           )}
 
-          <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+          <SectionCard
+            title={`Pending Return Entries (${pendingReturns.length})`}
+            subtitle="Record partial or full returns against each open issue."
+            headerTone="white"
+            contentSx={{ p: 0, '&:last-child': { pb: 0 } }}
+          >
             {pendingReturns.length === 0 ? (
-              <Box sx={{ p: 4, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
-                  No outstanding Neck or Dupatta returns pending.
-                </Typography>
+              <Box sx={{ p: 3 }}>
+                <EmptyState
+                  icon={<AssignmentReturnOutlinedIcon />}
+                  title="All Returns Clear"
+                  description="No outstanding Neck or Dupatta returns pending right now."
+                />
               </Box>
             ) : (
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Design No.</TableCell>
-                      <TableCell>Color</TableCell>
-                      <TableCell>Component</TableCell>
-                      <TableCell>Destination</TableCell>
-                      <TableCell align="right">Issued</TableCell>
-                      <TableCell align="right">Returned</TableCell>
-                      <TableCell align="right">Pending</TableCell>
-                      <TableCell>Status</TableCell>
-                      {isAdmin && <TableCell align="right">Action</TableCell>}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {pendingReturns.map((issue) => (
-                      <TableRow key={issue.id} hover>
-                        <TableCell sx={{ fontWeight: 700 }}>{issue.program_code}</TableCell>
-                        <TableCell>{formatColorText(issue)}</TableCell>
-                        <TableCell>
-                          <Chip
-                            size="small"
-                            label={issue.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
-                            color={issue.material_type === 'DUPATTA' ? 'warning' : 'info'}
-                            variant="outlined"
-                          />
-                        </TableCell>
-                        <TableCell>{issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
-                        <TableCell align="right">{formatMeters(issue.meter_qty)}</TableCell>
-                        <TableCell align="right">{formatMeters(issue.total_returned_meters)}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700, color: 'warning.main' }}>
-                          {formatMeters(issue.outstanding_meters)}
-                        </TableCell>
-                        <TableCell>{getReturnStatusLabel(issue.return_status)}</TableCell>
+              <>
+                {/* Mobile Return Cards */}
+                <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
+                  {pendingReturns.map((issue) => {
+                    const isDup = issue.material_type === 'DUPATTA';
+                    return (
+                      <Box
+                        key={issue.id}
+                        sx={{
+                          p: 1.5,
+                          borderRadius: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderLeft: `4px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
+                        }}
+                      >
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                              Design {issue.program_code} · {formatColorText(issue)}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {issue.fabric_type} · {issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}
+                            </Typography>
+                          </Box>
+                          <StatusPill label={isDup ? 'Dupatta' : 'Neck'} tone={isDup ? 'lavender' : 'blue'} />
+                        </Stack>
+
+                        <Grid container spacing={1} sx={{ mt: 1 }}>
+                          <Grid size={{ xs: 4 }}>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Issued</Typography>
+                            <Typography variant="caption" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMeters(issue.meter_qty)}
+                            </Typography>
+                          </Grid>
+                          <Grid size={{ xs: 4 }}>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Returned</Typography>
+                            <Typography variant="caption" sx={{ fontWeight: 700, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMeters(issue.total_returned_meters)}
+                            </Typography>
+                          </Grid>
+                          <Grid size={{ xs: 4 }}>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Remaining</Typography>
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: ERP_TONES.amber.value, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMeters(issue.outstanding_meters)}
+                            </Typography>
+                          </Grid>
+                        </Grid>
+
                         {isAdmin && (
-                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                            <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                          <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap' }}>
+                            <Button
+                              size="small"
+                              variant="contained"
+                              startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+                              onClick={() => setReturnTarget(issue)}
+                              sx={{ flex: 1, minHeight: 34 }}
+                            >
+                              Return
+                            </Button>
+                            {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
                               <Button
                                 size="small"
-                                variant="contained"
-                                startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
-                                onClick={() => setReturnTarget(issue)}
+                                variant="outlined"
+                                color="secondary"
+                                startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                onClick={() => setNeckPcsTarget(issue)}
+                                sx={{ minHeight: 34 }}
                               >
-                                Return
+                                Neck PCS
                               </Button>
-                              {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  color="secondary"
-                                  startIcon={<InventoryOutlinedIcon fontSize="small" />}
-                                  onClick={() => setNeckPcsTarget(issue)}
-                                >
-                                  Neck PCS
-                                </Button>
-                              )}
-                              {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  color="warning"
-                                  startIcon={<InventoryOutlinedIcon fontSize="small" />}
-                                  onClick={() => setDupattaPcsTarget(issue)}
-                                >
-                                  Dup PCS
-                                </Button>
-                              )}
-                            </Stack>
-                          </TableCell>
+                            )}
+                            {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="warning"
+                                startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                onClick={() => setDupattaPcsTarget(issue)}
+                                sx={{ minHeight: 34 }}
+                              >
+                                Dup PCS
+                              </Button>
+                            )}
+                          </Stack>
                         )}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+
+                {/* Desktop Table */}
+                <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Design No.</TableCell>
+                        <TableCell>Color</TableCell>
+                        <TableCell>Fabric Type</TableCell>
+                        <TableCell>Component</TableCell>
+                        <TableCell>Destination</TableCell>
+                        <TableCell align="right">Issued</TableCell>
+                        <TableCell align="right">Returned</TableCell>
+                        <TableCell align="right">Remaining</TableCell>
+                        <TableCell>Status</TableCell>
+                        {isAdmin && <TableCell align="right">Action</TableCell>}
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {pendingReturns.map((issue) => (
+                        <TableRow key={issue.id} hover>
+                          <TableCell sx={{ fontWeight: 800 }}>{issue.program_code}</TableCell>
+                          <TableCell>{formatColorText(issue)}</TableCell>
+                          <TableCell>{issue.fabric_type}</TableCell>
+                          <TableCell>
+                            <StatusPill
+                              label={issue.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
+                              tone={issue.material_type === 'DUPATTA' ? 'lavender' : 'blue'}
+                            />
+                          </TableCell>
+                          <TableCell>{issue.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                          <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatMeters(issue.meter_qty)}</TableCell>
+                          <TableCell align="right" sx={{ color: ERP_TONES.green.value, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatMeters(issue.total_returned_meters)}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 800, color: ERP_TONES.amber.value, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatMeters(issue.outstanding_meters)}
+                          </TableCell>
+                          <TableCell>
+                            <StatusPill label={getReturnStatusLabel(issue.return_status)} tone="amber" variant="outlined" />
+                          </TableCell>
+                          {isAdmin && (
+                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                              <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  startIcon={<AssignmentReturnOutlinedIcon fontSize="small" />}
+                                  onClick={() => setReturnTarget(issue)}
+                                  sx={{ minHeight: 30 }}
+                                >
+                                  Return
+                                </Button>
+                                {issue.destination === 'EMBROIDERY' && issue.material_type === 'NECK' && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="secondary"
+                                    startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                    onClick={() => setNeckPcsTarget(issue)}
+                                    sx={{ minHeight: 30 }}
+                                  >
+                                    Neck PCS
+                                  </Button>
+                                )}
+                                {issue.destination === 'EMBROIDERY' && issue.material_type === 'DUPATTA' && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="warning"
+                                    startIcon={<InventoryOutlinedIcon fontSize="small" />}
+                                    onClick={() => setDupattaPcsTarget(issue)}
+                                    sx={{ minHeight: 30 }}
+                                  >
+                                    Dup PCS
+                                  </Button>
+                                )}
+                              </Stack>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </>
             )}
-          </Card>
+          </SectionCard>
         </Stack>
       ) : (
         /* Tab 2: Completed Designs (ONLY designs where ALL Neck & Dupatta returns are complete) + History */

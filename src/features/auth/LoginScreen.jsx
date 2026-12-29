@@ -169,47 +169,63 @@ export default function LoginScreen({
     <Box
       sx={{
         minHeight: '100vh',
-        backgroundColor: 'background.default',
+        background: 'linear-gradient(145deg, #eff6ff 0%, #f4f6fa 45%, #f5f3ff 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        px: { xs: 4, sm: 6 },
-        py: { xs: 6, sm: 8 },
+        px: { xs: 2.5, sm: 4 },
+        py: { xs: 4, sm: 6 },
       }}
     >
       <Card
         sx={{
           width: '100%',
-          maxWidth: 400,
-          borderColor: 'divider',
+          maxWidth: 420,
+          borderRadius: '18px',
+          borderColor: '#e2e8f0',
+          boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)',
+          overflow: 'hidden',
         }}
       >
-        <CardContent sx={{ p: { xs: 5, sm: 7 }, '&:last-child': { pb: { xs: 5, sm: 7 } } }}>
-          <Stack spacing={5}>
-            <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
-              <Box
-                sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  backgroundColor: 'primary.main',
-                  color: 'primary.contrastText',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <FactoryOutlinedIcon fontSize="medium" />
-              </Box>
-              <Box>
-                <Typography variant="h3" component="h1" color="text.primary">
-                  Kurti Factory Management
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                  Sign in with your mobile number and password
-                </Typography>
-              </Box>
-            </Stack>
+        <Box
+          sx={{
+            px: { xs: 3, sm: 4 },
+            pt: { xs: 3.5, sm: 4 },
+            pb: 2.5,
+            background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
+            borderBottom: '1px solid #e2e8f0',
+            textAlign: 'center',
+          }}
+        >
+          <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)',
+              }}
+            >
+              <FactoryOutlinedIcon fontSize="medium" />
+            </Box>
+            <Box>
+              <Typography variant="h3" component="h1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                Kurti Factory ERP
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                Sign in with your mobile number and password
+              </Typography>
+            </Box>
+          </Stack>
+        </Box>
+
+        <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
+          <Stack spacing={2.5}>
 
             {!configured && (
               <Alert severity="warning" sx={{ fontSize: '0.8125rem' }}>
@@ -326,13 +342,23 @@ export default function LoginScreen({
               </Stack>
             </Box>
 
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block', textAlign: 'center' }}
+            <Box
+              sx={{
+                p: 1.25,
+                borderRadius: '10px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                textAlign: 'center',
+              }}
             >
-              Accounts are created and managed by your factory Admin.
-            </Typography>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: 'block', lineHeight: 1.4 }}
+              >
+                Accounts are created and managed by your factory Admin.
+              </Typography>
+            </Box>
           </Stack>
         </CardContent>
       </Card>

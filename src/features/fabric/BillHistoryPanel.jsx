@@ -6,9 +6,10 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
+  Collapse,
   Divider,
   Grid,
+  InputAdornment,
   Stack,
   Table,
   TableBody,
@@ -21,26 +22,25 @@ import {
 } from '@mui/material';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
+import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
+import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
+import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import {
+  ERP_TONES,
+  EmptyState,
+  InfoDatum,
+  LoadingState,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import { filterBills } from '../../services/fabricService.js';
 import { formatDisplayDate } from '../../services/godownService.js';
-
-const FIELD_SX = {
-  '& .MuiInputLabel-root': {
-    textTransform: 'none',
-    letterSpacing: 'normal',
-    marginBottom: 0,
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-  },
-  '& .MuiOutlinedInput-root': { backgroundColor: '#ffffff' },
-  '& .MuiOutlinedInput-input, & .MuiOutlinedInput-input:focus': {
-    border: 'none',
-    boxShadow: 'none',
-    backgroundColor: 'transparent',
-    padding: '8px 12px',
-  },
-};
 
 function formatMeters(val) {
   const num = Number(val || 0);
@@ -48,11 +48,11 @@ function formatMeters(val) {
 }
 
 /**
- * Compact Bill History list + full Bill Detail page:
+ * Modern Bill History list + full Bill Detail page matching Design Detail (f707c07):
  *  - Search by Bill Number, Supplier Name, or Design Number
- *  - Clicking any bill opens its full Bill Detail view:
- *      Bill Header -> Design -> Color -> Fabric Type (Main/Other) -> Individual Rolls
- *  - Admin can click "Add More Fabric to This Bill" to append new entries under the same bill.
+ *  - Bill Detail: Bill Header -> Design -> Color -> Fabric Type (Main/Other)
+ *    with Received (Blue), Available (Green), and collapsible Roll Details.
+ *  - Admin can click "Add More Fabric to This Bill".
  */
 export default function BillHistoryPanel({
   bills = [],
@@ -66,6 +66,16 @@ export default function BillHistoryPanel({
   isAdmin = false,
 }) {
   const [search, setSearch] = useState('');
+  const [expandedRolls, setExpandedRolls] = useState(() => new Set());
+
+  const toggleRolls = (key) => {
+    setExpandedRolls((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const filteredBills = useMemo(() => filterBills(bills, search), [bills, search]);
 
@@ -77,7 +87,7 @@ export default function BillHistoryPanel({
   // Full Bill Detail View
   if (selectedBill) {
     return (
-      <Stack spacing={2}>
+      <Stack spacing={2.25}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1.25}
@@ -89,7 +99,7 @@ export default function BillHistoryPanel({
             color="inherit"
             startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
             onClick={onBackToHistory}
-            sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
+            sx={{ alignSelf: { xs: 'flex-start', sm: 'auto' } }}
           >
             Back to Bill History
           </Button>
@@ -99,193 +109,297 @@ export default function BillHistoryPanel({
               variant="contained"
               startIcon={<AddOutlinedIcon fontSize="small" />}
               onClick={() => onAddMoreFabric(selectedBill)}
-              sx={{ minHeight: 36 }}
             >
               Add More Fabric to This Bill
             </Button>
           )}
         </Stack>
 
-        {/* Bill Header */}
-        <Card variant="outlined">
-          <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
-            <Typography variant="h4" component="h2" sx={{ fontWeight: 800, mb: 1.5 }}>
-              Bill {selectedBill.bill_number}
-            </Typography>
-            <Grid container spacing={1.75}>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Supplier Name</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>{selectedBill.supplier_name || '—'}</Typography>
-              </Grid>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Bill Date</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatDisplayDate(selectedBill.bill_date)}</Typography>
-              </Grid>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Received Date</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatDisplayDate(selectedBill.receipt_date)}</Typography>
-              </Grid>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Designs / Entries / Rolls</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {selectedBill.design_count} / {selectedBill.entry_count} / {selectedBill.total_rolls}
-                </Typography>
-              </Grid>
+        {/* Bill Summary Card */}
+        <SectionCard
+          title={`Bill ${selectedBill.bill_number}`}
+          subtitle={selectedBill.supplier_name || 'Unknown Supplier'}
+          icon={<ReceiptLongOutlinedIcon fontSize="small" />}
+          headerTone="blue"
+          headerRight={
+            <StatusPill label={formatMeters(selectedBill.total_meters)} tone="blue" />
+          }
+        >
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <InfoDatum
+                icon={<StorefrontOutlinedIcon sx={{ fontSize: 14 }} />}
+                label="Supplier Name"
+                value={selectedBill.supplier_name || '—'}
+              />
             </Grid>
-          </CardContent>
-        </Card>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <InfoDatum
+                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} />}
+                label="Bill Date"
+                value={formatDisplayDate(selectedBill.bill_date)}
+              />
+            </Grid>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <InfoDatum
+                icon={<CalendarTodayOutlinedIcon sx={{ fontSize: 14 }} />}
+                label="Received Date"
+                value={formatDisplayDate(selectedBill.receipt_date)}
+              />
+            </Grid>
+            <Grid size={{ xs: 6, sm: 3 }}>
+              <InfoDatum
+                icon={<LayersOutlinedIcon sx={{ fontSize: 14 }} />}
+                label="Designs / Entries / Rolls"
+                value={`${selectedBill.design_count} / ${selectedBill.entry_count} / ${selectedBill.total_rolls}`}
+                valueColor={ERP_TONES.blue.value}
+              />
+            </Grid>
+          </Grid>
+        </SectionCard>
 
-        {/* Design -> Color -> Fabric Type -> Individual Roll Meters */}
+        {/* Design -> Color -> Fabric Type -> Collapsible Roll Meters */}
         {selectedBill.designs.map((d) => (
-          <Card key={d.key} variant="outlined" sx={{ borderLeft: '3px solid', borderLeftColor: d.program_id ? 'primary.main' : 'warning.main' }}>
-            <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider', backgroundColor: 'surfaceMuted' }}>
-              <Typography variant="body1" sx={{ fontWeight: 800 }}>
-                {d.program_id ? `Design ${d.program_code}` : 'Pending Stock (Unassigned)'}
-                {d.party_name ? (
-                  <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                    {d.party_name}
+          <SectionCard
+            key={d.key}
+            title={d.program_id ? `Design ${d.program_code}` : 'Pending Stock (Unassigned)'}
+            subtitle={d.party_name || ''}
+            headerTone={d.program_id ? 'neutral' : 'amber'}
+            accentBar={d.program_id ? ERP_TONES.blue.accent : ERP_TONES.amber.accent}
+            headerRight={
+              <StatusPill
+                label={`${d.colors.length} ${d.colors.length === 1 ? 'Color' : 'Colors'}`}
+                tone={d.program_id ? 'lavender' : 'amber'}
+                variant="outlined"
+              />
+            }
+          >
+            <Stack spacing={2} divider={<Divider flexItem />}>
+              {d.colors.map((c) => (
+                <Box key={c.key}>
+                  <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', mb: 1.25 }}>
+                    {c.color_no ? `#${c.color_no} ` : ''}{c.color_name || '—'}
                   </Typography>
-                ) : null}
-              </Typography>
-            </Box>
 
-            <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
-              <Stack spacing={2} divider={<Divider flexItem />}>
-                {d.colors.map((c) => (
-                  <Box key={c.key}>
-                    <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>
-                      {c.color_no ? `#${c.color_no} ` : ''}{c.color_name || '—'}
-                    </Typography>
+                  <Grid container spacing={1.5}>
+                    {c.fabrics.map((fg) => {
+                      const rollKey = `${selectedBill.key}::${d.key}::${c.key}::${fg.fabric_type_key}`;
+                      const rollsOpen = expandedRolls.has(rollKey);
+                      return (
+                        <Grid key={fg.fabric_type_key} size={{ xs: 12, md: c.fabrics.length > 1 ? 6 : 12 }}>
+                          <Box
+                            sx={{
+                              p: 1.75,
+                              borderRadius: '12px',
+                              border: '1px solid',
+                              borderColor: fg.is_main_fabric ? ERP_TONES.green.strongBorder : '#e2e8f0',
+                              backgroundColor: '#ffffff',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 1.25,
+                              height: '100%',
+                            }}
+                          >
+                            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                                {fg.fabric_type}
+                              </Typography>
+                              <StatusPill
+                                icon={fg.is_main_fabric ? <StarOutlinedIcon sx={{ fontSize: 13 }} /> : undefined}
+                                label={fg.is_main_fabric ? 'Main Fabric' : 'Other Fabric'}
+                                tone={fg.is_main_fabric ? 'green' : 'neutral'}
+                              />
+                              <Chip
+                                size="small"
+                                label={`${fg.roll_count} ${fg.roll_count === 1 ? 'Roll' : 'Rolls'}`}
+                                sx={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', height: 22 }}
+                              />
+                            </Stack>
 
-                    <Stack spacing={1.25} sx={{ pl: { xs: 1, sm: 1.5 } }}>
-                      {c.fabrics.map((fg) => (
-                        <Box key={fg.fabric_type_key} sx={{ p: 1.25, border: '1px solid', borderColor: 'divider', borderRadius: '8px' }}>
-                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.5 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                              {fg.fabric_type}
-                            </Typography>
-                            <Chip
-                              size="small"
-                              color={fg.is_main_fabric ? 'success' : 'default'}
-                              variant={fg.is_main_fabric ? 'filled' : 'outlined'}
-                              label={fg.is_main_fabric ? 'Main Fabric' : 'Other Fabric'}
-                            />
-                            <Typography variant="caption" color="text.secondary">
-                              {fg.roll_count} {fg.roll_count === 1 ? 'Roll' : 'Rolls'}
-                            </Typography>
-                          </Stack>
+                            <Grid container spacing={1.25}>
+                              <Grid size={{ xs: 6 }}>
+                                <Box sx={{ p: 1.25, borderRadius: '10px', backgroundColor: ERP_TONES.blue.bg, border: `1px solid ${ERP_TONES.blue.border}` }}>
+                                  <Typography variant="caption" sx={{ color: ERP_TONES.blue.text, fontWeight: 700, display: 'block' }}>
+                                    Total Received
+                                  </Typography>
+                                  <Typography variant="body1" sx={{ fontWeight: 800, color: ERP_TONES.blue.value, fontVariantNumeric: 'tabular-nums' }}>
+                                    {formatMeters(fg.total_received_meters)}
+                                  </Typography>
+                                </Box>
+                              </Grid>
+                              <Grid size={{ xs: 6 }}>
+                                <Box
+                                  sx={{
+                                    p: 1.25,
+                                    borderRadius: '10px',
+                                    backgroundColor: fg.available_meters > 0 ? ERP_TONES.green.bg : '#f8fafc',
+                                    border: `1px solid ${fg.available_meters > 0 ? ERP_TONES.green.border : '#e2e8f0'}`,
+                                  }}
+                                >
+                                  <Typography
+                                    variant="caption"
+                                    sx={{ color: fg.available_meters > 0 ? ERP_TONES.green.text : '#64748b', fontWeight: 700, display: 'block' }}
+                                  >
+                                    Current Available
+                                  </Typography>
+                                  <Typography
+                                    variant="body1"
+                                    sx={{ fontWeight: 800, color: fg.available_meters > 0 ? ERP_TONES.green.value : '#64748b', fontVariantNumeric: 'tabular-nums' }}
+                                  >
+                                    {formatMeters(fg.available_meters)}
+                                  </Typography>
+                                </Box>
+                              </Grid>
+                            </Grid>
 
-                          <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', mb: 0.5 }}>
-                            Rolls: {fg.rolls.map((r, ri) => `R${ri + 1}: ${formatMeters(r.meter_qty)}`).join(' · ')}
-                          </Typography>
+                            <Box>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="inherit"
+                                fullWidth
+                                endIcon={rollsOpen ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
+                                onClick={() => toggleRolls(rollKey)}
+                                aria-expanded={rollsOpen}
+                                sx={{ justifyContent: 'space-between', backgroundColor: '#f8fafc', borderColor: '#e2e8f0', minHeight: 32 }}
+                              >
+                                {rollsOpen ? `Hide Roll Details (${fg.roll_count})` : `View Roll Details (${fg.roll_count})`}
+                              </Button>
 
-                          <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap' }}>
-                            <Typography variant="caption" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                              Total Received: {formatMeters(fg.total_received_meters)}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              sx={{ fontWeight: 700, color: fg.available_meters > 0 ? 'primary.main' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
-                            >
-                              Current Available: {formatMeters(fg.available_meters)}
-                            </Typography>
-                          </Stack>
-                        </Box>
-                      ))}
-                    </Stack>
-                  </Box>
-                ))}
-              </Stack>
-            </CardContent>
-          </Card>
+                              <Collapse in={rollsOpen} timeout="auto" unmountOnExit>
+                                <Stack spacing={0.5} sx={{ mt: 1, p: 1.25, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                                  {fg.rolls.map((r, ri) => (
+                                    <Stack
+                                      key={r.id || `${rollKey}-${ri}`}
+                                      direction="row"
+                                      sx={{
+                                        px: 1,
+                                        py: 0.4,
+                                        borderRadius: '6px',
+                                        backgroundColor: '#ffffff',
+                                        border: '1px solid #f1f5f9',
+                                        justifyContent: 'space-between',
+                                      }}
+                                    >
+                                      <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
+                                        Roll {ri + 1}
+                                      </Typography>
+                                      <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                        {formatMeters(r.meter_qty)}
+                                      </Typography>
+                                    </Stack>
+                                  ))}
+                                </Stack>
+                              </Collapse>
+                            </Box>
+                          </Box>
+                        </Grid>
+                      );
+                    })}
+                  </Grid>
+                </Box>
+              ))}
+            </Stack>
+          </SectionCard>
         ))}
       </Stack>
     );
   }
 
-  // Bill History Compact List View
+  // Bill History List View
   return (
     <Stack spacing={2}>
-      <Card variant="outlined">
-        <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <TextField
-              id="bill-history-search"
-              label="Search by Bill Number, Supplier Name, or Design Number"
-              size="small"
-              fullWidth
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              sx={FIELD_SX}
-            />
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              startIcon={<RefreshOutlinedIcon fontSize="small" />}
-              onClick={onRefresh}
-              disabled={loading}
-              sx={{ borderColor: 'divider', minHeight: 36, flexShrink: 0 }}
-            >
-              Refresh
-            </Button>
-          </Stack>
-        </CardContent>
-      </Card>
+      <SectionCard contentSx={{ p: { xs: 1.75, sm: 2 }, '&:last-child': { pb: { xs: 1.75, sm: 2 } } }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
+          <TextField
+            id="bill-history-search"
+            label="Search by Bill Number, Supplier Name, or Design Number"
+            size="small"
+            fullWidth
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchOutlinedIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={onRefresh}
+            disabled={loading}
+            sx={{ flexShrink: 0, minHeight: 38 }}
+          >
+            Refresh
+          </Button>
+        </Stack>
+      </SectionCard>
 
       {error && (
-        <Alert severity="error" role="alert" sx={{ fontSize: '0.8125rem' }}>{error}</Alert>
+        <Alert severity="error" role="alert">{error}</Alert>
       )}
 
       {loading ? (
-        <Box role="status" sx={{ py: 8, textAlign: 'center' }}>
-          <CircularProgress size={26} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Loading Bills...</Typography>
-        </Box>
+        <LoadingState label="Loading Bills..." />
       ) : filteredBills.length === 0 ? (
-        <Card variant="outlined">
-          <CardContent sx={{ py: 6, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
-              {bills.length === 0 ? 'No fabric bills recorded yet.' : 'No bills match your search.'}
-            </Typography>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<ReceiptLongOutlinedIcon />}
+          title={bills.length === 0 ? 'No Fabric Bills Yet' : 'No Matching Bills'}
+          description={
+            bills.length === 0
+              ? 'Save a new Fabric Entry to see complete bill history here.'
+              : 'Try searching by a different bill number, supplier, or design number.'
+          }
+        />
       ) : (
         <>
-          {/* Mobile compact cards */}
-          <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' } }}>
+          {/* Mobile attractive bill cards */}
+          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
             {filteredBills.map((b) => (
               <Card
                 key={b.key}
-                variant="outlined"
                 onClick={() => onSelectBill?.(b.key)}
-                sx={{ cursor: 'pointer' }}
+                sx={{
+                  cursor: 'pointer',
+                  borderLeft: `4px solid ${ERP_TONES.blue.accent}`,
+                  '&:hover': { borderColor: '#cbd5e1' },
+                }}
               >
-                <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
+                <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
                   <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                      <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
                         Bill {b.bill_number}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                         {b.supplier_name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                        Bill: {formatDisplayDate(b.bill_date)} · Rec: {formatDisplayDate(b.receipt_date)}
-                      </Typography>
-                      <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontWeight: 600 }}>
-                        Designs: {b.design_count} · Entries: {b.entry_count} · Rolls: {b.total_rolls}
-                      </Typography>
                     </Box>
-                    <Chip size="small" color="primary" variant="outlined" label="View" />
+                    <StatusPill label={formatMeters(b.total_meters)} tone="blue" />
                   </Stack>
+
+                  <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap', rowGap: 0.5 }}>
+                    <StatusPill label={`${b.design_count} Designs`} tone="lavender" variant="outlined" />
+                    <StatusPill label={`${b.total_rolls} Rolls`} tone="neutral" variant="outlined" />
+                  </Stack>
+
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                    Bill: {formatDisplayDate(b.bill_date)} · Rec: {formatDisplayDate(b.receipt_date)}
+                  </Typography>
                 </CardContent>
               </Card>
             ))}
           </Stack>
 
-          {/* Desktop compact table */}
-          <Card variant="outlined" sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+          {/* Desktop table */}
+          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -297,19 +411,28 @@ export default function BillHistoryPanel({
                     <TableCell align="center">Designs</TableCell>
                     <TableCell align="center">Entries</TableCell>
                     <TableCell align="center">Total Rolls</TableCell>
+                    <TableCell align="right">Total Meters</TableCell>
                     <TableCell align="right">Action</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {filteredBills.map((b) => (
-                    <TableRow key={b.key} hover onClick={() => onSelectBill?.(b.key)} sx={{ cursor: 'pointer' }}>
-                      <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{b.bill_number}</TableCell>
+                    <TableRow
+                      key={b.key}
+                      hover
+                      onClick={() => onSelectBill?.(b.key)}
+                      sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#f8fafc' } }}
+                    >
+                      <TableCell sx={{ fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>{b.bill_number}</TableCell>
                       <TableCell>{b.supplier_name}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(b.bill_date)}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(b.receipt_date)}</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 600 }}>{b.design_count}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(b.bill_date)}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(b.receipt_date)}</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700, color: '#5b21b6' }}>{b.design_count}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 600 }}>{b.entry_count}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 600 }}>{b.total_rolls}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 800, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatMeters(b.total_meters)}
+                      </TableCell>
                       <TableCell align="right">
                         <Button
                           size="small"
@@ -318,6 +441,7 @@ export default function BillHistoryPanel({
                             e.stopPropagation();
                             onSelectBill?.(b.key);
                           }}
+                          sx={{ minHeight: 30 }}
                         >
                           Details
                         </Button>

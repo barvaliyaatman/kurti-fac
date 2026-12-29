@@ -30,9 +30,19 @@ import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
 import InventoryOutlinedIcon from '@mui/icons-material/InventoryOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
+import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
+import { InputAdornment } from '@mui/material';
+import {
+  ERP_TONES,
+  MetricTile,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
-import defaultColorService from '../../services/colorService.js';
+import defaultColorService, { buildDesignMainFabricMap } from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService, {
   buildColorIssueSummary,
@@ -220,10 +230,10 @@ function ColorDetailsCard({
   onIssueMaterial,
   showIssueButton = false,
   onSetMainFabric,
-  mainFabricByColorId = null,
+  designMainFabricByProgramId = null,
 }) {
   const fabricGroups = Array.isArray(color.fabric_type_groups) ? color.fabric_type_groups : [];
-  const mainFabricLabel = mainFabricByColorId?.get(color.program_color_id) || null;
+  const mainFabricLabel = designMainFabricByProgramId?.get(design.program_id) || null;
   const mainFabricKey = mainFabricLabel ? mainFabricLabel.trim().toLowerCase() : null;
   const hasRelevantNeck = color.neck_meters > 0 || color.neck_pcs > 0;
   const hasRelevantDupatta = color.dupatta_meters > 0 || color.dupatta_pcs > 0;
@@ -283,7 +293,7 @@ function ColorDetailsCard({
                 </Typography>
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                {mainFabricLabel ? `Main Fabric: ${mainFabricLabel}` : 'Main Fabric: Not Set'}
+                {mainFabricLabel ? `Design Main Fabric: ${mainFabricLabel}` : 'Design Main Fabric: Not Set'}
                 {' · '}{color.received_roll_count || color.roll_count} {(color.received_roll_count || color.roll_count) === 1 ? 'Roll' : 'Rolls'}
                 {' · '}Received: {formatMeters(color.received_total_meters > 0 ? color.received_total_meters : (color.general_meters + color.neck_meters + color.dupatta_meters))}
               </Typography>
@@ -385,13 +395,14 @@ function ColorDetailsCard({
                         size="small"
                         variant="outlined"
                         color="success"
+                        title={`Applies "${fg.fabric_type}" as the shared Main Fabric for all Colors of Design ${design.program_code}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSetMainFabric(design.program_id, color.program_color_id, fg.fabric_type);
                         }}
                         sx={{ minHeight: 26, textTransform: 'none' }}
                       >
-                        Set as Main
+                        Set as Main (Design)
                       </Button>
                     )}
                   </Stack>
@@ -577,35 +588,38 @@ export default function GodownScreen({
     [programs, programColors, godownRows, colorMetaById, assignedReceipts]
   );
 
-  const mainFabricByColorId = useMemo(() => {
-    const map = new Map();
-    for (const c of programColors || []) {
-      if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
-        map.set(c.id, c.main_fabric_type.trim());
-      }
-    }
-    for (const g of godownRows || []) {
-      if (g?.program_color_id && !map.has(g.program_color_id) && g.main_fabric_type) {
-        map.set(g.program_color_id, g.main_fabric_type);
-      }
-    }
-    return map;
-  }, [programColors, godownRows]);
+  const designMainFabricByProgramId = useMemo(
+    () => buildDesignMainFabricMap({ programs, programColors, godownRows }),
+    [programs, programColors, godownRows]
+  );
 
   const handleSetMainFabric = async (programId, programColorId, fabricType) => {
-    if (!isAdmin || typeof colorService.setColorMainFabric !== 'function') return;
+    if (!isAdmin) return;
     setError('');
     setSuccessMsg('');
-    const res = await colorService.setColorMainFabric({
-      programId,
-      programColorId,
-      mainFabricType: fabricType,
-    });
+    const colorIds = (programColors || [])
+      .filter((c) => c.program_id === programId)
+      .map((c) => c.id)
+      .filter(Boolean);
+    const res = typeof colorService.setDesignMainFabric === 'function'
+      ? await colorService.setDesignMainFabric({
+          programId,
+          mainFabricType: fabricType,
+          programColorIds: colorIds,
+        })
+      : await colorService.setColorMainFabric({
+          programId,
+          programColorId,
+          mainFabricType: fabricType,
+        });
     if (!res.success) {
-      setError(res.error || 'Unable to set Main Fabric.');
+      setError(res.error || 'Unable to set Design Main Fabric.');
       return;
     }
-    setSuccessMsg(`Main Fabric set to "${fabricType}". Only "${fabricType}" will be available for Neck/Dupatta issue.`);
+    setSuccessMsg(
+      `Design Main Fabric set to "${fabricType}" across all Colors of this Design. ` +
+      `Only "${fabricType}" will be available for Neck/Dupatta issue.`
+    );
     await loadAll();
     onStockChanged?.();
   };
@@ -708,47 +722,37 @@ export default function GodownScreen({
     : allocations;
 
   return (
-    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: 12 }}>
-      {/* Header */}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.5}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 2.5 }}
-      >
-        <Box>
-          <Typography variant="h3" component="h1" color="text.primary">
-            Godown
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Design-wise Godown stock and Color fabric roll visibility.
-          </Typography>
-        </Box>
-
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignSelf: { xs: 'flex-start', sm: 'auto' } }}>
-          {showLegacyGodownUi && isAdmin && typeof onOpenIssueMaterial === 'function' && (
+    <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
+      <PageHeader
+        icon={<WarehouseOutlinedIcon fontSize="small" />}
+        title="Godown"
+        subtitle="Design-wise stock, Main Fabric badges, roll counts, received & available meters."
+        tone="green"
+        actions={
+          <>
+            {showLegacyGodownUi && isAdmin && typeof onOpenIssueMaterial === 'function' && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<OutboundOutlinedIcon fontSize="small" />}
+                onClick={() => onOpenIssueMaterial(null)}
+              >
+                Issue Material
+              </Button>
+            )}
             <Button
               size="small"
-              variant="contained"
-              startIcon={<OutboundOutlinedIcon fontSize="small" />}
-              onClick={() => onOpenIssueMaterial(null)}
-              sx={{ minHeight: 36 }}
+              variant="outlined"
+              color="inherit"
+              startIcon={<RefreshOutlinedIcon fontSize="small" />}
+              onClick={loadAll}
+              disabled={loading}
             >
-              Issue Material
+              Refresh
             </Button>
-          )}
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<RefreshOutlinedIcon fontSize="small" />}
-            onClick={loadAll}
-            disabled={loading}
-            sx={{ borderColor: 'divider', minHeight: 36 }}
-          >
-            Refresh
-          </Button>
-        </Stack>
-      </Stack>
+          </>
+        }
+      />
 
       {successMsg && (
         <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
@@ -772,74 +776,40 @@ export default function GodownScreen({
       )}
 
       {/* 3 Clickable Summary Metrics */}
-      <Grid container spacing={1.5} sx={{ mb: 2 }}>
+      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
         <Grid size={{ xs: 4 }}>
-          <Card
-            role="button"
-            tabIndex={0}
-            aria-pressed={activeView === 'designs'}
+          <MetricTile
+            label="Designs"
+            value={metrics.designCount}
+            sublabel={activeView === 'designs' ? 'Viewing now' : 'Click to view'}
+            tone="blue"
             onClick={() => setActiveView('designs')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('designs')}
-            sx={metricCardSx(activeView === 'designs', 'primary.main')}
-          >
-            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block' }}>
-                Designs
-              </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: 'primary.main', mt: 0.25 }}>
-                {metrics.designCount}
-              </Typography>
-            </CardContent>
-          </Card>
+          />
         </Grid>
 
         <Grid size={{ xs: 4 }}>
-          <Card
-            role="button"
-            tabIndex={0}
-            aria-pressed={activeView === 'colors'}
+          <MetricTile
+            label="Total Colors"
+            value={metrics.totalColors}
+            sublabel={activeView === 'colors' ? 'Viewing now' : 'Click to view'}
+            tone="lavender"
             onClick={() => setActiveView('colors')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('colors')}
-            sx={metricCardSx(activeView === 'colors', 'info.main')}
-          >
-            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block' }}>
-                Total Colors
-              </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: 'info.main', mt: 0.25 }}>
-                {metrics.totalColors}
-              </Typography>
-            </CardContent>
-          </Card>
+          />
         </Grid>
 
         <Grid size={{ xs: 4 }}>
-          <Card
-            role="button"
-            tabIndex={0}
-            aria-pressed={activeView === 'pending-colors'}
+          <MetricTile
+            label="Pending Colors"
+            value={metrics.pendingColors}
+            sublabel={activeView === 'pending-colors' ? 'Viewing now' : 'Click to view'}
+            tone={metrics.pendingColors > 0 ? 'amber' : 'green'}
             onClick={() => setActiveView('pending-colors')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('pending-colors')}
-            sx={metricCardSx(activeView === 'pending-colors', 'warning.main')}
-          >
-            <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block' }}>
-                Pending Colors
-              </Typography>
-              <Typography
-                variant="h4"
-                sx={{ fontWeight: 800, color: metrics.pendingColors > 0 ? 'warning.main' : 'success.main', mt: 0.25 }}
-              >
-                {metrics.pendingColors}
-              </Typography>
-            </CardContent>
-          </Card>
+          />
         </Grid>
       </Grid>
 
       {/* Search, Filters, Pending Stock & Unified History */}
-      <Card sx={{ mb: 2.5 }}>
-        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+      <SectionCard sx={{ mb: 2.5 }} contentSx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
           <Stack spacing={1.5}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <TextField
@@ -850,6 +820,15 @@ export default function GodownScreen({
                 placeholder="e.g., 2005-2, Blue, Coral"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchOutlinedIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
                 sx={FIELD_SX}
               />
               {(search || statusFilter !== 'ALL') && (
@@ -918,8 +897,7 @@ export default function GodownScreen({
               )}
             </Stack>
           </Stack>
-        </CardContent>
-      </Card>
+      </SectionCard>
 
       {loading ? (
         <Box role="status" sx={{ py: 10, textAlign: 'center' }}>
@@ -1266,7 +1244,7 @@ export default function GodownScreen({
                         onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
                         showIssueButton={showLegacyGodownUi}
                         onSetMainFabric={handleSetMainFabric}
-                        mainFabricByColorId={mainFabricByColorId}
+                        designMainFabricByProgramId={designMainFabricByProgramId}
                       />
                     ))}
                   </Stack>
@@ -1429,7 +1407,7 @@ export default function GodownScreen({
                               onIssueMaterial={(des, col) => setIssueTarget({ design: des, color: col })}
                               showIssueButton={showLegacyGodownUi}
                               onSetMainFabric={handleSetMainFabric}
-                              mainFabricByColorId={mainFabricByColorId}
+                              designMainFabricByProgramId={designMainFabricByProgramId}
                             />
                           ))}
                         </Stack>

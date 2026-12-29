@@ -34,16 +34,16 @@ function AccessStateCard({
     <Box
       sx={{
         minHeight: '100vh',
-        backgroundColor: 'background.default',
+        background: 'linear-gradient(145deg, #eff6ff 0%, #f4f6fa 45%, #f5f3ff 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        px: { xs: 4, sm: 6 },
-        py: { xs: 6, sm: 8 },
+        px: { xs: 2.5, sm: 4 },
+        py: { xs: 4, sm: 6 },
       }}
     >
-      <Card sx={{ width: '100%', maxWidth: 420, borderColor: 'divider' }}>
-        <CardContent sx={{ p: { xs: 5, sm: 7 }, '&:last-child': { pb: { xs: 5, sm: 7 } } }}>
+      <Card sx={{ width: '100%', maxWidth: 420, borderRadius: '18px', borderColor: '#e2e8f0', boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)' }}>
+        <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
           <Stack spacing={4}>
             <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
               <Box

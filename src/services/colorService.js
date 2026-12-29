@@ -20,6 +20,57 @@ function isMissingMainFabricColumn(err) {
 }
 
 /**
+ * Pure helper: resolves the SINGLE Design-level Main Fabric per `program_id`.
+ * Priority:
+ *   1. `programs.main_fabric_type` (canonical once Design-level migration is live)
+ *   2. Most recently updated non-null `program_colors.main_fabric_type` for that Design
+ *   3. `godownRows` `main_fabric_type` for that Design
+ *
+ * Guarantees that marking a Fabric Type as Main in any Color treats that exact
+ * Fabric Type as Main across ALL Colors of the same Design (including Colors
+ * added later), while never promoting a different Fabric Type on Colors that
+ * lack it.
+ */
+export function buildDesignMainFabricMap({
+  programs = [],
+  programColors = [],
+  godownRows = [],
+} = {}) {
+  const map = new Map();
+
+  for (const p of programs || []) {
+    if (!p?.id) continue;
+    const raw = typeof p.main_fabric_type === 'string' ? p.main_fabric_type.trim() : '';
+    if (raw) map.set(p.id, raw);
+  }
+
+  // Fallback for live DB before Design-level migration is applied:
+  // pick deterministically (most recently updated non-null value per program_id).
+  const candidateByProgram = new Map();
+  for (const c of programColors || []) {
+    if (!c?.program_id || map.has(c.program_id)) continue;
+    const raw = typeof c.main_fabric_type === 'string' ? c.main_fabric_type.trim() : '';
+    if (!raw) continue;
+    const ts = c.updated_at || c.created_at || '';
+    const prev = candidateByProgram.get(c.program_id);
+    if (!prev || ts > prev.ts) {
+      candidateByProgram.set(c.program_id, { label: raw, ts });
+    }
+  }
+  for (const [pid, cand] of candidateByProgram.entries()) {
+    if (!map.has(pid)) map.set(pid, cand.label);
+  }
+
+  for (const g of godownRows || []) {
+    if (!g?.program_id || map.has(g.program_id)) continue;
+    const raw = typeof g.main_fabric_type === 'string' ? g.main_fabric_type.trim() : '';
+    if (raw) map.set(g.program_id, raw);
+  }
+
+  return map;
+}
+
+/**
  * Normalizes a color field value (Color Number or Color Name) for duplicate checks.
  */
 export function normalizeColorKey(raw) {
@@ -444,10 +495,10 @@ export function createColorService({ client = null, env = null } = {}) {
     }
   }
 
-  async function setColorMainFabric({ programId, programColorId, mainFabricType } = {}) {
+  async function setDesignMainFabric({ programId, mainFabricType, programColorIds = null } = {}) {
     const trimmed = typeof mainFabricType === 'string' ? mainFabricType.trim() : '';
-    if (!programId || !programColorId || !trimmed) {
-      return { success: false, error: 'Design, Color, and Main Fabric Type are required.', data: null };
+    if (!programId || !trimmed) {
+      return { success: false, error: 'Design and Main Fabric Type are required.', data: null };
     }
     let supabase;
     try {
@@ -456,27 +507,103 @@ export function createColorService({ client = null, env = null } = {}) {
       return { success: false, error: classifyColorError(err).message, data: null };
     }
     try {
-      const { data, error } = await supabase.rpc('rpc_set_color_main_fabric', {
+      const { data, error } = await supabase.rpc('rpc_set_design_main_fabric', {
         p_program_id: programId,
-        p_program_color_id: programColorId,
         p_main_fabric_type: trimmed,
       });
-      if (error) {
-        const lower = String(error?.message || '').toLowerCase();
-        if (error?.code === 'PGRST202' || lower.includes('rpc_set_color_main_fabric')) {
-          return {
-            success: false,
-            code: 'MIGRATION_PENDING',
-            error: 'Main Fabric migration (20261229091500_phase2_main_fabric_direct_issue.sql) is awaiting approval to apply on Supabase.',
-            data: null,
-          };
-        }
+      if (!error) {
+        return {
+          success: true,
+          error: null,
+          data: {
+            id: data?.id ?? programId,
+            program_id: data?.program_id ?? programId,
+            main_fabric_type: data?.main_fabric_type ?? trimmed,
+            main_fabric_type_key: data?.main_fabric_type_key ?? trimmed.toLowerCase(),
+            synced_color_count: Number(data?.synced_color_count ?? 0),
+          },
+        };
+      }
+
+      const lower = String(error?.message || '').toLowerCase();
+      const missingDesignRpc = error?.code === 'PGRST202' || lower.includes('rpc_set_design_main_fabric');
+      if (!missingDesignRpc) {
         return { success: false, error: classifyColorError(error).message, data: null };
       }
-      return { success: true, error: null, data: normalizeColorRow(data) };
+
+      // Safe fallback while draft migration 20261229222500_phase2_design_main_fabric.sql
+      // awaits user approval: sync the chosen Main Fabric to EVERY active Color of this Design
+      // via the already-live `rpc_set_color_main_fabric` RPC.
+      let targetColorIds = Array.isArray(programColorIds) ? [...new Set(programColorIds.filter(Boolean))] : [];
+      if (targetColorIds.length === 0) {
+        const listed = await listProgramColors(programId);
+        if (listed.error) {
+          return { success: false, error: listed.error.message, data: null };
+        }
+        targetColorIds = (listed.data || []).map((c) => c.id).filter(Boolean);
+      }
+
+      if (targetColorIds.length === 0) {
+        return {
+          success: false,
+          code: 'MIGRATION_PENDING',
+          error: 'No active Colors found for this Design. Add a Color or apply migration 20261229222500_phase2_design_main_fabric.sql.',
+          data: null,
+        };
+      }
+
+      let lastErr = null;
+      let updatedCount = 0;
+      for (const cid of targetColorIds) {
+        const res = await supabase.rpc('rpc_set_color_main_fabric', {
+          p_program_id: programId,
+          p_program_color_id: cid,
+          p_main_fabric_type: trimmed,
+        });
+        if (res.error) {
+          const eLower = String(res.error?.message || '').toLowerCase();
+          if (res.error?.code === 'PGRST202' || eLower.includes('rpc_set_color_main_fabric')) {
+            return {
+              success: false,
+              code: 'MIGRATION_PENDING',
+              error: 'Main Fabric migration is awaiting approval to apply on Supabase.',
+              data: null,
+            };
+          }
+          lastErr = classifyColorError(res.error);
+          break;
+        }
+        updatedCount += 1;
+      }
+
+      if (lastErr) {
+        return { success: false, error: lastErr.message, data: null };
+      }
+
+      return {
+        success: true,
+        error: null,
+        data: {
+          id: programId,
+          program_id: programId,
+          main_fabric_type: trimmed,
+          main_fabric_type_key: trimmed.toLowerCase(),
+          synced_color_count: updatedCount,
+        },
+      };
     } catch (err) {
       return { success: false, error: classifyColorError(err).message, data: null };
     }
+  }
+
+  async function setColorMainFabric({ programId, programColorId, mainFabricType } = {}) {
+    // Always enforce Design-wide Main Fabric (single Main Fabric shared across all Colors of the Design).
+    return setDesignMainFabric({
+      programId,
+      mainFabricType,
+      programColorIds: null,
+      _triggerColorId: programColorId || null,
+    });
   }
 
   return {
@@ -484,6 +611,7 @@ export function createColorService({ client = null, env = null } = {}) {
     listProgramColors,
     createProgramColor,
     updateProgramColor,
+    setDesignMainFabric,
     setColorMainFabric,
   };
 }
@@ -494,6 +622,7 @@ export const listAllProgramColors = defaultColorService.listAllProgramColors;
 export const listProgramColors = defaultColorService.listProgramColors;
 export const createProgramColor = defaultColorService.createProgramColor;
 export const updateProgramColor = defaultColorService.updateProgramColor;
+export const setDesignMainFabric = defaultColorService.setDesignMainFabric;
 export const setColorMainFabric = defaultColorService.setColorMainFabric;
 
 export default defaultColorService;

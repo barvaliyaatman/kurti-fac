@@ -24,7 +24,18 @@ import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import RestoreFromTrashOutlinedIcon from '@mui/icons-material/RestoreFromTrashOutlined';
+import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import { InputAdornment } from '@mui/material';
+import {
+  ERP_TONES,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import defaultColorService from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService from '../../services/godownService.js';
@@ -204,62 +215,59 @@ export default function ProgramList({
     });
   }, [summarizedPrograms, exactProgramCode, partyName, status]);
 
+function availabilityTone(color) {
+  if (color === 'success') return 'green';
+  if (color === 'warning') return 'amber';
+  if (color === 'info') return 'blue';
+  return 'neutral';
+}
+
   const hasFilters = Boolean(exactProgramCode.trim() || partyName.trim() || status !== 'ALL');
 
   return (
-    <Box sx={{ maxWidth: 1000, mx: 'auto', pb: 12 }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 3 }}
-      >
-        <Box>
-          <Typography variant="h3" component="h1" color="text.primary">
-            Designs
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Each Design Number (e.g., 2005, 2005-2, 2005-3) is managed separately in Supabase.
-          </Typography>
-        </Box>
-
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Chip size="small" label={`${filtered.length} design(s)`} variant="outlined" />
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<RefreshOutlinedIcon fontSize="small" />}
-            onClick={loadPrograms}
-            disabled={loading}
-            sx={{ borderColor: 'divider', minHeight: 36 }}
-          >
-            Refresh
-          </Button>
-          {showRecycleBinButton && canManagePrograms && (
+    <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
+      <PageHeader
+        icon={<ListAltOutlinedIcon fontSize="small" />}
+        title="Design Register"
+        subtitle="Browse, search, and open complete Fabric Diary details for every Design."
+        tone="blue"
+        badges={<StatusPill label={`${filtered.length} design(s)`} tone="neutral" />}
+        actions={
+          <>
             <Button
               size="small"
-              variant={showRecycleBin ? 'contained' : 'outlined'}
-              color={showRecycleBin ? 'warning' : 'inherit'}
-              startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
-              onClick={() => setShowRecycleBin((prev) => !prev)}
-              sx={{ borderColor: 'divider', minHeight: 36 }}
+              variant="outlined"
+              color="inherit"
+              startIcon={<RefreshOutlinedIcon fontSize="small" />}
+              onClick={loadPrograms}
+              disabled={loading}
             >
-              Recycle Bin
+              Refresh
             </Button>
-          )}
-          {showNewButton && canManagePrograms && typeof onNewProgram === 'function' && (
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<AddOutlinedIcon fontSize="small" />}
-              onClick={onNewProgram}
-              sx={{ minHeight: 36 }}
-            >
-              New Design
-            </Button>
-          )}
-        </Stack>
-      </Stack>
+            {showRecycleBinButton && canManagePrograms && (
+              <Button
+                size="small"
+                variant={showRecycleBin ? 'contained' : 'outlined'}
+                color={showRecycleBin ? 'warning' : 'inherit'}
+                startIcon={<DeleteOutlineOutlinedIcon fontSize="small" />}
+                onClick={() => setShowRecycleBin((prev) => !prev)}
+              >
+                Recycle Bin
+              </Button>
+            )}
+            {showNewButton && canManagePrograms && typeof onNewProgram === 'function' && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<AddOutlinedIcon fontSize="small" />}
+                onClick={onNewProgram}
+              >
+                New Design
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {feedback && (
         <Alert severity="success" onClose={() => setFeedback('')} sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
@@ -343,91 +351,93 @@ export default function ProgramList({
         </Alert>
       )}
 
-      {/* Search & Filter Bar (Exact Program Number Match) */}
-      <Card sx={{ mb: 3 }}>
-        <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-          <Grid container spacing={2} sx={{ alignItems: 'center' }}>
-            <Grid size={{ xs: 6, sm: 4 }}>
-              <TextField
-                id="program-search-exact"
-                label="Search Design No."
-                size="small"
-                fullWidth
-                placeholder="e.g., 2005"
-                value={exactProgramCode}
-                onChange={(e) => setExactProgramCode(e.target.value)}
-                sx={FIELD_SX}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 6, sm: 4 }}>
-              <TextField
-                id="program-filter-party"
-                label="Party Name"
-                size="small"
-                fullWidth
-                value={partyName}
-                onChange={(e) => setPartyName(e.target.value)}
-                sx={FIELD_SX}
-              />
-            </Grid>
-
-            <Grid size={{ xs: 8, sm: 3 }}>
-              <TextField
-                id="program-filter-status"
-                label="Status"
-                select
-                size="small"
-                fullWidth
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                sx={FIELD_SX}
-              >
-                <MenuItem value="ALL">All</MenuItem>
-                <MenuItem value="ACTIVE">Active</MenuItem>
-                <MenuItem value="CLOSED">Closed</MenuItem>
-              </TextField>
-            </Grid>
-
-            <Grid size={{ xs: 4, sm: 1 }}>
-              {hasFilters && (
-                <Button
-                  size="small"
-                  color="inherit"
-                  onClick={() => {
-                    setExactProgramCode('');
-                    setPartyName('');
-                    setStatus('ALL');
-                  }}
-                  sx={{ minHeight: 36, width: '100%' }}
-                >
-                  Clear
-                </Button>
-              )}
-            </Grid>
+      {/* Search & Filter Bar */}
+      <SectionCard sx={{ mb: 2.5 }} contentSx={{ p: { xs: 1.75, sm: 2 }, '&:last-child': { pb: { xs: 1.75, sm: 2 } } }}>
+        <Grid container spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Grid size={{ xs: 6, sm: 4 }}>
+            <TextField
+              id="program-search-exact"
+              label="Search Design No."
+              size="small"
+              fullWidth
+              placeholder="e.g., 2005"
+              value={exactProgramCode}
+              onChange={(e) => setExactProgramCode(e.target.value)}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlinedIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+              sx={FIELD_SX}
+            />
           </Grid>
-        </CardContent>
-      </Card>
+
+          <Grid size={{ xs: 6, sm: 4 }}>
+            <TextField
+              id="program-filter-party"
+              label="Party Name"
+              size="small"
+              fullWidth
+              value={partyName}
+              onChange={(e) => setPartyName(e.target.value)}
+              sx={FIELD_SX}
+            />
+          </Grid>
+
+          <Grid size={{ xs: hasFilters ? 8 : 12, sm: hasFilters ? 3 : 4 }}>
+            <TextField
+              id="program-filter-status"
+              label="Status"
+              select
+              size="small"
+              fullWidth
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              sx={FIELD_SX}
+            >
+              <MenuItem value="ALL">All</MenuItem>
+              <MenuItem value="ACTIVE">Active</MenuItem>
+              <MenuItem value="CLOSED">Closed</MenuItem>
+            </TextField>
+          </Grid>
+
+          {hasFilters && (
+            <Grid size={{ xs: 4, sm: 1 }}>
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                onClick={() => {
+                  setExactProgramCode('');
+                  setPartyName('');
+                  setStatus('ALL');
+                }}
+                sx={{ minHeight: 36, width: '100%' }}
+              >
+                Clear
+              </Button>
+            </Grid>
+          )}
+        </Grid>
+      </SectionCard>
 
       {loading ? (
-        <Box role="status" sx={{ py: 10, textAlign: 'center' }}>
-          <CircularProgress size={28} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-            Loading Programs...
-          </Typography>
-        </Box>
+        <LoadingState label="Loading Designs..." />
       ) : !error && filtered.length === 0 ? (
-        <Card>
-          <CardContent sx={{ py: 8, textAlign: 'center' }}>
-            <Typography variant="h4" sx={{ mb: 1 }}>
-              No Designs Found
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: canManagePrograms ? 3 : 0 }}>
-              {programs.length === 0
-                ? 'No Designs have been created in Supabase yet.'
-                : 'No Design matches the exact Design Number / filter criteria.'}
-            </Typography>
-            {canManagePrograms && programs.length === 0 && typeof onNewProgram === 'function' && (
+        <EmptyState
+          icon={<ListAltOutlinedIcon />}
+          title="No Designs Found"
+          description={
+            programs.length === 0
+              ? 'No Designs have been created yet.'
+              : 'No Design matches your search or filter criteria.'
+          }
+          action={
+            canManagePrograms && programs.length === 0 && typeof onNewProgram === 'function' ? (
               <Button
                 variant="contained"
                 startIcon={<AddOutlinedIcon fontSize="small" />}
@@ -435,45 +445,52 @@ export default function ProgramList({
               >
                 New Design
               </Button>
-            )}
-          </CardContent>
-        </Card>
+            ) : null
+          }
+        />
       ) : filtered.length > 0 ? (
         <>
-          {/* Mobile compact rows */}
-          <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' } }}>
+          {/* Mobile compact cards */}
+          <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
             {filtered.map((p) => {
               const avail = getFabricAvailabilityStatus(p);
+              const tone = availabilityTone(avail.color);
               const fts = fabricTypesByProgram.get(p.id) || [];
               return (
                 <Card
                   key={p.id}
-                  variant="outlined"
                   onClick={() => onSelectProgram?.(p.id)}
-                  sx={{ cursor: 'pointer' }}
+                  sx={{
+                    cursor: 'pointer',
+                    borderLeft: `4px solid ${ERP_TONES[tone].accent}`,
+                    '&:hover': { borderColor: '#cbd5e1' },
+                  }}
                 >
-                  <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
+                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
                     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body1" sx={{ fontWeight: 700 }}>
+                        <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
                           Design {p.program_code}
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                           {p.party_name || 'No Party'} · {p.program_date || '—'}
                           {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
                         </Typography>
-                        <Typography variant="caption" color="text.primary" sx={{ display: 'block', mt: 0.35, fontWeight: 600 }}>
-                          Colors: {p.total_colors}
-                          {p.total_pcs !== null && p.total_pcs !== undefined ? ` · PCS: ${p.total_pcs}` : ''}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                          Fabric: {fts.length > 0 ? fts.join(', ') : 'Pending'}
-                        </Typography>
                       </Box>
-                      <Chip size="small" label={avail.label} color={avail.color} variant="outlined" />
+                      <StatusPill label={avail.label} tone={tone} />
                     </Stack>
 
-                    <Stack direction="row" spacing={1} sx={{ mt: 1.25 }}>
+                    <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap', rowGap: 0.5 }}>
+                      <StatusPill label={`${p.total_colors} Colors`} tone="lavender" variant="outlined" />
+                      {p.total_pcs !== null && p.total_pcs !== undefined && (
+                        <StatusPill label={`${p.total_pcs} PCS`} tone="blue" variant="outlined" />
+                      )}
+                      {fts.map((ft) => (
+                        <Chip key={ft} size="small" label={ft} sx={{ height: 22, backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }} />
+                      ))}
+                    </Stack>
+
+                    <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
                       <Button
                         size="small"
                         variant="outlined"
@@ -483,7 +500,7 @@ export default function ProgramList({
                           e.stopPropagation();
                           onSelectProgram?.(p.id);
                         }}
-                        sx={{ borderColor: 'divider', flex: 1, minHeight: 32 }}
+                        sx={{ flex: 1, minHeight: 34 }}
                       >
                         Details
                       </Button>
@@ -496,7 +513,7 @@ export default function ProgramList({
                             e.stopPropagation();
                             onEditProgram(p.id);
                           }}
-                          sx={{ minHeight: 32 }}
+                          sx={{ minHeight: 34 }}
                         >
                           Edit
                         </Button>
@@ -511,7 +528,7 @@ export default function ProgramList({
                             e.stopPropagation();
                             setDeleteTarget(p);
                           }}
-                          sx={{ minHeight: 32 }}
+                          sx={{ minHeight: 34 }}
                         >
                           Delete
                         </Button>
@@ -523,8 +540,8 @@ export default function ProgramList({
             })}
           </Stack>
 
-          {/* Desktop compact table */}
-          <Card variant="outlined" sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
+          {/* Desktop professional table */}
+          <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -543,32 +560,43 @@ export default function ProgramList({
                 <TableBody>
                   {filtered.map((p) => {
                     const avail = getFabricAvailabilityStatus(p);
+                    const tone = availabilityTone(avail.color);
                     const fts = fabricTypesByProgram.get(p.id) || [];
                     return (
                       <TableRow
                         key={p.id}
                         hover
                         onClick={() => onSelectProgram?.(p.id)}
-                        sx={{ cursor: 'pointer' }}
+                        sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#f8fafc' } }}
                       >
-                        <TableCell sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                        <TableCell sx={{ fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
                           {p.program_code}
                         </TableCell>
                         <TableCell>{p.party_name || '—'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{p.program_date || '—'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{p.program_date || '—'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {p.length_type ? (p.length_type === 'SHORT' ? 'Short' : 'Long') : '—'}
+                          {p.length_type ? (
+                            <StatusPill label={p.length_type === 'SHORT' ? 'Short' : 'Long'} tone="lavender" />
+                          ) : '—'}
                         </TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 600 }}>{p.total_colors}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        <TableCell align="center" sx={{ fontWeight: 700, color: '#5b21b6' }}>{p.total_colors}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                           {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs}` : '—'}
                         </TableCell>
-                        <TableCell>{fts.length > 0 ? fts.join(', ') : '—'}</TableCell>
                         <TableCell>
-                          <Chip size="small" label={avail.label} color={avail.color} variant="outlined" />
+                          {fts.length > 0 ? (
+                            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+                              {fts.map((ft) => (
+                                <Chip key={ft} size="small" label={ft} sx={{ height: 22, backgroundColor: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe' }} />
+                              ))}
+                            </Stack>
+                          ) : '—'}
+                        </TableCell>
+                        <TableCell>
+                          <StatusPill label={avail.label} tone={tone} />
                         </TableCell>
                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                          <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end' }}>
                             <Button
                               size="small"
                               variant="outlined"
@@ -577,7 +605,7 @@ export default function ProgramList({
                                 e.stopPropagation();
                                 onSelectProgram?.(p.id);
                               }}
-                              sx={{ borderColor: 'divider', minHeight: 32 }}
+                              sx={{ minHeight: 30 }}
                             >
                               View
                             </Button>
@@ -589,7 +617,7 @@ export default function ProgramList({
                                   e.stopPropagation();
                                   onEditProgram(p.id);
                                 }}
-                                sx={{ minHeight: 32 }}
+                                sx={{ minHeight: 30 }}
                               >
                                 Edit
                               </Button>
@@ -603,7 +631,7 @@ export default function ProgramList({
                                   e.stopPropagation();
                                   setDeleteTarget(p);
                                 }}
-                                sx={{ minHeight: 32 }}
+                                sx={{ minHeight: 30 }}
                               >
                                 Delete
                               </Button>

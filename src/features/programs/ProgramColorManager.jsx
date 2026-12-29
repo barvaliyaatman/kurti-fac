@@ -205,30 +205,40 @@ export default function ProgramColorManager({
   };
 
   return (
-    <Box sx={{ mb: 3 }}>
-      <Stack
-        direction="row"
-        sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 1.5 }}
+    <Card sx={{ mb: 3, overflow: 'hidden' }}>
+      <Box
+        sx={{
+          px: { xs: 2, sm: 2.5 },
+          py: 1.5,
+          backgroundColor: '#f8fafc',
+          borderBottom: '1px solid #e2e8f0',
+        }}
       >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-          <Typography variant="body1" sx={{ fontWeight: 700 }}>
-            Colors — Program {program?.program_code}
-          </Typography>
-          <Chip size="small" label={`${enrichedColors.length}`} variant="outlined" />
-        </Stack>
+        <Stack
+          direction="row"
+          sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}
+        >
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Typography variant="body1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              Colors — Design {program?.program_code}
+            </Typography>
+            <Chip size="small" label={`${enrichedColors.length}`} variant="outlined" />
+          </Stack>
 
-        {canManagePrograms && (
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<AddOutlinedIcon fontSize="small" />}
-            onClick={openAddDialog}
-            sx={{ minHeight: 36 }}
-          >
-            Add Color
-          </Button>
-        )}
-      </Stack>
+          {canManagePrograms && (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<AddOutlinedIcon fontSize="small" />}
+              onClick={openAddDialog}
+              sx={{ minHeight: 34 }}
+            >
+              Add Color
+            </Button>
+          )}
+        </Stack>
+      </Box>
+      <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
 
       {successMsg && (
         <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
@@ -483,8 +493,8 @@ export default function ProgramColorManager({
       {/* Add / Edit Color Dialog (ADMIN only) */}
       <Dialog open={dialogOpen} onClose={() => !submitting && setDialogOpen(false)} fullWidth maxWidth="xs">
         <Box component="form" onSubmit={handleSaveColor} noValidate>
-          <DialogTitle>
-            {editingColor ? 'Edit Program Color' : `Add Color to Program ${program?.program_code}`}
+          <DialogTitle sx={{ backgroundColor: '#f5f3ff', color: '#5b21b6', borderBottom: '1px solid #ddd6fe' }}>
+            {editingColor ? 'Edit Design Color' : `Add Color to Design ${program?.program_code}`}
           </DialogTitle>
           <DialogContent>
             <Stack spacing={3} sx={{ pt: 1 }}>
@@ -532,7 +542,7 @@ export default function ProgramColorManager({
               />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ px: 5, pb: 4 }}>
+          <DialogActions>
             <Button onClick={() => setDialogOpen(false)} disabled={submitting} color="inherit">
               Cancel
             </Button>
@@ -542,6 +552,7 @@ export default function ProgramColorManager({
           </DialogActions>
         </Box>
       </Dialog>
-    </Box>
+      </CardContent>
+    </Card>
   );
 }

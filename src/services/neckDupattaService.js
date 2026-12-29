@@ -2,6 +2,7 @@ import {
   createSupabaseClient,
   getSupabaseClient,
 } from '../lib/supabaseClient.js';
+import { buildDesignMainFabricMap } from './colorService.js';
 import { generateIdempotencyKey } from './fabricService.js';
 
 export const MATERIAL_TYPES = Object.freeze(['NECK', 'DUPATTA']);
@@ -497,28 +498,22 @@ export function buildGodownGeneralRows(godownRows = []) {
 
 /**
  * Pure helper: derives EXACTLY ONE eligible issue row per (Design + Color + Main Fabric)
- * with positive available Godown stock (direct from Main Fabric — NO intermediate allocation).
- * Non-main fabrics are NEVER returned as issue options.
+ * with positive available Godown stock (direct from the DESIGN's single Main Fabric —
+ * NO intermediate allocation). Non-main fabrics are NEVER returned as issue options.
+ * Colors that do not have the Design's Main Fabric Type are NOT eligible and never
+ * auto-promote a different fabric.
  */
-export function buildDirectMainFabricIssueRows(godownRows = [], programColors = []) {
-  const mainByColor = new Map();
-  for (const c of programColors || []) {
-    if (!c?.id) continue;
-    const key = typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()
-      ? c.main_fabric_type.trim().toLowerCase()
-      : null;
-    if (key) mainByColor.set(c.id, { key, label: c.main_fabric_type.trim() });
-  }
+export function buildDirectMainFabricIssueRows(godownRows = [], programColors = [], programs = []) {
+  const designMainMap = buildDesignMainFabricMap({ programs, programColors, godownRows });
 
   const byDesignColor = new Map();
   for (const r of godownRows || []) {
     if (!r?.program_id || !r?.program_color_id) continue;
     const fKey = (r.fabric_type_key || r.fabric_type || '').trim().toLowerCase();
-    const declaredMain = mainByColor.get(r.program_color_id)
-      || (r.main_fabric_type ? { key: r.main_fabric_type.trim().toLowerCase(), label: r.main_fabric_type.trim() } : null);
+    const declaredMain = designMainMap.get(r.program_id) || null;
+    const declaredKey = declaredMain ? declaredMain.trim().toLowerCase() : null;
 
-    const isMain = Boolean(r.is_main_fabric) || (declaredMain && fKey === declaredMain.key);
-    if (!isMain) continue;
+    if (!declaredKey || fKey !== declaredKey) continue;
 
     // Direct Godown stock balance for Main Fabric (general_meters primarily; never merges non-main fabrics)
     const availMeters = Number(Number(r.general_meters ?? r.available_meters ?? 0).toFixed(3));
@@ -549,30 +544,23 @@ export function buildDirectMainFabricIssueRows(godownRows = [], programColors = 
 }
 
 /**
- * Pure helper: lists Design Colors that have positive Godown fabric stock
- * but do NOT yet have a designated Main Fabric.
+ * Pure helper: lists Designs (grouped with their available Godown fabrics) that
+ * have positive Godown fabric stock but do NOT yet have a Design-level Main Fabric.
+ * If a Design already has a Main Fabric chosen, Colors lacking that fabric are NOT
+ * listed here (never auto-select or prompt a different Main Fabric for a single Color).
  */
-export function getUnselectedMainFabricColors(godownRows = [], programColors = []) {
-  const hasMain = new Set();
-  for (const c of programColors || []) {
-    if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
-      hasMain.add(c.id);
-    }
-  }
+export function getUnselectedMainFabricColors(godownRows = [], programColors = [], programs = []) {
+  const designMainMap = buildDesignMainFabricMap({ programs, programColors, godownRows });
   const map = new Map();
   for (const r of godownRows || []) {
     if (!r?.program_id || !r?.program_color_id) continue;
-    if (r.is_main_fabric || r.main_fabric_type) {
-      hasMain.add(r.program_color_id);
-      continue;
-    }
-    if (hasMain.has(r.program_color_id)) continue;
+    if (designMainMap.has(r.program_id)) continue;
     const avail = Number(r.general_meters ?? r.available_meters ?? 0);
     if (avail <= 0) continue;
-    const dcKey = `${r.program_id}::${r.program_color_id}`;
-    if (!map.has(dcKey)) {
-      map.set(dcKey, {
-        key: dcKey,
+    const dKey = r.program_id;
+    if (!map.has(dKey)) {
+      map.set(dKey, {
+        key: dKey,
         program_id: r.program_id,
         program_code: r.program_code,
         program_color_id: r.program_color_id,
@@ -581,18 +569,21 @@ export function getUnselectedMainFabricColors(godownRows = [], programColors = [
         fabrics: [],
       });
     }
-    const entry = map.get(dcKey);
-    if (!entry.fabrics.some((f) => f.key === (r.fabric_type_key || r.fabric_type))) {
+    const entry = map.get(dKey);
+    const fKey = (r.fabric_type_key || r.fabric_type || '').trim().toLowerCase();
+    const existing = entry.fabrics.find((f) => f.key === fKey);
+    if (existing) {
+      existing.available_meters = Number((existing.available_meters + avail).toFixed(3));
+    } else {
       entry.fabrics.push({
-        key: r.fabric_type_key || r.fabric_type,
+        key: fKey,
         fabric_type: r.fabric_type,
         available_meters: avail,
       });
     }
   }
   return [...map.values()].sort((a, b) =>
-    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true }) ||
-    (a.color_name || '').localeCompare(b.color_name || '')
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true })
   );
 }
 

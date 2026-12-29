@@ -36,7 +36,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
 import StraightenOutlinedIcon from '@mui/icons-material/StraightenOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
-import defaultColorService from '../../services/colorService.js';
+import defaultColorService, { buildDesignMainFabricMap } from '../../services/colorService.js';
 import defaultCuttingService, { getCuttingDispatchLabel } from '../../services/cuttingService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
@@ -250,35 +250,42 @@ export default function ProgramDetail({
     loadDetail();
   }, [loadDetail, refreshKey, colorRefreshKey]);
 
-  const mainFabricByColorId = useMemo(() => {
-    const map = new Map();
-    for (const c of programColors || []) {
-      if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
-        map.set(c.id, c.main_fabric_type.trim());
-      }
-    }
-    for (const g of godownRows || []) {
-      if (g?.program_color_id && !map.has(g.program_color_id) && g.main_fabric_type) {
-        map.set(g.program_color_id, g.main_fabric_type);
-      }
-    }
-    return map;
-  }, [programColors, godownRows]);
+  const designMainFabric = useMemo(() => {
+    if (!program?.id) return null;
+    const map = buildDesignMainFabricMap({
+      programs: [program],
+      programColors,
+      godownRows,
+    });
+    return map.get(program.id) || null;
+  }, [program, programColors, godownRows]);
 
-  const handleSetMainFabric = async (colorId, fabricType) => {
+  const designMainKey = designMainFabric ? designMainFabric.trim().toLowerCase() : null;
+
+  const handleSetMainFabric = async (fabricType) => {
     if (!canManagePrograms || !program?.id || !fabricType) return;
     setActionError('');
     setFeedback('');
-    const res = await colorService.setColorMainFabric({
-      programId: program.id,
-      programColorId: colorId,
-      mainFabricType: fabricType,
-    });
+    const colorIds = (programColors || []).map((c) => c.id).filter(Boolean);
+    const res = typeof colorService.setDesignMainFabric === 'function'
+      ? await colorService.setDesignMainFabric({
+          programId: program.id,
+          mainFabricType: fabricType,
+          programColorIds: colorIds,
+        })
+      : await colorService.setColorMainFabric({
+          programId: program.id,
+          programColorId: colorIds[0] || null,
+          mainFabricType: fabricType,
+        });
     if (!res.success) {
-      setActionError(res.error || 'Unable to set Main Fabric.');
+      setActionError(res.error || 'Unable to set Design Main Fabric.');
       return;
     }
-    setFeedback(`Main Fabric set to "${fabricType}". Only "${fabricType}" can be used for Neck / Dupatta issue.`);
+    setFeedback(
+      `Design Main Fabric set to "${fabricType}" for all Colors of Design ${program.program_code}. ` +
+      `Colors without "${fabricType}" remain unchanged. Only "${fabricType}" can be used for Neck / Dupatta issue.`
+    );
     await loadDetail();
     onDataChanged?.();
   };
@@ -625,6 +632,22 @@ export default function ProgramDetail({
                   }}
                 />
               )}
+              {designMainFabric && (
+                <Tooltip title="Shared Main Fabric applied across all Colors of this Design">
+                  <Chip
+                    size="small"
+                    icon={<StarOutlinedIcon sx={{ fontSize: 14 }} />}
+                    label={`Main Fabric: ${designMainFabric}`}
+                    sx={{
+                      backgroundColor: '#dcfce7',
+                      color: '#166534',
+                      border: '1px solid #86efac',
+                      fontWeight: 700,
+                      '& .MuiChip-icon': { color: '#16a34a' },
+                    }}
+                  />
+                </Tooltip>
+              )}
             </Stack>
           </Stack>
         </Box>
@@ -794,22 +817,27 @@ export default function ProgramDetail({
         <Stack spacing={2.5} sx={{ mb: 3 }}>
           {hierarchy.colors.map((c, idx) => {
             const accent = getColorAccent(c.color_name, idx);
-            const mainLabel = mainFabricByColorId.get(c.id) || null;
-            const mainKey = mainLabel ? mainLabel.toLowerCase() : null;
+            const mainLabel = designMainFabric;
+            const mainKey = designMainKey;
             const mainStock = mainKey
               ? godownRows.find(
                   (g) => g.program_color_id === c.id && (g.fabric_type_key || '').toLowerCase() === mainKey
                 )
               : null;
+            const hasMainFabricInColor = Boolean(
+              mainKey && c.fabric_groups.some((fg) => fg.fabric_type_key === mainKey)
+            );
             const mainAvailableMeters = mainStock
               ? Number(Number(mainStock.general_meters ?? mainStock.available_meters ?? 0).toFixed(3))
               : 0;
             const canIssueMain = Boolean(mainLabel) && mainAvailableMeters > 0;
             const issueDisabledReason = !mainLabel
-              ? 'Mark a Main Fabric for this Color before issuing'
-              : mainAvailableMeters <= 0
-                ? `No available Godown stock for Main Fabric ${mainLabel}`
-                : '';
+              ? 'Mark a Design-wide Main Fabric before issuing'
+              : !hasMainFabricInColor && mainAvailableMeters <= 0
+                ? `Design Main Fabric (${mainLabel}) is not received for this Color yet`
+                : mainAvailableMeters <= 0
+                  ? `No available Godown stock for Design Main Fabric ${mainLabel}`
+                  : '';
             const issueLog = issueLogsByColor.get(c.id) || {
               neck_total_issued_m: 0,
               neck_entries: [],
@@ -982,15 +1010,15 @@ export default function ProgramDetail({
                                 </Stack>
 
                                 {canManagePrograms && !isMain && (
-                                  <Tooltip title="Set as the sole fabric eligible for Neck / Dupatta issue for this Color">
+                                  <Tooltip title={`Applies "${fg.fabric_type}" as the Design-wide Main Fabric across all Colors of Design ${program.program_code}`}>
                                     <Button
                                       size="small"
                                       variant="outlined"
                                       color="success"
-                                      onClick={() => handleSetMainFabric(c.id, fg.fabric_type)}
+                                      onClick={() => handleSetMainFabric(fg.fabric_type)}
                                       sx={{ minHeight: 30, px: 1.5, textTransform: 'none', fontSize: '0.75rem' }}
                                     >
-                                      Mark as Main
+                                      Mark as Main (Design)
                                     </Button>
                                   </Tooltip>
                                 )}
@@ -1408,7 +1436,7 @@ export default function ProgramDetail({
         program={program}
         color={issueDialog?.color}
         component={issueDialog?.component}
-        mainFabricType={issueDialog?.color ? mainFabricByColorId.get(issueDialog.color.id) : null}
+        mainFabricType={designMainFabric}
         godownRows={godownRows}
         onClose={() => setIssueDialog(null)}
         onCompleted={async (msg) => {

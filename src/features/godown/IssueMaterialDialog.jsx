@@ -264,17 +264,18 @@ export default function IssueMaterialDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose?.()} fullWidth maxWidth="sm">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ pb: 1 }}>Issue Material</DialogTitle>
+        <DialogTitle sx={{ backgroundColor: '#f5f3ff', color: '#5b21b6', borderBottom: '1px solid #ddd6fe' }}>
+          Issue Material
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.25} sx={{ pt: 0.5 }}>
             {/* Locked Design & Color Context */}
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: '8px',
-                backgroundColor: 'surfaceMuted',
-                border: '1px solid',
-                borderColor: 'divider',
+                borderRadius: '12px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
               }}
             >
               <Typography variant="body2" sx={{ fontWeight: 700 }}>

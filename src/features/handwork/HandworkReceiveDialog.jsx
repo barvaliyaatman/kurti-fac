@@ -121,7 +121,9 @@ export default function HandworkReceiveDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose && onClose()} fullWidth maxWidth="sm">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Receive Handwork Neck PCS</DialogTitle>
+        <DialogTitle sx={{ backgroundColor: '#eff6ff', color: '#1e40af', borderBottom: '1px solid #bfdbfe' }}>
+          Receive Handwork Neck PCS
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <Box
@@ -224,7 +226,7 @@ export default function HandworkReceiveDialog({
             </Grid>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 4, pb: 3 }}>
+        <DialogActions>
           <Button onClick={onClose} disabled={submitting} color="inherit">
             Cancel
           </Button>

@@ -2,6 +2,7 @@ import {
   createSupabaseClient,
   getSupabaseClient,
 } from '../lib/supabaseClient.js';
+import { buildDesignMainFabricMap } from './colorService.js';
 
 export const FABRIC_RECEIPT_SELECT = `
   id,
@@ -700,15 +701,10 @@ export function groupReceiptsByProgram(receipts) {
  * Produces Design -> Color -> Fabric Type -> Roll hierarchy with Main Fabric
  * badges and current available meters from canonical `godownRows`.
  */
-export function groupReceiptsByBill(receipts = [], godownRows = [], programColors = []) {
+export function groupReceiptsByBill(receipts = [], godownRows = [], programColors = [], programs = []) {
   const round3 = (n) => Number(Number(n || 0).toFixed(3));
 
-  const mainByColor = new Map();
-  for (const c of programColors || []) {
-    if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
-      mainByColor.set(c.id, c.main_fabric_type.trim());
-    }
-  }
+  const designMainMap = buildDesignMainFabricMap({ programs, programColors, godownRows });
 
   const availByBucket = new Map();
   for (const g of godownRows || []) {
@@ -719,9 +715,6 @@ export function groupReceiptsByBill(receipts = [], godownRows = [], programColor
       Number(g.general_meters ?? 0) + Number(g.neck_meters ?? 0) + Number(g.dupatta_meters ?? 0)
     );
     availByBucket.set(key, total);
-    if (g.main_fabric_type && !mainByColor.has(g.program_color_id)) {
-      mainByColor.set(g.program_color_id, g.main_fabric_type);
-    }
   }
 
   const billMap = new Map();
@@ -774,12 +767,13 @@ export function groupReceiptsByBill(receipts = [], godownRows = [], programColor
 
     const cKey = r.program_color_id || `raw::${(r.color_no || '').toLowerCase()}::${(r.color_name || '').toLowerCase()}`;
     if (!design.colorsMap.has(cKey)) {
+      const designMainFabric = r.program_id ? (designMainMap.get(r.program_id) || null) : null;
       design.colorsMap.set(cKey, {
         key: cKey,
         program_color_id: r.program_color_id || null,
         color_no: r.linked_color_no ?? r.color_no ?? null,
         color_name: r.linked_color_name ?? r.color_name ?? '',
-        main_fabric_type: r.program_color_id ? (mainByColor.get(r.program_color_id) || r.main_fabric_type || null) : null,
+        main_fabric_type: designMainFabric,
         fabricsMap: new Map(),
       });
     }

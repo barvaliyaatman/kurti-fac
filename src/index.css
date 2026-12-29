@@ -2,24 +2,26 @@
   --color-primary: #2563eb;
   --color-primary-hover: #1d4ed8;
   --color-primary-light: #eff6ff;
-  --color-background: #f7f8fa;
+  --color-lavender: #7c3aed;
+  --color-lavender-light: #f5f3ff;
+  --color-background: #f4f6fa;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f3f5;
-  --color-border: #e2e5e9;
-  --color-border-focus: #3b82f6;
-  --color-text-main: #17202a;
-  --color-text-muted: #667085;
+  --color-surface-muted: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-border-focus: #2563eb;
+  --color-text-main: #0f172a;
+  --color-text-muted: #64748b;
   --color-success: #16a34a;
   --color-success-light: #f0fdf4;
   --color-warning: #d97706;
   --color-warning-light: #fffbeb;
   --color-error: #dc2626;
   --color-error-light: #fef2f2;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
 * {
@@ -28,209 +30,65 @@
   padding: 0;
 }
 
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--color-background);
   color: var(--color-text-main);
-  line-height: 1.45;
+  line-height: 1.48;
   -webkit-font-smoothing: antialiased;
   font-size: 14px;
 }
 
-/* Base button styles */
+/* Smooth focus ring for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.35);
+  outline-offset: 2px;
+}
+
+/* Scoped legacy helper classes (do not interfere with MUI components) */
+.MuiInputBase-input,
+.MuiInputBase-input:focus {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Base button styles for plain HTML controls */
 button {
   font-family: inherit;
   cursor: pointer;
-  border: none;
-  background: none;
-  font-size: 13px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all 0.15s ease;
-  border-radius: var(--radius-md);
 }
 
 button:disabled {
-  opacity: 0.6;
   cursor: not-allowed;
 }
 
-.btn-primary {
-  background-color: var(--color-primary);
-  color: #ffffff;
-  padding: 8px 14px;
-}
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-}
-
-.btn-secondary {
-  background-color: var(--color-surface);
-  color: var(--color-text-main);
-  border: 1px solid var(--color-border);
-  padding: 8px 12px;
-}
-.btn-secondary:hover:not(:disabled) {
-  background-color: var(--color-surface-muted);
-}
-
-.btn-danger {
-  background-color: var(--color-error-light);
-  color: var(--color-error);
-  padding: 6px 10px;
-}
-.btn-danger:hover:not(:disabled) {
-  background-color: #fee2e2;
+/* Slim modern scrollbars on desktop */
+@media (min-width: 900px) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 }
 
-.btn-sm {
-  padding: 5px 9px;
-  font-size: 12px;
-}
-
-/* Inputs and Forms */
-input, select, textarea {
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--color-text-main);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 8px 10px;
-  width: 100%;
-  transition: border-color 0.15s ease;
-}
-
-input:focus, select:focus, textarea:focus {
-  outline: none;
-  border-color: var(--color-border-focus);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-}
-
-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-
-/* Status Badges */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-
-.badge-active {
-  background-color: #dbeafe;
-  color: #1e40af;
-}
-
-.badge-draft {
-  background-color: #f3f4f6;
-  color: #4b5563;
-}
-
-.badge-completed {
-  background-color: var(--color-success-light);
-  color: var(--color-success);
-}
-
-.badge-warning {
-  background-color: var(--color-warning-light);
-  color: var(--color-warning);
-}
-
-.badge-error {
-  background-color: var(--color-error-light);
-  color: var(--color-error);
-}
-
-/* Card Containers */
-.card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 14px;
-  box-shadow: var(--shadow-sm);
-}
-
-/* Tables for Desktop */
-.table-container {
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 13px;
-}
-
-th {
-  background-color: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-weight: 600;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-
-tr:last-child td {
-  border-bottom: none;
-}
-
-tr:hover td {
-  background-color: #fafbfc;
-}
-
-/* Modal Overlay */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-  padding: 16px;
-}
-
-.modal-content {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 520px;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 20px;
-  box-shadow: var(--shadow-md);
-}
-
-/* Spinner */
 .spinner {
   width: 14px;
   height: 14px;
@@ -240,14 +98,8 @@ tr:hover td {
   animation: spin 0.6s linear infinite;
 }
 
-.spinner-dark {
-  border: 2px solid rgba(0, 0, 0, 0.15);
-  border-top-color: var(--color-primary);
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
-

@@ -58,9 +58,9 @@ export default function DeleteDesignDialog({
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="xs">
       <Box component="form" onSubmit={handleConfirm} noValidate>
-        <DialogTitle sx={{ pb: 1 }}>
-          Delete Design {program?.program_code || ''}?
-        </DialogTitle>
+          <DialogTitle sx={{ backgroundColor: '#fef2f2', color: '#991b1b', borderBottom: '1px solid #fecaca' }}>
+            Delete Design {program?.program_code || ''}?
+          </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             <Typography variant="body2" color="text.secondary">
@@ -88,7 +88,7 @@ export default function DeleteDesignDialog({
             />
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <DialogActions>
           <Button onClick={handleClose} color="inherit" disabled={submitting}>
             Cancel
           </Button>

@@ -9,6 +9,9 @@ export const PROGRAM_SELECT_COLUMNS =
 export const PROGRAM_SELECT_COLUMNS_V2 =
   'id, program_code, base_design_no, party_name, program_date, total_pcs, length_type, notes, status, created_by, created_at, updated_at';
 
+export const PROGRAM_SELECT_COLUMNS_V3 =
+  'id, program_code, base_design_no, party_name, program_date, total_pcs, length_type, main_fabric_type, notes, status, created_by, created_at, updated_at';
+
 export const PROGRAM_STATUS_OPTIONS = Object.freeze(['ACTIVE', 'CLOSED']);
 export const LENGTH_TYPE_OPTIONS = Object.freeze(['LONG', 'SHORT']);
 export const SUPPORTED_SIZES = Object.freeze(['M', 'L', 'XL', 'XXL', '3XL', '4XL']);
@@ -822,6 +825,7 @@ function normalizeProgramRow(row) {
     program_date: row.program_date ?? '',
     total_pcs: row.total_pcs !== undefined && row.total_pcs !== null ? Number(row.total_pcs) : null,
     length_type: row.length_type === 'LONG' || row.length_type === 'SHORT' ? row.length_type : null,
+    main_fabric_type: typeof row.main_fabric_type === 'string' && row.main_fabric_type.trim() ? row.main_fabric_type.trim() : null,
     notes: row.notes ?? null,
     status: row.status === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
     created_by: row.created_by ?? null,
@@ -853,9 +857,20 @@ export function createProgramService({ client = null, env = null } = {}) {
     try {
       let { data, error } = await supabase
         .from('programs')
-        .select(PROGRAM_SELECT_COLUMNS_V2)
+        .select(PROGRAM_SELECT_COLUMNS_V3)
         .is('deleted_at', null)
         .order('program_code', { ascending: true });
+
+      // Safe fallback when Design-level main_fabric_type migration is not yet applied live
+      if (error && isMissingColumnError(error)) {
+        const retryV2 = await supabase
+          .from('programs')
+          .select(PROGRAM_SELECT_COLUMNS_V2)
+          .is('deleted_at', null)
+          .order('program_code', { ascending: true });
+        data = retryV2.data;
+        error = retryV2.error;
+      }
 
       // Safe fallback when Phase 3 two-step migration is not yet applied live
       if (error && isMissingColumnError(error)) {
@@ -898,10 +913,21 @@ export function createProgramService({ client = null, env = null } = {}) {
     try {
       let { data, error } = await supabase
         .from('programs')
-        .select(PROGRAM_SELECT_COLUMNS_V2)
+        .select(PROGRAM_SELECT_COLUMNS_V3)
         .eq('id', id)
         .is('deleted_at', null)
         .maybeSingle();
+
+      if (error && isMissingColumnError(error)) {
+        const retryV2 = await supabase
+          .from('programs')
+          .select(PROGRAM_SELECT_COLUMNS_V2)
+          .eq('id', id)
+          .is('deleted_at', null)
+          .maybeSingle();
+        data = retryV2.data;
+        error = retryV2.error;
+      }
 
       if (error && isMissingColumnError(error)) {
         const retry = await supabase

@@ -135,17 +135,18 @@ export default function ReturnEntryDialog({
       maxWidth="sm"
     >
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Record Material Return</DialogTitle>
+        <DialogTitle sx={{ backgroundColor: '#fffbeb', color: '#92400e', borderBottom: '1px solid #fde68a' }}>
+          Record Material Return
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             {/* Locked Issue Summary */}
             <Box
               sx={{
                 p: 2,
-                borderRadius: '8px',
-                backgroundColor: 'surfaceMuted',
-                border: '1px solid',
-                borderColor: 'divider',
+                borderRadius: '12px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
               }}
             >
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1, flexWrap: 'wrap', gap: 1 }}>
@@ -253,7 +254,7 @@ export default function ReturnEntryDialog({
             </Grid>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 4, pb: 3 }}>
+        <DialogActions>
           <Button onClick={onClose} disabled={submitting} color="inherit">
             Cancel
           </Button>

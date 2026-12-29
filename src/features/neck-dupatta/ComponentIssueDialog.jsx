@@ -28,7 +28,7 @@ function formatMeters(val) {
 
 /**
  * Shared direct-issue dialog used by Design Detail ("Issue Neck" / "Issue Dupatta").
- * - Uses ONLY the Color's designated Main Fabric (auto-selected; non-main fabrics blocked).
+ * - Uses ONLY the Design's designated Main Fabric (auto-selected; non-main fabrics blocked).
  * - Issues directly from Godown Main Fabric balance (NO intermediate allocation step).
  * - Reuses the exact same canonical `neckDupattaService.createIssue` RPC as `IssueMaterialPage`.
  */
@@ -124,7 +124,7 @@ export default function ComponentIssueDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose?.()} fullWidth maxWidth="xs">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ pb: 1 }}>
+        <DialogTitle sx={{ backgroundColor: '#f5f3ff', color: '#5b21b6', borderBottom: '1px solid #ddd6fe' }}>
           Issue {comp === 'DUPATTA' ? 'Dupatta' : 'Neck'}
         </DialogTitle>
         <DialogContent>
@@ -135,11 +135,11 @@ export default function ComponentIssueDialog({
 
             {!mainFabricType ? (
               <Alert severity="warning" sx={{ fontSize: '0.8125rem' }}>
-                No Main Fabric is designated for this Color yet. Mark one Fabric Type as Main Fabric first.
+                No Main Fabric is designated for this Design yet. Mark one Fabric Type as Main Fabric first (applies to all Colors of the Design).
               </Alert>
             ) : !mainBucket || maxMeters <= 0 ? (
               <Alert severity="info" sx={{ fontSize: '0.8125rem' }}>
-                No available Godown stock for Main Fabric <strong>{mainFabricType}</strong>.
+                No available Godown stock for Design Main Fabric <strong>{mainFabricType}</strong> in this Color.
               </Alert>
             ) : (
               <>
@@ -211,7 +211,7 @@ export default function ComponentIssueDialog({
             )}
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        <DialogActions>
           <Button color="inherit" onClick={onClose} disabled={submitting}>Cancel</Button>
           {mainBucket && maxMeters > 0 && (
             <Button type="submit" variant="contained" disabled={submitting}>

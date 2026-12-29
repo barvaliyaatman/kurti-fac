@@ -24,6 +24,19 @@ import {
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
+import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
+import { InputAdornment } from '@mui/material';
+import {
+  ERP_TONES,
+  EmptyState,
+  LoadingState,
+  MetricTile,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
+import defaultProgramService from '../../services/programService.js';
 import defaultColorService from '../../services/colorService.js';
 import { generateIdempotencyKey } from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
@@ -84,6 +97,7 @@ export default function IssueMaterialPage({
   role,
   preselected = null,
   godownService = defaultGodownService,
+  programService = defaultProgramService,
   colorService = defaultColorService,
   neckDupattaService = defaultNeckDupattaService,
   cutoffService = defaultWorkflowCutoffService,
@@ -95,6 +109,7 @@ export default function IssueMaterialPage({
 
   const [tab, setTab] = useState('PENDING'); // 'PENDING' | 'HISTORY'
   const [godownRows, setGodownRows] = useState([]);
+  const [programs, setPrograms] = useState([]);
   const [programColors, setProgramColors] = useState([]);
   const [issues, setIssues] = useState([]);
   const [cutoffIso, setCutoffIso] = useState(null);
@@ -123,8 +138,11 @@ export default function IssueMaterialPage({
     setLoading(true);
     setError('');
 
-    const [stockRes, colRes, issueRes, cutoffRes] = await Promise.all([
+    const [stockRes, progRes, colRes, issueRes, cutoffRes] = await Promise.all([
       godownService.listGodownStock(),
+      typeof programService?.listPrograms === 'function'
+        ? programService.listPrograms()
+        : Promise.resolve({ data: [], error: null }),
       colorService.listAllProgramColors(),
       neckDupattaService.listIssues(),
       cutoffService.getOperationalResetCutoff(),
@@ -137,26 +155,27 @@ export default function IssueMaterialPage({
       setGodownRows(stockRes.data || []);
     }
 
+    setPrograms(progRes?.error ? [] : (progRes?.data || []));
     setProgramColors(colRes?.error ? [] : (colRes?.data || []));
     setIssues(issueRes?.error ? [] : (issueRes?.data || []));
     setCutoffIso(cutoffRes?.resetAt || null);
     setLoading(false);
-  }, [canView, godownService, colorService, neckDupattaService, cutoffService]);
+  }, [canView, godownService, programService, colorService, neckDupattaService, cutoffService]);
 
   useEffect(() => {
     loadData();
   }, [loadData, refreshKey]);
 
-  // ONE row per eligible (Design + Color + Main Fabric) with positive Godown stock
+  // ONE row per eligible (Design + Color + Design's Main Fabric) with positive Godown stock
   const eligibleRows = useMemo(
-    () => buildDirectMainFabricIssueRows(godownRows, programColors),
-    [godownRows, programColors]
+    () => buildDirectMainFabricIssueRows(godownRows, programColors, programs),
+    [godownRows, programColors, programs]
   );
 
-  // Colors with Godown stock awaiting Main Fabric selection
+  // Designs with Godown stock awaiting a Design-wide Main Fabric selection
   const unselectedMainColors = useMemo(
-    () => getUnselectedMainFabricColors(godownRows, programColors),
-    [godownRows, programColors]
+    () => getUnselectedMainFabricColors(godownRows, programColors, programs),
+    [godownRows, programColors, programs]
   );
 
   useEffect(() => {
@@ -260,16 +279,29 @@ export default function IssueMaterialPage({
     setError('');
     setSuccessMsg('');
     try {
-      const res = await colorService.setColorMainFabric({
-        programId: entry.program_id,
-        programColorId: entry.program_color_id,
-        mainFabricType: fabricType,
-      });
+      const colorIds = (programColors || [])
+        .filter((c) => c.program_id === entry.program_id)
+        .map((c) => c.id)
+        .filter(Boolean);
+      const res = typeof colorService.setDesignMainFabric === 'function'
+        ? await colorService.setDesignMainFabric({
+            programId: entry.program_id,
+            mainFabricType: fabricType,
+            programColorIds: colorIds,
+          })
+        : await colorService.setColorMainFabric({
+            programId: entry.program_id,
+            programColorId: entry.program_color_id,
+            mainFabricType: fabricType,
+          });
       if (!res.success) {
-        setError(res.error || 'Unable to set Main Fabric.');
+        setError(res.error || 'Unable to set Design Main Fabric.');
         return;
       }
-      setSuccessMsg(`Main Fabric set to "${fabricType}" for Design ${entry.program_code} / ${formatColorText(entry)}.`);
+      setSuccessMsg(
+        `Design Main Fabric set to "${fabricType}" for all Colors of Design ${entry.program_code}. ` +
+        `Colors without "${fabricType}" remain unchanged.`
+      );
       setSelectedProgramId(entry.program_id);
       setSelectedColorId(entry.program_color_id);
       await loadData();
@@ -333,62 +365,94 @@ export default function IssueMaterialPage({
   };
 
   return (
-    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: 12 }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.25}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 2 }}
-      >
-        <Box>
-          <Typography variant="h3" component="h1">Issue Material</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            Issue Neck (Embroidery / Khatli) and Dupatta (Embroidery only) directly from Godown Main Fabric stock.
-          </Typography>
-        </Box>
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          startIcon={<RefreshOutlinedIcon fontSize="small" />}
-          onClick={loadData}
-          disabled={loading}
-          sx={{ borderColor: 'divider', minHeight: 36, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
-        >
-          Refresh
-        </Button>
-      </Stack>
+    <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
+      <PageHeader
+        icon={<OutboundOutlinedIcon fontSize="small" />}
+        title="Issue Material"
+        subtitle="Issue Neck (Embroidery / Khatli) and Dupatta (Embroidery only) directly from Godown Main Fabric stock."
+        tone="lavender"
+        actions={
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            onClick={loadData}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
       {successMsg && (
-        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, fontSize: '0.8125rem' }}>
+        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2 }}>
           {successMsg}
         </Alert>
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2, fontSize: '0.8125rem' }}>
+        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
 
-      {/* Search Bar */}
-      <Card variant="outlined" sx={{ mb: 2 }}>
-        <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
-          <TextField
-            id="issue-material-search"
-            label="Search Design No., Party, Color, or Main Fabric"
-            size="small"
-            fullWidth
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            sx={FIELD_SX}
+      {/* Quick KPI Strip */}
+      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <MetricTile
+            label="Ready to Issue"
+            value={eligibleRows.length}
+            sublabel="Main Fabric rows available"
+            tone="green"
+            onClick={() => setTab('PENDING')}
           />
-        </CardContent>
-      </Card>
+        </Grid>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <MetricTile
+            label="Given / Issue History"
+            value={activeIssues.length}
+            sublabel="Recorded material issues"
+            tone="blue"
+            onClick={() => setTab('HISTORY')}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <MetricTile
+            label="Awaiting Main Fabric"
+            value={unselectedMainColors.length}
+            sublabel="Designs to mark Main"
+            tone={unselectedMainColors.length > 0 ? 'amber' : 'neutral'}
+          />
+        </Grid>
+      </Grid>
+
+      {/* Search Bar */}
+      <SectionCard sx={{ mb: 2 }} contentSx={{ p: { xs: 1.5, sm: 1.75 }, '&:last-child': { pb: { xs: 1.5, sm: 1.75 } } }}>
+        <TextField
+          id="issue-material-search"
+          label="Search Design No., Party, Color, or Main Fabric"
+          size="small"
+          fullWidth
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchOutlinedIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                </InputAdornment>
+              ),
+            },
+          }}
+          sx={FIELD_SX}
+        />
+      </SectionCard>
 
       {/* Main 2 Tabs */}
-      <Card variant="outlined" sx={{ mb: 2.5 }}>
+      <Card sx={{ mb: 2.5 }}>
         <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1 }}>
-          <Tab value="PENDING" label={`Pending Issue (${eligibleRows.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
-          <Tab value="HISTORY" label={`Given / Issue History (${activeIssues.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab value="PENDING" label={`Pending Issue (${eligibleRows.length})`} />
+          <Tab value="HISTORY" label={`Given / Issue History (${activeIssues.length})`} />
         </Tabs>
       </Card>
 
@@ -396,11 +460,12 @@ export default function IssueMaterialPage({
         <Stack spacing={2.5}>
           {/* Direct Issue Entry Form: Design -> Color -> Auto Main Fabric -> Neck/Dupatta */}
           {isAdmin && (
-            <Card variant="outlined">
-              <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
-                <Typography variant="body1" sx={{ fontWeight: 700, mb: 1.5 }}>
-                  Issue Entry
-                </Typography>
+            <SectionCard
+              title="Issue Entry"
+              subtitle="Select Design & Color; Main Fabric Type is filled automatically."
+              icon={<OutboundOutlinedIcon fontSize="small" />}
+              headerTone="blue"
+            >
                 {submitError && (
                   <Alert severity="error" role="alert" sx={{ mb: 2, fontSize: '0.8125rem' }}>
                     {submitError}
@@ -575,24 +640,23 @@ export default function IssueMaterialPage({
                     </Grid>
                   </Grid>
                 </Box>
-              </CardContent>
-            </Card>
+            </SectionCard>
           )}
 
-          {/* Main Fabric designation prompt (only if Colors have stock without Main Fabric chosen yet) */}
+          {/* Design-level Main Fabric designation prompt (only if Designs have stock without Main Fabric chosen yet) */}
           {unselectedMainColors.length > 0 && (
             <Alert severity="warning" sx={{ fontSize: '0.8125rem' }}>
               <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                Select Main Fabric for Colors with Godown Stock
+                Select Main Fabric for Designs with Godown Stock
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                Only a Color&apos;s designated Main Fabric can be issued for Neck or Dupatta.
+                Main Fabric is shared across all Colors of a Design. Only the Design&apos;s Main Fabric can be issued for Neck or Dupatta.
               </Typography>
               <Stack spacing={0.75}>
                 {unselectedMainColors.map((entry) => (
                   <Stack key={entry.key} direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                     <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                      Design {entry.program_code} · {formatColorText(entry)}:
+                      Design {entry.program_code}:
                     </Typography>
                     {entry.fabrics.map((f) => (
                       isAdmin ? (
@@ -605,7 +669,7 @@ export default function IssueMaterialPage({
                           onClick={() => handleSetMainFabric(entry, f.fabric_type)}
                           sx={{ minHeight: 24, py: 0, textTransform: 'none' }}
                         >
-                          Set {f.fabric_type} as Main ({formatMeters(f.available_meters)})
+                          Set {f.fabric_type} as Main for Design ({formatMeters(f.available_meters)})
                         </Button>
                       ) : (
                         <Chip key={f.key} size="small" variant="outlined" label={`${f.fabric_type} (${formatMeters(f.available_meters)})`} />
@@ -618,119 +682,208 @@ export default function IssueMaterialPage({
           )}
 
           {/* Ready Neck & Dupatta Stock — STRICTLY ONE row per eligible Design + Color + Main Fabric */}
-          <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-            <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-              <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                Ready Neck &amp; Dupatta Stock ({filteredEligible.length})
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                One row per Design + Color using its designated Main Fabric only.
-              </Typography>
-            </Box>
+          <SectionCard
+            title={`Ready Neck & Dupatta Stock (${filteredEligible.length})`}
+            subtitle="One row per Design + Color using the Design's shared Main Fabric only."
+            headerTone="white"
+            contentSx={{ p: 0, '&:last-child': { pb: 0 } }}
+          >
             {loading ? (
-              <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box>
+              <LoadingState label="Loading ready stock..." />
             ) : filteredEligible.length === 0 ? (
-              <Box sx={{ p: 4, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
-                  {unselectedMainColors.length > 0
-                    ? 'Select a Main Fabric above (or inside Godown / Design Detail) to enable direct issuing.'
-                    : 'No positive Main Fabric stock is currently available in Godown.'}
-                </Typography>
+              <Box sx={{ p: 3 }}>
+                <EmptyState
+                  icon={<OutboundOutlinedIcon />}
+                  title="No Ready Main Fabric Stock"
+                  description={
+                    unselectedMainColors.length > 0
+                      ? 'Select a Main Fabric above (or inside Godown / Design Detail) to enable direct issuing.'
+                      : 'No positive Main Fabric stock is currently available in Godown.'
+                  }
+                />
               </Box>
             ) : (
-              <TableContainer>
+              <>
+                {/* Mobile Cards */}
+                <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
+                  {filteredEligible.map((r) => {
+                    const isSelected = selectedRow?.key === r.key;
+                    return (
+                      <Box
+                        key={r.key}
+                        onClick={() => isAdmin && handleSelectRow(r)}
+                        sx={{
+                          p: 1.5,
+                          borderRadius: '12px',
+                          border: '1px solid',
+                          borderColor: isSelected ? ERP_TONES.blue.accent : '#e2e8f0',
+                          borderLeft: `4px solid ${isSelected ? ERP_TONES.blue.accent : ERP_TONES.green.accent}`,
+                          backgroundColor: isSelected ? ERP_TONES.blue.bg : '#ffffff',
+                          cursor: isAdmin ? 'pointer' : 'default',
+                        }}
+                      >
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                          <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                              Design {r.program_code} · {formatColorText(r)}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {r.party_name || 'No Party'}
+                            </Typography>
+                          </Box>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatMeters(r.available_meters)}
+                          </Typography>
+                        </Stack>
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1, gap: 1 }}>
+                          <StatusPill icon={<StarOutlinedIcon sx={{ fontSize: 13 }} />} label={r.fabric_type} tone="green" />
+                          {isAdmin && (
+                            <Button size="small" variant={isSelected ? 'contained' : 'outlined'} onClick={() => handleSelectRow(r)}>
+                              {isSelected ? 'Selected' : 'Select'}
+                            </Button>
+                          )}
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+
+                {/* Desktop Table */}
+                <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Design No.</TableCell>
+                        <TableCell>Party</TableCell>
+                        <TableCell>Color</TableCell>
+                        <TableCell>Main Fabric</TableCell>
+                        <TableCell align="right">Available</TableCell>
+                        {isAdmin && <TableCell align="right">Action</TableCell>}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {filteredEligible.map((r) => (
+                        <TableRow key={r.key} hover selected={selectedRow?.key === r.key}>
+                          <TableCell sx={{ fontWeight: 800 }}>{r.program_code}</TableCell>
+                          <TableCell>{r.party_name || '—'}</TableCell>
+                          <TableCell>{formatColorText(r)}</TableCell>
+                          <TableCell>
+                            <StatusPill icon={<StarOutlinedIcon sx={{ fontSize: 13 }} />} label={r.fabric_type} tone="green" />
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatMeters(r.available_meters)}
+                          </TableCell>
+                          {isAdmin && (
+                            <TableCell align="right">
+                              <Button size="small" variant={selectedRow?.key === r.key ? 'contained' : 'outlined'} onClick={() => handleSelectRow(r)}>
+                                {selectedRow?.key === r.key ? 'Selected' : 'Select'}
+                              </Button>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </>
+            )}
+          </SectionCard>
+        </Stack>
+      ) : (
+        /* Tab 2: Given / Issue History */
+        <SectionCard
+          title={`Given / Issue History (${filteredIssues.length})`}
+          subtitle="All issued Neck and Dupatta entries."
+          headerTone="white"
+          contentSx={{ p: 0, '&:last-child': { pb: 0 } }}
+        >
+          {loading ? (
+            <LoadingState label="Loading issue history..." />
+          ) : filteredIssues.length === 0 ? (
+            <Box sx={{ p: 3 }}>
+              <EmptyState
+                icon={<OutboundOutlinedIcon />}
+                title="No Issue Entries Yet"
+                description="Issued Neck and Dupatta entries will appear here."
+              />
+            </Box>
+          ) : (
+            <>
+              <Stack spacing={1.25} sx={{ display: { xs: 'flex', md: 'none' }, p: 2 }}>
+                {filteredIssues.map((i) => {
+                  const isDup = i.material_type === 'DUPATTA';
+                  return (
+                    <Box
+                      key={i.id}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        borderLeft: `4px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
+                      }}
+                    >
+                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                          Design {i.program_code} · {formatColorText(i)}
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          {formatMeters(i.meter_qty)}
+                        </Typography>
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                        {formatDisplayDate(i.issue_date)} · {i.fabric_type} · {i.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}
+                      </Typography>
+                      <Stack direction="row" spacing={0.75} sx={{ mt: 0.75, flexWrap: 'wrap' }}>
+                        <StatusPill label={isDup ? 'Dupatta' : 'Neck'} tone={isDup ? 'lavender' : 'blue'} />
+                        <StatusPill label={getReturnStatusLabel(i.return_status)} tone="neutral" variant="outlined" />
+                      </Stack>
+                    </Box>
+                  );
+                })}
+              </Stack>
+
+              <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
+                      <TableCell>Date</TableCell>
                       <TableCell>Design No.</TableCell>
-                      <TableCell>Party</TableCell>
                       <TableCell>Color</TableCell>
                       <TableCell>Main Fabric</TableCell>
-                      <TableCell align="right">Available</TableCell>
-                      {isAdmin && <TableCell align="right">Action</TableCell>}
+                      <TableCell>Component</TableCell>
+                      <TableCell>Destination</TableCell>
+                      <TableCell align="right">Issued Qty</TableCell>
+                      <TableCell>Status</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {filteredEligible.map((r) => (
-                      <TableRow key={r.key} hover selected={selectedRow?.key === r.key}>
-                        <TableCell sx={{ fontWeight: 700 }}>{r.program_code}</TableCell>
-                        <TableCell>{r.party_name || '—'}</TableCell>
-                        <TableCell>{formatColorText(r)}</TableCell>
+                    {filteredIssues.map((i) => (
+                      <TableRow key={i.id} hover>
+                        <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(i.issue_date)}</TableCell>
+                        <TableCell sx={{ fontWeight: 800 }}>{i.program_code}</TableCell>
+                        <TableCell>{formatColorText(i)}</TableCell>
+                        <TableCell>{i.fabric_type}</TableCell>
                         <TableCell>
-                          <Chip size="small" color="success" variant="outlined" label={r.fabric_type} />
+                          <StatusPill
+                            label={i.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
+                            tone={i.material_type === 'DUPATTA' ? 'lavender' : 'blue'}
+                          />
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(r.available_meters)}</TableCell>
-                        {isAdmin && (
-                          <TableCell align="right">
-                            <Button size="small" variant="outlined" onClick={() => handleSelectRow(r)}>
-                              Select
-                            </Button>
-                          </TableCell>
-                        )}
+                        <TableCell>{i.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                          {formatMeters(i.meter_qty)}
+                        </TableCell>
+                        <TableCell>
+                          <StatusPill label={getReturnStatusLabel(i.return_status)} tone="neutral" variant="outlined" />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               </TableContainer>
-            )}
-          </Card>
-        </Stack>
-      ) : (
-        /* Tab 2: Given / Issue History */
-        <Card variant="outlined" sx={{ overflow: 'hidden' }}>
-          <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-            <Typography variant="body1" sx={{ fontWeight: 700 }}>
-              Given / Issue History ({filteredIssues.length})
-            </Typography>
-          </Box>
-          {loading ? (
-            <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress size={24} /></Box>
-          ) : filteredIssues.length === 0 ? (
-            <Box sx={{ p: 4, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                No material issue entries recorded yet.
-              </Typography>
-            </Box>
-          ) : (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Date</TableCell>
-                    <TableCell>Design No.</TableCell>
-                    <TableCell>Color</TableCell>
-                    <TableCell>Main Fabric</TableCell>
-                    <TableCell>Component</TableCell>
-                    <TableCell>Destination</TableCell>
-                    <TableCell align="right">Issued Qty</TableCell>
-                    <TableCell>Status</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {filteredIssues.map((i) => (
-                    <TableRow key={i.id} hover>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDisplayDate(i.issue_date)}</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>{i.program_code}</TableCell>
-                      <TableCell>{formatColorText(i)}</TableCell>
-                      <TableCell>{i.fabric_type}</TableCell>
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={i.material_type === 'DUPATTA' ? 'Dupatta' : 'Neck'}
-                          color={i.material_type === 'DUPATTA' ? 'warning' : 'info'}
-                          variant="outlined"
-                        />
-                      </TableCell>
-                      <TableCell>{i.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{formatMeters(i.meter_qty)}</TableCell>
-                      <TableCell>{getReturnStatusLabel(i.return_status)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            </>
           )}
-        </Card>
+        </SectionCard>
       )}
     </Box>
   );

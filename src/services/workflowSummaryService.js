@@ -52,8 +52,8 @@ export function buildDashboardOverview({
     }
   }
 
-  // Consistent with Issue Material: eligible Main Fabric rows available directly in Godown
-  const eligibleMainRows = buildDirectMainFabricIssueRows(godownRows, programColors)
+  // Consistent with Issue Material: eligible Design Main Fabric rows available directly in Godown
+  const eligibleMainRows = buildDirectMainFabricIssueRows(godownRows, programColors, activePrograms)
     .filter((r) => activeProgramIds.has(r.program_id));
   const pendingNeckIssue = eligibleMainRows.length;
   const pendingDupattaIssue = eligibleMainRows.length;

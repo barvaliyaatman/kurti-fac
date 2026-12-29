@@ -21,6 +21,13 @@ import {
   Typography,
 } from '@mui/material';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import {
+  ERP_TONES,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
@@ -207,8 +214,8 @@ export default function FabricEntryScreen({
   }, [loadPrograms, loadBillHistory, programsVersion]);
 
   const bills = React.useMemo(
-    () => groupReceiptsByBill(receipts, godownRows, allProgramColors),
-    [receipts, godownRows, allProgramColors]
+    () => groupReceiptsByBill(receipts, godownRows, allProgramColors, programs),
+    [receipts, godownRows, allProgramColors, programs]
   );
 
   // Detect if entered (Supplier + Bill Number) already exists in Bill History
@@ -515,45 +522,31 @@ export default function FabricEntryScreen({
   };
 
   return (
-    <Box sx={{ maxWidth: 960, mx: 'auto', pb: 12 }}>
+    <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
       <datalist id="fabric-type-suggestions">
         {SUGGESTED_FABRIC_TYPES.map((ft) => (
           <option key={ft} value={ft} />
         ))}
       </datalist>
 
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 3 }}
-      >
-        <Box>
-          <Typography variant="h3" component="h1" color="text.primary">
-            Fabric Entry
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            One bill can include multiple colors, multiple Programs, or unassigned Pending Stock.
-          </Typography>
-        </Box>
-
-        <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap' }}>
-          <Chip size="small" label={`${lines.length} line(s)`} variant="outlined" />
-          <Chip size="small" label={`${totalRolls} roll(s)`} variant="outlined" />
-          <Chip
-            size="small"
-            label={`${totalMeters.toFixed(2)} m`}
-            color="primary"
-          />
-          {pendingLineCount > 0 && (
-            <Chip
-              size="small"
-              label={`${pendingLineCount} Pending`}
-              color="warning"
-              variant="outlined"
-            />
-          )}
-        </Stack>
-      </Stack>
+      <PageHeader
+        icon={<Inventory2OutlinedIcon fontSize="small" />}
+        title="Fabric Entry"
+        subtitle="Record bill-wise fabric receipts with individual roll meters or browse Bill History."
+        tone="blue"
+        badges={
+          activeTab === 'NEW' ? (
+            <>
+              <StatusPill label={`${lines.length} line(s)`} tone="neutral" variant="outlined" />
+              <StatusPill label={`${totalRolls} roll(s)`} tone="lavender" variant="outlined" />
+              <StatusPill label={`${totalMeters.toFixed(2)} m`} tone="blue" />
+              {pendingLineCount > 0 && (
+                <StatusPill label={`${pendingLineCount} Pending`} tone="amber" />
+              )}
+            </>
+          ) : null
+        }
+      />
 
       {programsError && (
         <Alert severity="warning" sx={{ mb: 3, fontSize: '0.8125rem' }}>
@@ -655,12 +648,13 @@ export default function FabricEntryScreen({
         )}
 
         {/* Bill Header */}
-        <Card sx={{ mb: 3 }}>
-          <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
-            <Typography variant="body1" sx={{ fontWeight: 700, mb: 2.5 }}>
-              Bill Details
-            </Typography>
-            <Grid container spacing={2.5}>
+        <SectionCard
+          title="Bill Details"
+          subtitle="Supplier, Bill Number, Bill Date, and Received Date."
+          headerTone="blue"
+          sx={{ mb: 2.5 }}
+        >
+            <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   id="fabric-supplier-name"
@@ -736,8 +730,7 @@ export default function FabricEntryScreen({
                 />
               </Grid>
             </Grid>
-          </CardContent>
-        </Card>
+        </SectionCard>
 
         {/* Independent Receipt Lines */}
         <Stack spacing={2} sx={{ mb: 3 }}>
@@ -772,11 +765,10 @@ export default function FabricEntryScreen({
               <Card
                 key={line.key}
                 sx={{
-                  borderLeft: '3px solid',
-                  borderLeftColor: isPending ? 'warning.main' : 'primary.main',
+                  borderLeft: `4px solid ${isPending ? ERP_TONES.amber.accent : ERP_TONES.blue.accent}`,
                 }}
               >
-                <CardContent sx={{ p: { xs: 2.5, sm: 3 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
+                <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
                   <Stack
                     direction="row"
                     sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}
@@ -1064,7 +1056,7 @@ export default function FabricEntryScreen({
               />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ px: 5, pb: 4 }}>
+          <DialogActions>
             <Button onClick={() => setProgDialogOpen(false)} disabled={progSubmitting} color="inherit">
               Cancel
             </Button>
@@ -1083,7 +1075,9 @@ export default function FabricEntryScreen({
         maxWidth="xs"
       >
         <Box component="form" onSubmit={handleCreateColorSubmit} noValidate>
-          <DialogTitle>Add Color to Program</DialogTitle>
+          <DialogTitle sx={{ backgroundColor: '#eff6ff', color: '#1e40af', borderBottom: '1px solid #bfdbfe' }}>
+            Add Color to Design
+          </DialogTitle>
           <DialogContent>
             <Stack spacing={3} sx={{ pt: 1 }}>
               <Alert severity="info" sx={{ fontSize: '0.75rem' }}>
@@ -1132,7 +1126,7 @@ export default function FabricEntryScreen({
               />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ px: 5, pb: 4 }}>
+          <DialogActions>
             <Button onClick={() => setColorDialogOpen(false)} disabled={colorSubmitting} color="inherit">
               Cancel
             </Button>

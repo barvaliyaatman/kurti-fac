@@ -114,7 +114,9 @@ export default function NeckPcsReceiptDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose && onClose()} fullWidth maxWidth="sm">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Record Returned Neck PCS</DialogTitle>
+        <DialogTitle sx={{ backgroundColor: '#f0fdf4', color: '#166534', borderBottom: '1px solid #bbf7d0' }}>
+          Record Returned Neck PCS
+        </DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <Box
@@ -205,7 +207,7 @@ export default function NeckPcsReceiptDialog({
             </Grid>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 4, pb: 3 }}>
+        <DialogActions>
           <Button onClick={onClose} disabled={submitting} color="inherit">
             Cancel
           </Button>

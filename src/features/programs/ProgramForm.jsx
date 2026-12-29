@@ -21,11 +21,19 @@ import {
   Typography,
 } from '@mui/material';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
+import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import NavigateNextOutlinedIcon from '@mui/icons-material/NavigateNextOutlined';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
+import {
+  ERP_TONES,
+  LoadingState,
+  PageHeader,
+  SectionCard,
+  StatusPill,
+} from '../../components/ErpUi.jsx';
 import defaultProgramService, {
   PROGRAM_STATUS_OPTIONS,
   computeDerivedTotalPcs,
@@ -351,49 +359,47 @@ export default function ProgramForm({
   };
 
   if (loading) {
-    return (
-      <Box role="status" sx={{ py: 10, textAlign: 'center' }}>
-        <CircularProgress size={28} />
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Loading Design...
-        </Typography>
-      </Box>
-    );
+    return <LoadingState label="Loading Design..." />;
   }
 
   return (
-    <Box sx={{ maxWidth: 920, mx: 'auto', pb: 12 }}>
+    <Box sx={{ maxWidth: 960, mx: 'auto' }}>
       <Button
         size="small"
         variant="outlined"
         color="inherit"
         startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
         onClick={onCancel}
-        sx={{ borderColor: 'divider', mb: 3, minHeight: 36 }}
+        sx={{ mb: 2 }}
       >
-        Back
+        Back to Design Register
       </Button>
 
-      <Typography variant="h3" component="h1" sx={{ mb: 0.5 }}>
-        {isEdit ? `Edit Design ${programCode || ''}` : 'New Design'}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Design Number (same as Program Number) keeps entries like 2005, 2005-2, and 2005-3 strictly separate.
-      </Typography>
+      <PageHeader
+        icon={<AddBoxOutlinedIcon fontSize="small" />}
+        title={isEdit ? `Edit Design ${programCode || ''}` : 'Create Design / Job Card'}
+        subtitle="Two-step workflow. Entries like 2005, 2005-2, and 2005-3 stay strictly separate."
+        tone="blue"
+      />
 
-      <Stepper activeStep={activeStep} sx={{ mb: 3 }}>
-        <Step completed={Boolean(targetDesignId) && activeStep === 1}>
-          <StepLabel>Step 1: Basic Details</StepLabel>
-        </Step>
-        <Step>
-          <StepLabel>Step 2: Colors &amp; PCS</StepLabel>
-        </Step>
-      </Stepper>
+      <Card sx={{ mb: 2.5, px: { xs: 2, sm: 3 }, py: 2, backgroundColor: '#ffffff' }}>
+        <Stepper activeStep={activeStep}>
+          <Step completed={Boolean(targetDesignId) && activeStep === 1}>
+            <StepLabel>Step 1: Basic Details</StepLabel>
+          </Step>
+          <Step>
+            <StepLabel>Step 2: Colors &amp; PCS</StepLabel>
+          </Step>
+        </Stepper>
+      </Card>
 
       {/* STEP 1 — BASIC DETAILS (NO manual Total PCS input) */}
       {activeStep === 0 && (
-        <Card>
-          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 }, '&:last-child': { pb: { xs: 2.5, sm: 3.5 } } }}>
+        <SectionCard
+          title="Basic Design Details"
+          subtitle="Enter Design Number, Party Name, Date, Length Type, and optional remarks."
+          headerTone="blue"
+        >
             {schemaNotice && (
               <Alert severity="warning" role="status" sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
                 {schemaNotice}
@@ -548,28 +554,26 @@ export default function ProgramForm({
                 </Button>
               </Stack>
             </Box>
-          </CardContent>
-        </Card>
+        </SectionCard>
       )}
 
       {/* STEP 2 — COMPACT COLORS, PCS & SIZE COMBINATION ROWS */}
       {activeStep === 1 && (
         <Box component="form" onSubmit={handleStep2Submit} noValidate>
-          <Card sx={{ mb: 2, backgroundColor: 'surfaceMuted' }}>
+          <Card sx={{ mb: 2, backgroundColor: ERP_TONES.blue.bg, borderColor: ERP_TONES.blue.border }}>
             <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                  <Chip size="small" color="primary" label={`Design: ${savedProgram?.program_code || programCode}`} />
-                  <Chip size="small" variant="outlined" label={`Party: ${partyName}`} />
-                  <Chip size="small" variant="outlined" label={`Date: ${programDate}`} />
-                  <Chip size="small" variant="outlined" label={`Length: ${lengthType === 'SHORT' ? 'Short' : 'Long'}`} />
-                  <Chip
-                    size="small"
-                    color="success"
+                <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75, alignItems: 'center' }}>
+                  <StatusPill label={`Design: ${savedProgram?.program_code || programCode}`} tone="blue" />
+                  <StatusPill label={`Party: ${partyName}`} tone="neutral" variant="outlined" />
+                  <StatusPill label={`Date: ${programDate}`} tone="neutral" variant="outlined" />
+                  <StatusPill label={`Length: ${lengthType === 'SHORT' ? 'Short' : 'Long'}`} tone="lavender" />
+                  <StatusPill
                     label={`Total PCS: ${derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : '—'}`}
+                    tone="green"
                   />
                 </Stack>
-                <Button size="small" onClick={() => setActiveStep(0)} disabled={submitting}>
+                <Button size="small" variant="outlined" onClick={() => setActiveStep(0)} disabled={submitting} sx={{ backgroundColor: '#ffffff' }}>
                   Edit Step 1
                 </Button>
               </Stack>
