@@ -15,6 +15,8 @@ import {
   IconButton,
   MenuItem,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
@@ -30,10 +32,13 @@ import defaultFabricService, {
   SUGGESTED_FABRIC_TYPES,
   formatRollMetersExpression,
   generateIdempotencyKey,
+  groupReceiptsByBill,
   parseRollMetersInput,
   validateFabricBillInput,
   validateQuickProgramInput,
 } from '../../services/fabricService.js';
+import defaultGodownService from '../../services/godownService.js';
+import BillHistoryPanel from './BillHistoryPanel.jsx';
 
 const FIELD_SX = {
   '& .MuiInputLabel-root': {
@@ -81,12 +86,23 @@ export default function FabricEntryScreen({
   role,
   service = defaultFabricService,
   colorService = defaultColorService,
+  godownService = defaultGodownService,
   defaultProgramId = '',
   programsVersion = 0,
   onProgramsChanged,
   onSaved,
 }) {
   const isAdmin = role === 'ADMIN';
+
+  // Two tabs: New Fabric Entry | Bill History (+ nested Bill Detail via selectedBillKey)
+  const [activeTab, setActiveTab] = useState('NEW'); // 'NEW' | 'HISTORY'
+  const [receipts, setReceipts] = useState([]);
+  const [godownRows, setGodownRows] = useState([]);
+  const [allProgramColors, setAllProgramColors] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [selectedBillKey, setSelectedBillKey] = useState(null);
+  const [addingToBillKey, setAddingToBillKey] = useState(null);
 
   const [programs, setPrograms] = useState([]);
   const [programsError, setProgramsError] = useState('');
@@ -96,6 +112,7 @@ export default function FabricEntryScreen({
 
   const [supplierName, setSupplierName] = useState('');
   const [billNumber, setBillNumber] = useState('');
+  const [billDate, setBillDate] = useState(todayIso);
   const [receiptDate, setReceiptDate] = useState(todayIso);
   const [lines, setLines] = useState(() => [createEmptyLine(defaultProgramId || '')]);
 
@@ -164,9 +181,59 @@ export default function FabricEntryScreen({
     setProgramsLoading(false);
   }, [isAdmin, service]);
 
+  const loadBillHistory = useCallback(async () => {
+    if (!isAdmin) return;
+    setHistoryLoading(true);
+    setHistoryError('');
+    const [rcptRes, stockRes, colRes] = await Promise.all([
+      service.listFabricReceipts({ status: 'ALL' }),
+      godownService.listGodownStock(),
+      colorService.listAllProgramColors(),
+    ]);
+    if (rcptRes.error) {
+      setReceipts([]);
+      setHistoryError(rcptRes.error.message || 'Unable to load Bill History.');
+    } else {
+      setReceipts(rcptRes.data || []);
+    }
+    setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
+    setAllProgramColors(colRes?.error ? [] : (colRes?.data || []));
+    setHistoryLoading(false);
+  }, [isAdmin, service, godownService, colorService]);
+
   useEffect(() => {
     loadPrograms();
-  }, [loadPrograms, programsVersion]);
+    loadBillHistory();
+  }, [loadPrograms, loadBillHistory, programsVersion]);
+
+  const bills = React.useMemo(
+    () => groupReceiptsByBill(receipts, godownRows, allProgramColors),
+    [receipts, godownRows, allProgramColors]
+  );
+
+  // Detect if entered (Supplier + Bill Number) already exists in Bill History
+  const matchingExistingBill = React.useMemo(() => {
+    if (addingToBillKey) return null;
+    const s = supplierName.trim().toLowerCase();
+    const b = billNumber.trim().toLowerCase();
+    if (!s || !b) return null;
+    return bills.find((bill) => bill.key === `${s}::${b}`) || null;
+  }, [addingToBillKey, supplierName, billNumber, bills]);
+
+  const handleStartAddToExistingBill = (bill) => {
+    if (!bill) return;
+    setSupplierName(bill.supplier_name);
+    setBillNumber(bill.bill_number);
+    setBillDate(bill.bill_date || bill.receipt_date || todayIso());
+    setReceiptDate(bill.receipt_date || todayIso());
+    setAddingToBillKey(bill.key);
+    setLines([createEmptyLine('')]);
+    setHeaderErrors({});
+    setLineErrors([]);
+    setSubmitError('');
+    setSuccessMsg('');
+    setActiveTab('NEW');
+  };
 
   if (!isAdmin) {
     return (
@@ -396,6 +463,7 @@ export default function FabricEntryScreen({
     const payload = {
       supplierName,
       billNumber,
+      billDate,
       receiptDate,
       lines,
     };
@@ -422,12 +490,22 @@ export default function FabricEntryScreen({
       const savedCount = res.data.length;
       const savedRolls = res.data.reduce((sum, r) => sum + Number(r.roll_count || r.roll_meters?.length || 1), 0);
       const savedPending = res.data.filter((r) => r.status === 'PENDING').length;
+      const savedBillKey = `${supplierName.trim().toLowerCase()}::${billNumber.trim().toLowerCase()}`;
       setSuccessMsg(
         `Saved ${savedCount} fabric line(s) (${savedRolls} individual roll meter entry/entries) for bill ${billNumber.trim()}` +
           (savedPending > 0 ? ` (${savedPending} placed in Pending Stock).` : '.')
       );
-      setBillNumber('');
+      const wasAddingToExisting = Boolean(addingToBillKey);
+      setAddingToBillKey(null);
+      if (!wasAddingToExisting) {
+        setBillNumber('');
+      }
       setLines([createEmptyLine('')]);
+      await loadBillHistory();
+      if (wasAddingToExisting) {
+        setSelectedBillKey(savedBillKey);
+        setActiveTab('HISTORY');
+      }
       if (typeof onSaved === 'function') {
         onSaved(res.data);
       }
@@ -505,7 +583,77 @@ export default function FabricEntryScreen({
         </Alert>
       )}
 
+      {/* Two Main Tabs: New Fabric Entry | Bill History */}
+      <Card variant="outlined" sx={{ mb: 2.5 }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_e, next) => {
+            setActiveTab(next);
+            if (next === 'HISTORY') {
+              loadBillHistory();
+            }
+          }}
+          sx={{ px: 1 }}
+        >
+          <Tab value="NEW" label="New Fabric Entry" sx={{ textTransform: 'none', fontWeight: 600 }} />
+          <Tab value="HISTORY" label={`Bill History (${bills.length})`} sx={{ textTransform: 'none', fontWeight: 600 }} />
+        </Tabs>
+      </Card>
+
+      {activeTab === 'HISTORY' ? (
+        <BillHistoryPanel
+          bills={bills}
+          loading={historyLoading}
+          error={historyError}
+          selectedBillKey={selectedBillKey}
+          onSelectBill={(key) => setSelectedBillKey(key)}
+          onBackToHistory={() => setSelectedBillKey(null)}
+          onRefresh={loadBillHistory}
+          onAddMoreFabric={handleStartAddToExistingBill}
+          isAdmin={isAdmin}
+        />
+      ) : (
       <Box component="form" onSubmit={handleSubmit} noValidate>
+        {addingToBillKey && (
+          <Alert
+            severity="info"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setAddingToBillKey(null);
+                  setBillNumber('');
+                  setSupplierName('');
+                }}
+              >
+                Cancel
+              </Button>
+            }
+            sx={{ mb: 2, fontSize: '0.8125rem' }}
+          >
+            Adding more fabric entries under existing <strong>Bill {billNumber}</strong> ({supplierName}). Existing bill details stay unchanged.
+          </Alert>
+        )}
+
+        {matchingExistingBill && (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => handleStartAddToExistingBill(matchingExistingBill)}
+              >
+                Add to Existing Bill
+              </Button>
+            }
+            sx={{ mb: 2, fontSize: '0.8125rem' }}
+          >
+            Bill <strong>{matchingExistingBill.bill_number}</strong> for <strong>{matchingExistingBill.supplier_name}</strong> already exists ({matchingExistingBill.entry_count} entries, {matchingExistingBill.total_rolls} rolls). Add more fabric entries to it without duplicating the bill header.
+          </Alert>
+        )}
+
         {/* Bill Header */}
         <Card sx={{ mb: 3 }}>
           <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
@@ -513,7 +661,7 @@ export default function FabricEntryScreen({
               Bill Details
             </Typography>
             <Grid container spacing={2.5}>
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   id="fabric-supplier-name"
                   label="Supplier Name"
@@ -526,12 +674,12 @@ export default function FabricEntryScreen({
                   }}
                   error={Boolean(headerErrors.supplierName)}
                   helperText={headerErrors.supplierName || ''}
-                  disabled={submitting}
+                  disabled={submitting || Boolean(addingToBillKey)}
                   sx={FIELD_SX}
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 3 }}>
                 <TextField
                   id="fabric-bill-number"
                   label="Bill Number"
@@ -544,15 +692,34 @@ export default function FabricEntryScreen({
                   }}
                   error={Boolean(headerErrors.billNumber)}
                   helperText={headerErrors.billNumber || ''}
-                  disabled={submitting}
+                  disabled={submitting || Boolean(addingToBillKey)}
                   sx={FIELD_SX}
                 />
               </Grid>
 
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 6, sm: 3 }}>
+                <TextField
+                  id="fabric-bill-date"
+                  label="Bill Date"
+                  type="date"
+                  fullWidth
+                  value={billDate}
+                  onChange={(e) => {
+                    setBillDate(e.target.value);
+                    if (headerErrors.billDate) setHeaderErrors((p) => ({ ...p, billDate: '' }));
+                  }}
+                  error={Boolean(headerErrors.billDate)}
+                  helperText={headerErrors.billDate || ''}
+                  disabled={submitting || Boolean(addingToBillKey)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={FIELD_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <TextField
                   id="fabric-receipt-date"
-                  label="Receipt Date"
+                  label="Received Date"
                   type="date"
                   fullWidth
                   required
@@ -563,7 +730,7 @@ export default function FabricEntryScreen({
                   }}
                   error={Boolean(headerErrors.receiptDate)}
                   helperText={headerErrors.receiptDate || ''}
-                  disabled={submitting}
+                  disabled={submitting || Boolean(addingToBillKey)}
                   slotProps={{ inputLabel: { shrink: true } }}
                   sx={FIELD_SX}
                 />
@@ -827,6 +994,7 @@ export default function FabricEntryScreen({
           </Button>
         </Stack>
       </Box>
+      )}
 
       {/* Quick Create Program Dialog */}
       <Dialog

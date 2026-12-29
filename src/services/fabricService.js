@@ -41,6 +41,57 @@ export const FABRIC_RECEIPT_SELECT = `
   )
 `;
 
+export const FABRIC_RECEIPT_SELECT_V2 = `
+  id,
+  program_id,
+  program_color_id,
+  supplier_name,
+  bill_number,
+  bill_date,
+  color_no,
+  color_name,
+  fabric_type,
+  meter_qty,
+  receipt_date,
+  remarks,
+  status,
+  assigned_at,
+  assigned_by,
+  created_by,
+  created_at,
+  updated_at,
+  programs:program_id (
+    id,
+    program_code,
+    base_design_no,
+    party_name
+  ),
+  program_colors:program_color_id (
+    id,
+    program_id,
+    color_no,
+    color_name,
+    main_fabric_type
+  ),
+  fabric_receipt_meters (
+    id,
+    entry_order,
+    meter_qty,
+    created_at
+  )
+`;
+
+function isMissingBillDateColumn(err) {
+  const code = typeof err?.code === 'string' ? err.code : '';
+  const msg = typeof err?.message === 'string' ? err.message.toLowerCase() : '';
+  return (
+    code === '42703' ||
+    code === 'PGRST204' ||
+    ((msg.includes('bill_date') || msg.includes('main_fabric_type')) &&
+      (msg.includes('does not exist') || msg.includes('could not find')))
+  );
+}
+
 export const PROGRAM_SELECT =
   'id, program_code, base_design_no, party_name, program_date, notes, status, created_at';
 
@@ -372,12 +423,14 @@ export function validateFabricReceiptLine(line = {}) {
 export function validateFabricBillInput({
   supplierName,
   billNumber,
+  billDate = '',
   receiptDate,
   lines,
 } = {}) {
   const headerErrors = {};
   const trimmedSupplier = typeof supplierName === 'string' ? supplierName.trim() : '';
   const trimmedBill = typeof billNumber === 'string' ? billNumber.trim() : '';
+  const trimmedBillDate = typeof billDate === 'string' ? billDate.trim() : '';
   const trimmedDate = typeof receiptDate === 'string' ? receiptDate.trim() : '';
 
   if (!trimmedSupplier) {
@@ -385,6 +438,9 @@ export function validateFabricBillInput({
   }
   if (!trimmedBill) {
     headerErrors.billNumber = 'Bill number is required.';
+  }
+  if (trimmedBillDate && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedBillDate)) {
+    headerErrors.billDate = 'Enter a valid bill date (YYYY-MM-DD).';
   }
   if (!trimmedDate || !/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
     headerErrors.receiptDate = 'Receipt date is required.';
@@ -426,6 +482,7 @@ export function validateFabricBillInput({
     sanitized: {
       supplierName: trimmedSupplier,
       billNumber: trimmedBill,
+      billDate: trimmedBillDate || trimmedDate,
       receiptDate: trimmedDate,
       lines: sanitizedLines,
     },
@@ -518,6 +575,8 @@ export function normalizeReceiptRow(row) {
     linked_color_name: programColor?.color_name ?? null,
     supplier_name: row.supplier_name ?? '',
     bill_number: row.bill_number ?? '',
+    bill_date: row.bill_date ?? row.receipt_date ?? '',
+    main_fabric_type: programColor?.main_fabric_type ?? row.main_fabric_type ?? null,
     color_no: row.color_no ?? null,
     color_name: row.color_name ?? '',
     fabric_type: row.fabric_type ?? '',
@@ -649,6 +708,168 @@ export function groupReceiptsByProgram(receipts) {
 }
 
 /**
+ * Groups `fabric_receipts` strictly into bill-level summaries keyed by
+ * normalized `(supplier_name, bill_number)`.
+ * Produces Design -> Color -> Fabric Type -> Roll hierarchy with Main Fabric
+ * badges and current available meters from canonical `godownRows`.
+ */
+export function groupReceiptsByBill(receipts = [], godownRows = [], programColors = []) {
+  const round3 = (n) => Number(Number(n || 0).toFixed(3));
+
+  const mainByColor = new Map();
+  for (const c of programColors || []) {
+    if (c?.id && typeof c.main_fabric_type === 'string' && c.main_fabric_type.trim()) {
+      mainByColor.set(c.id, c.main_fabric_type.trim());
+    }
+  }
+
+  const availByBucket = new Map();
+  for (const g of godownRows || []) {
+    if (!g?.program_id || !g?.program_color_id) continue;
+    const fKey = (g.fabric_type_key || g.fabric_type || '').trim().toLowerCase();
+    const key = `${g.program_id}::${g.program_color_id}::${fKey}`;
+    const total = round3(
+      Number(g.general_meters ?? 0) + Number(g.neck_meters ?? 0) + Number(g.dupatta_meters ?? 0)
+    );
+    availByBucket.set(key, total);
+    if (g.main_fabric_type && !mainByColor.has(g.program_color_id)) {
+      mainByColor.set(g.program_color_id, g.main_fabric_type);
+    }
+  }
+
+  const billMap = new Map();
+  for (const r of receipts || []) {
+    if (!r) continue;
+    const sup = (r.supplier_name || '').trim();
+    const billNo = (r.bill_number || '').trim();
+    const billKey = `${sup.toLowerCase()}::${billNo.toLowerCase()}`;
+
+    if (!billMap.has(billKey)) {
+      billMap.set(billKey, {
+        key: billKey,
+        bill_number: billNo,
+        supplier_name: sup,
+        bill_date: r.bill_date || r.receipt_date || '',
+        receipt_date: r.receipt_date || '',
+        entry_count: 0,
+        total_rolls: 0,
+        total_meters: 0,
+        designIds: new Set(),
+        designCodes: new Set(),
+        designsMap: new Map(),
+      });
+    }
+    const bill = billMap.get(billKey);
+    if (r.bill_date && (!bill.bill_date || r.bill_date < bill.bill_date)) bill.bill_date = r.bill_date;
+    if (r.receipt_date && (!bill.receipt_date || r.receipt_date < bill.receipt_date)) bill.receipt_date = r.receipt_date;
+    bill.entry_count += 1;
+    const rolls = Array.isArray(r.roll_meters) && r.roll_meters.length > 0
+      ? r.roll_meters
+      : (Number(r.meter_qty) > 0 ? [{ id: null, entry_order: 1, meter_qty: Number(r.meter_qty) }] : []);
+    bill.total_rolls += rolls.length;
+    bill.total_meters = round3(bill.total_meters + Number(r.meter_qty || 0));
+
+    const dKey = r.program_id || '__PENDING__';
+    const dCode = r.program_code || (r.program_id ? 'Unknown Design' : 'Pending Stock');
+    if (r.program_id) bill.designIds.add(r.program_id);
+    bill.designCodes.add(dCode);
+
+    if (!bill.designsMap.has(dKey)) {
+      bill.designsMap.set(dKey, {
+        key: dKey,
+        program_id: r.program_id || null,
+        program_code: dCode,
+        party_name: r.party_name || '',
+        colorsMap: new Map(),
+      });
+    }
+    const design = bill.designsMap.get(dKey);
+
+    const cKey = r.program_color_id || `raw::${(r.color_no || '').toLowerCase()}::${(r.color_name || '').toLowerCase()}`;
+    if (!design.colorsMap.has(cKey)) {
+      design.colorsMap.set(cKey, {
+        key: cKey,
+        program_color_id: r.program_color_id || null,
+        color_no: r.linked_color_no ?? r.color_no ?? null,
+        color_name: r.linked_color_name ?? r.color_name ?? '',
+        main_fabric_type: r.program_color_id ? (mainByColor.get(r.program_color_id) || r.main_fabric_type || null) : null,
+        fabricsMap: new Map(),
+      });
+    }
+    const color = design.colorsMap.get(cKey);
+    const fLabel = (r.fabric_type || 'Unspecified').trim();
+    const fKey = fLabel.toLowerCase();
+    if (!color.fabricsMap.has(fKey)) {
+      const availKey = r.program_id && r.program_color_id ? `${r.program_id}::${r.program_color_id}::${fKey}` : null;
+      color.fabricsMap.set(fKey, {
+        fabric_type_key: fKey,
+        fabric_type: fLabel,
+        is_main_fabric: Boolean(color.main_fabric_type && color.main_fabric_type.toLowerCase() === fKey),
+        roll_count: 0,
+        total_received_meters: 0,
+        available_meters: availKey ? (availByBucket.get(availKey) ?? 0) : 0,
+        rolls: [],
+      });
+    }
+    const fg = color.fabricsMap.get(fKey);
+    for (const m of rolls) {
+      const q = Number(typeof m === 'object' && m !== null ? m.meter_qty : m);
+      if (!Number.isFinite(q) || q <= 0) continue;
+      fg.roll_count += 1;
+      fg.total_received_meters = round3(fg.total_received_meters + q);
+      fg.rolls.push({ id: m?.id || null, meter_qty: round3(q) });
+    }
+  }
+
+  return [...billMap.values()]
+    .map((b) => ({
+      key: b.key,
+      bill_number: b.bill_number,
+      supplier_name: b.supplier_name,
+      bill_date: b.bill_date,
+      receipt_date: b.receipt_date,
+      design_count: b.designIds.size > 0 ? b.designIds.size : b.designsMap.size,
+      entry_count: b.entry_count,
+      total_rolls: b.total_rolls,
+      total_meters: b.total_meters,
+      design_codes: [...b.designCodes].sort((a, bCode) => a.localeCompare(bCode, undefined, { numeric: true })),
+      designs: [...b.designsMap.values()]
+        .map((d) => ({
+          key: d.key,
+          program_id: d.program_id,
+          program_code: d.program_code,
+          party_name: d.party_name,
+          colors: [...d.colorsMap.values()].map((c) => ({
+            key: c.key,
+            program_color_id: c.program_color_id,
+            color_no: c.color_no,
+            color_name: c.color_name,
+            main_fabric_type: c.main_fabric_type,
+            fabrics: [...c.fabricsMap.values()].sort((a, z) => a.fabric_type.localeCompare(z.fabric_type)),
+          })),
+        }))
+        .sort((a, z) => a.program_code.localeCompare(z.program_code, undefined, { numeric: true })),
+    }))
+    .sort((a, b) =>
+      (b.receipt_date || '').localeCompare(a.receipt_date || '') ||
+      (b.bill_number || '').localeCompare(a.bill_number || '', undefined, { numeric: true })
+    );
+}
+
+/**
+ * Searches grouped bills by Bill Number, Supplier Name, or Design Number.
+ */
+export function filterBills(bills = [], query = '') {
+  const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+  if (!q) return Array.isArray(bills) ? bills : [];
+  return (bills || []).filter((b) =>
+    `${b.bill_number || ''} ${b.supplier_name || ''} ${(b.design_codes || []).join(' ')}`
+      .toLowerCase()
+      .includes(q)
+  );
+}
+
+/**
  * Computes summary counts & total meters for Pending Stock receipts.
  */
 export function getPendingStockSummary(receipts) {
@@ -760,7 +981,7 @@ export function createFabricService({ client = null, env = null } = {}) {
     try {
       let query = supabase
         .from('fabric_receipts')
-        .select(FABRIC_RECEIPT_SELECT)
+        .select(FABRIC_RECEIPT_SELECT_V2)
         .order('receipt_date', { ascending: false })
         .order('created_at', { ascending: false });
 
@@ -771,7 +992,24 @@ export function createFabricService({ client = null, env = null } = {}) {
         query = query.eq('program_id', programId);
       }
 
-      const { data, error } = await query;
+      let { data, error } = await query;
+      if (error && isMissingBillDateColumn(error)) {
+        let fbQuery = supabase
+          .from('fabric_receipts')
+          .select(FABRIC_RECEIPT_SELECT)
+          .order('receipt_date', { ascending: false })
+          .order('created_at', { ascending: false });
+        if (status === 'PENDING' || status === 'ASSIGNED') {
+          fbQuery = fbQuery.eq('status', status);
+        }
+        if (programId) {
+          fbQuery = fbQuery.eq('program_id', programId);
+        }
+        const fb = await fbQuery;
+        data = fb.data;
+        error = fb.error;
+      }
+
       if (error) {
         return { data: [], error: classifyFabricError(error) };
       }

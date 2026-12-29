@@ -18,6 +18,10 @@ import {
   getAllowedDestinations,
   getUnselectedMainFabricColors,
 } from '../src/services/neckDupattaService.js';
+import {
+  filterBills,
+  groupReceiptsByBill,
+} from '../src/services/fabricService.js';
 
 console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
 
@@ -206,7 +210,52 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
   assert.match(detailNoComments, /Roll \{ri \+ 1\}:/);
   assert.match(detailNoComments, /0 \/ No Issue/);
   assert.doesNotMatch(detailNoComments, /Pending Return|Return History|Return Date|Returned:/i);
-  console.log('PASS 6: Intermediate allocation removed, Fabric Diary Detail clean, 7-item nav & Dashboard ok');
+
+  // Bill-wise grouping, search, and Design -> Color -> Fabric -> Rolls hierarchy
+  const bills = groupReceiptsByBill(
+    [
+      {
+        id: 'r1', program_id: 'p1', program_code: '2068', party_name: 'Zeel',
+        program_color_id: 'c1', color_no: '1', color_name: 'Rani',
+        supplier_name: 'Zeel Textiles', bill_number: '526', bill_date: '2026-12-28', receipt_date: '2026-12-29',
+        fabric_type: 'Rayon', meter_qty: 395.5, roll_meters: [{ meter_qty: 133.5 }, { meter_qty: 124 }, { meter_qty: 138 }],
+      },
+      {
+        id: 'r2', program_id: 'p2', program_code: '2069', party_name: 'Zeel',
+        program_color_id: 'c2', color_no: '2', color_name: 'Badami',
+        supplier_name: 'Zeel Textiles', bill_number: '526', bill_date: '2026-12-28', receipt_date: '2026-12-29',
+        fabric_type: 'Roman', meter_qty: 311, roll_meters: [{ meter_qty: 90.5 }, { meter_qty: 110 }, { meter_qty: 110.5 }],
+      },
+    ],
+    [
+      { program_id: 'p1', program_color_id: 'c1', fabric_type: 'Rayon', fabric_type_key: 'rayon', general_meters: 300, neck_meters: 0, dupatta_meters: 0, main_fabric_type: 'Rayon' },
+    ],
+    [
+      { id: 'c1', main_fabric_type: 'Rayon' },
+    ]
+  );
+  assert.equal(bills.length, 1, 'Same Supplier + Bill Number must group into ONE bill header');
+  assert.equal(bills[0].design_count, 2);
+  assert.equal(bills[0].entry_count, 2);
+  assert.equal(bills[0].total_rolls, 6);
+  assert.equal(bills[0].designs[0].colors[0].fabrics[0].is_main_fabric, true);
+  assert.equal(bills[0].designs[0].colors[0].fabrics[0].available_meters, 300);
+  assert.equal(filterBills(bills, '2069').length, 1);
+  assert.equal(filterBills(bills, 'zeel').length, 1);
+  assert.equal(filterBills(bills, '526').length, 1);
+  assert.equal(filterBills(bills, '9999').length, 0);
+
+  const fabricUi = fs.readFileSync('src/features/fabric/FabricEntryScreen.jsx', 'utf8');
+  assert.match(fabricUi, /New Fabric Entry/);
+  assert.match(fabricUi, /Bill History/);
+  assert.match(fabricUi, /Add to Existing Bill/);
+  const billPanelUi = fs.readFileSync('src/features/fabric/BillHistoryPanel.jsx', 'utf8');
+  assert.match(billPanelUi, /Back to Bill History/);
+  assert.match(billPanelUi, /Add More Fabric to This Bill/);
+  const billDateSql = fs.readFileSync('supabase/migrations/20261229215500_phase2_fabric_bill_date.sql', 'utf8');
+  assert.match(billDateSql, /ADD COLUMN IF NOT EXISTS bill_date date/);
+  assert.doesNotMatch(billDateSql, /DROP TABLE|DELETE FROM|TRUNCATE TABLE/i);
+  console.log('PASS 6: Fabric Diary Detail, Bill-wise History, 7-item nav & Dashboard clean');
 }
 
 console.log('\nALL 6/6 ERP WORKFLOW & MAIN FABRIC TESTS PASSED!\n');

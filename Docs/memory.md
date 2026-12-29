@@ -57,6 +57,9 @@
 - Physical roll-number management
 
 ## Key Confirmed Business Rules
+- **Bill-wise Fabric Entry & History (Updated 2026-12-29):**
+  - `FabricEntryScreen` now has 2 tabs: **`New Fabric Entry`** (includes `Bill Date` + `Received Date` and duplicate `Supplier + Bill Number` detection with `Add to Existing Bill`) and **`Bill History`** (`BillHistoryPanel.jsx`: compact bill list with search by Bill No./Supplier/Design No., full **Bill Detail** page showing `Design → Color → Fabric Type (Main/Other) → Individual Rolls → Received & Available Meters`, `Back to Bill History`, and Admin **`Add More Fabric to This Bill`** reusing the same bill header without duplicating bill headers or overwriting rolls).
+  - Local draft migration `supabase/migrations/20261229215500_phase2_fabric_bill_date.sql` adds optional nullable `bill_date date` to `public.fabric_receipts` (awaiting user approval before applying live; frontend falls back cleanly to `receipt_date` until applied).
 - **Main Fabric & Direct Issue Rule (Updated 2026-12-29):**
   - Each Design Color designates at most **one Main Fabric** (`program_colors.main_fabric_type`). Non-main fabrics are excluded from Neck/Dupatta issue options and rejected at the DB level.
   - **Intermediate General → Neck/Dupatta allocation workflow is removed from UI.** Neck & Dupatta issue **directly** from Godown's Main Fabric stock (`GODOWN GENERAL` → `EMBROIDERY_PENDING | KHATLI_PENDING NECK | DUPATTA`) and return directly back to `GODOWN GENERAL`.
