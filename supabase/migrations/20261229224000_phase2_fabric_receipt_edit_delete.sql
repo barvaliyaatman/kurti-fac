@@ -611,7 +611,7 @@ BEGIN
   VALUES (
     'fabric_receipts',
     v_deleted.id::text,
-    'DELETE'::public.audit_action,
+    'SOFT_DELETE'::public.audit_action,
     pg_catalog.jsonb_build_object(
       'supplier_name', v_old.supplier_name,
       'bill_number', v_old.bill_number,

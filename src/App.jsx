@@ -24,8 +24,11 @@ import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
+import { IconButton, Tooltip } from '@mui/material';
 import { ERP_TONES, StatusPill } from './components/ErpUi.jsx';
 import DashboardPage from './features/dashboard/DashboardPage';
 import ProgramList from './features/programs/ProgramList';
@@ -35,6 +38,8 @@ import FabricEntryScreen from './features/fabric/FabricEntryScreen';
 import GodownScreen from './features/godown/GodownScreen';
 import IssueMaterialPage from './features/neck-dupatta/IssueMaterialPage';
 import ReturnMaterialPage from './features/neck-dupatta/ReturnMaterialPage';
+import SettingsPage from './features/settings/SettingsPage';
+import UserManagementPage from './features/users/UserManagementPage';
 
 const SIDEBAR_WIDTH = 236;
 
@@ -133,6 +138,17 @@ export default function App({ user, profile, role, onSignOut }) {
     if (!canViewFabric) return;
     setSelectedProgramId(null);
     setCurrentView('return-material');
+  };
+
+  const navigateToUsers = () => {
+    if (!isAdmin) return;
+    setSelectedProgramId(null);
+    setCurrentView('users');
+  };
+
+  const navigateToSettings = () => {
+    setSelectedProgramId(null);
+    setCurrentView('settings');
   };
 
   const handleDashboardNavigate = (view) => {
@@ -299,12 +315,52 @@ export default function App({ user, profile, role, onSignOut }) {
             </Box>
           </Box>
 
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
             {role && (
               <Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
                 <StatusPill label={roleBadge.label} tone={roleBadge.tone} />
               </Box>
             )}
+
+            {isAdmin && (
+              <Tooltip title="User Management">
+                <IconButton
+                  size="small"
+                  aria-label="User Management"
+                  onClick={navigateToUsers}
+                  sx={{
+                    border: '1px solid',
+                    borderColor: currentView === 'users' ? ERP_TONES.blue.accent : '#e2e8f0',
+                    backgroundColor: currentView === 'users' ? ERP_TONES.blue.bg : '#ffffff',
+                    color: currentView === 'users' ? ERP_TONES.blue.accent : '#475569',
+                    width: 36,
+                    height: 36,
+                    borderRadius: '10px',
+                  }}
+                >
+                  <ManageAccountsOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+
+            <Tooltip title="Settings">
+              <IconButton
+                size="small"
+                aria-label="Settings"
+                onClick={navigateToSettings}
+                sx={{
+                  border: '1px solid',
+                  borderColor: currentView === 'settings' ? ERP_TONES.lavender.accent : '#e2e8f0',
+                  backgroundColor: currentView === 'settings' ? ERP_TONES.lavender.bg : '#ffffff',
+                  color: currentView === 'settings' ? ERP_TONES.lavender.accent : '#475569',
+                  width: 36,
+                  height: 36,
+                  borderRadius: '10px',
+                }}
+              >
+                <SettingsOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
 
             {onSignOut && (
               <Button
@@ -414,9 +470,52 @@ export default function App({ user, profile, role, onSignOut }) {
             </List>
           </Box>
 
-          {/* Subtle User Context Footer */}
+          {/* Admin / System Controls & User Context Footer */}
           <Box sx={{ p: 2 }}>
-            <Divider sx={{ mb: 1.75 }} />
+            <Divider sx={{ mb: 1.25 }} />
+            <List disablePadding sx={{ mb: 1.25 }}>
+              {isAdmin && (
+                <ListItemButton
+                  selected={currentView === 'users'}
+                  onClick={navigateToUsers}
+                  sx={{
+                    borderRadius: '10px',
+                    mb: 0.5,
+                    px: 1.5,
+                    minHeight: 38,
+                    color: currentView === 'users' ? ERP_TONES.blue.text : '#334155',
+                    '&.Mui-selected': { backgroundColor: ERP_TONES.blue.bg },
+                  }}
+                >
+                  <ListItemIcon sx={{ minWidth: 34, color: currentView === 'users' ? ERP_TONES.blue.accent : '#64748b' }}>
+                    <ManageAccountsOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="User Management"
+                    slotProps={{ primary: { variant: 'body2', sx: { fontWeight: currentView === 'users' ? 700 : 500 } } }}
+                  />
+                </ListItemButton>
+              )}
+              <ListItemButton
+                selected={currentView === 'settings'}
+                onClick={navigateToSettings}
+                sx={{
+                  borderRadius: '10px',
+                  px: 1.5,
+                  minHeight: 38,
+                  color: currentView === 'settings' ? ERP_TONES.lavender.text : '#334155',
+                  '&.Mui-selected': { backgroundColor: ERP_TONES.lavender.bg },
+                }}
+              >
+                <ListItemIcon sx={{ minWidth: 34, color: currentView === 'settings' ? ERP_TONES.lavender.accent : '#64748b' }}>
+                  <SettingsOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText
+                  primary="Settings"
+                  slotProps={{ primary: { variant: 'body2', sx: { fontWeight: currentView === 'settings' ? 700 : 500 } } }}
+                />
+              </ListItemButton>
+            </List>
             <Box
               sx={{
                 p: 1.25,
@@ -475,7 +574,7 @@ export default function App({ user, profile, role, onSignOut }) {
           }}
         >
           {(currentView === 'dashboard' ||
-            (!isAdmin && (currentView === 'new' || currentView === 'edit' || currentView === 'fabric-entry')) ||
+            (!isAdmin && (currentView === 'new' || currentView === 'edit' || currentView === 'fabric-entry' || currentView === 'users')) ||
             (!canViewFabric &&
               (currentView === 'godown' ||
                 currentView === 'issue-material' ||
@@ -580,6 +679,21 @@ export default function App({ user, profile, role, onSignOut }) {
               role={role}
               refreshKey={stockVersion + programsVersion}
               onReturned={bumpStockVersion}
+            />
+          )}
+
+          {isAdmin && currentView === 'users' && (
+            <UserManagementPage
+              role={role}
+              currentUserId={user?.id || profile?.id || null}
+            />
+          )}
+
+          {currentView === 'settings' && (
+            <SettingsPage
+              user={user}
+              profile={profile}
+              role={role}
             />
           )}
         </Box>

@@ -42,6 +42,7 @@ import {
   StatusPill,
 } from '../../components/ErpUi.jsx';
 import defaultCuttingService from '../../services/cuttingService.js';
+import { getSavedDesignRegisterView } from '../settings/SettingsPage.jsx';
 import defaultColorService from '../../services/colorService.js';
 import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService from '../../services/godownService.js';
@@ -129,7 +130,7 @@ export default function ProgramList({
   const [partyName, setPartyName] = useState('');
   const [status, setStatus] = useState('ALL');
   const [cuttingFilter, setCuttingFilter] = useState('ALL'); // 'ALL' | 'SENT' | 'NOT_SENT'
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [viewMode, setViewMode] = useState(() => getSavedDesignRegisterView()); // 'cards' | 'table'
 
   // Admin-only soft-delete & Recycle Bin
   const [deleteTarget, setDeleteTarget] = useState(null);

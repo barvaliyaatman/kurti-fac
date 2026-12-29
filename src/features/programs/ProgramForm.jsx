@@ -6,31 +6,34 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
+  Divider,
   Grid,
   IconButton,
+  LinearProgress,
   MenuItem,
   Stack,
-  Step,
-  StepLabel,
-  Stepper,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from '@mui/material';
-import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
+import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import ColorLensOutlinedIcon from '@mui/icons-material/ColorLensOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import NavigateNextOutlinedIcon from '@mui/icons-material/NavigateNextOutlined';
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
+import StraightenOutlinedIcon from '@mui/icons-material/StraightenOutlined';
 import {
   ERP_TONES,
   LoadingState,
-  PageHeader,
+  MetricTile,
   SectionCard,
   StatusPill,
 } from '../../components/ErpUi.jsx';
@@ -44,22 +47,7 @@ import defaultProgramService, {
 import defaultSizeCombinationService from '../../services/sizeCombinationService.js';
 import SizeCombinationDialog from '../settings/SizeCombinationDialog.jsx';
 
-const FIELD_SX = {
-  '& .MuiInputLabel-root': {
-    textTransform: 'none',
-    letterSpacing: 'normal',
-    marginBottom: 0,
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-  },
-  '& .MuiOutlinedInput-root': { backgroundColor: '#ffffff' },
-  '& .MuiOutlinedInput-input, & .MuiOutlinedInput-input:focus': {
-    border: 'none',
-    boxShadow: 'none',
-    backgroundColor: 'transparent',
-    padding: '9px 12px',
-  },
-};
+const COLOR_CARD_ACCENTS = ['#2563eb', '#7c3aed', '#16a34a', '#db2777', '#d97706'];
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -80,13 +68,19 @@ function createEmptyColor() {
 }
 
 /**
- * Two-step Design-Based Program Form (ADMIN only):
- *   Step 1: Basic Details (Design Number, Party Name, Design Date,
- *           Length Type [Long/Short], optional Remarks). NO Total PCS input.
- *   Step 2: Compact Color rows with Color No. (optional), Color Name, PCS,
- *           and reusable Size Combination selector (plus quick-create dialog).
- *           Total PCS is automatically calculated as the sum of Color PCS.
- *           NO individual size-wise PCS entry or auto-distribution.
+ * Rebuilt Two-Step Create / Edit Design & Job Card Wizard (ADMIN only):
+ *   Step 1: Basic Design Details (Design Number with auto-suffix preview,
+ *           Party Name, Design Date, Length Type [Long/Short], optional Remarks).
+ *   Step 2: Individual Color Cards (Color No., Color Name, optional PCS,
+ *           reusable Size Combination + quick-create) + Live Design Summary
+ *           + Compact Final Review before saving.
+ *
+ * Preserves ALL existing business rules:
+ *   - Auto duplicate suffixing (2005 -> 2005-2) on Create only.
+ *   - Optional PCS (NULL when empty, never 0).
+ *   - Derived Total PCS = SUM(color_pcs). No size-wise PCS entry.
+ *   - Preserves values when navigating between Step 1 & Step 2.
+ *   - Prevents accidental duplicate submissions.
  */
 export default function ProgramForm({
   role = 'ADMIN',
@@ -103,7 +97,7 @@ export default function ProgramForm({
   const [savedProgram, setSavedProgram] = useState(null);
   const [existingPrograms, setExistingPrograms] = useState([]);
 
-  // Step 1 fields (Total PCS intentionally removed — derived from Step 2 Colors)
+  // Step 1 fields
   const [programCode, setProgramCode] = useState('');
   const [partyName, setPartyName] = useState('');
   const [programDate, setProgramDate] = useState(todayIso);
@@ -211,13 +205,29 @@ export default function ProgramForm({
     [sizeCombinations]
   );
 
+  const selectedComboLabels = useMemo(() => {
+    const map = new Map(sizeCombinations.map((sc) => [sc.id, sc.label]));
+    const set = new Set();
+    for (const c of colors) {
+      if (c.sizeCombinationId && map.has(c.sizeCombinationId)) {
+        set.add(map.get(c.sizeCombinationId));
+      }
+    }
+    return [...set];
+  }, [colors, sizeCombinations]);
+
+  const comboLabelById = useMemo(
+    () => new Map(sizeCombinations.map((sc) => [sc.id, sc.label])),
+    [sizeCombinations]
+  );
+
   if (!isAdmin) {
     return (
       <Box sx={{ maxWidth: 540, mx: 'auto', py: 6 }}>
         <Card>
-          <CardContent sx={{ p: 5, textAlign: 'center' }}>
-            <Stack spacing={3} sx={{ alignItems: 'center' }}>
-              <BlockOutlinedIcon color="error" />
+          <CardContent sx={{ p: 4, textAlign: 'center' }}>
+            <Stack spacing={2} sx={{ alignItems: 'center' }}>
+              <BlockOutlinedIcon color="error" fontSize="large" />
               <Typography variant="h4">Access Denied</Typography>
               <Alert severity="error" role="alert" sx={{ width: '100%' }}>
                 Only an active Admin can create or edit Designs.
@@ -275,15 +285,14 @@ export default function ProgramForm({
       const requestedCode = programCode.trim();
       const finalCode = res.data?.program_code || requestedCode;
       setSavedProgram(res.data);
-      if (finalCode) {
-        setProgramCode(finalCode);
-      }
+      if (finalCode) setProgramCode(finalCode);
+
       if (isCreate) {
         const wasAutoSuffixed = finalCode.toLowerCase() !== requestedCode.toLowerCase();
         setCreatedNotice(
           wasAutoSuffixed
-            ? `Design "${requestedCode}" already existed, so this new Design was saved as "${finalCode}". Existing records were not modified.`
-            : `Design "${finalCode}" created successfully.`
+            ? `Design "${requestedCode}" already existed, so this new Design was saved as "${finalCode}". Existing records stay untouched.`
+            : `Design "${finalCode}" created! Now add Colors & PCS below.`
         );
       } else {
         setCreatedNotice('');
@@ -315,10 +324,7 @@ export default function ProgramForm({
 
   const handleComboCreated = (savedCombo) => {
     if (!savedCombo?.id) return;
-    setSizeCombinations((prev) => {
-      if (prev.some((c) => c.id === savedCombo.id)) return prev;
-      return [...prev, savedCombo];
-    });
+    setSizeCombinations((prev) => (prev.some((c) => c.id === savedCombo.id) ? prev : [...prev, savedCombo]));
     setComboNotice('');
     if (comboTargetIdx !== null && comboTargetIdx >= 0) {
       updateColorField(comboTargetIdx, 'sizeCombinationId', savedCombo.id);
@@ -347,12 +353,10 @@ export default function ProgramForm({
         setStep2Error(res.formError || 'Unable to save Colors.');
         return;
       }
-      if (typeof onSuccess === 'function') {
-        onSuccess({
-          ...(savedProgram || { id: targetDesignId }),
-          total_pcs: validation.derivedTotalPcs,
-        });
-      }
+      onSuccess?.({
+        ...(savedProgram || { id: targetDesignId }),
+        total_pcs: validation.derivedTotalPcs,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -361,6 +365,8 @@ export default function ProgramForm({
   if (loading) {
     return <LoadingState label="Loading Design..." />;
   }
+
+  const displayCode = savedProgram?.program_code || programCode || 'New';
 
   return (
     <Box sx={{ maxWidth: 960, mx: 'auto' }}>
@@ -375,346 +381,434 @@ export default function ProgramForm({
         Back to Design Register
       </Button>
 
-      <PageHeader
-        icon={<AddBoxOutlinedIcon fontSize="small" />}
-        title={isEdit ? `Edit Design ${programCode || ''}` : 'Create Design / Job Card'}
-        subtitle="Two-step workflow. Entries like 2005, 2005-2, and 2005-3 stay strictly separate."
-        tone="blue"
-      />
+      {/* Premium Wizard Header & Progress */}
+      <Card sx={{ mb: 2.5, overflow: 'hidden' }}>
+        <Box
+          sx={{
+            px: { xs: 2.25, sm: 3 },
+            py: { xs: 2, sm: 2.5 },
+            background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
+            borderBottom: '1px solid #e2e8f0',
+          }}
+        >
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
+          >
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+              <Box
+                sx={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '12px',
+                  background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.22)',
+                }}
+              >
+                {isEdit ? <EditOutlinedIcon fontSize="small" /> : <AddBoxOutlinedIcon fontSize="small" />}
+              </Box>
+              <Box>
+                <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.25rem', sm: '1.45rem' } }}>
+                  {isEdit ? `Edit Design ${displayCode}` : 'Create Design / Job Card'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Two-step setup. Duplicate Design Numbers automatically get the next suffix (e.g., 2005-2).
+                </Typography>
+              </Box>
+            </Stack>
+            <StatusPill
+              label={`Step ${activeStep + 1} of 2`}
+              tone={activeStep === 0 ? 'blue' : 'lavender'}
+            />
+          </Stack>
+        </Box>
 
-      <Card sx={{ mb: 2.5, px: { xs: 2, sm: 3 }, py: 2, backgroundColor: '#ffffff' }}>
-        <Stepper activeStep={activeStep}>
-          <Step completed={Boolean(targetDesignId) && activeStep === 1}>
-            <StepLabel>Step 1: Basic Details</StepLabel>
-          </Step>
-          <Step>
-            <StepLabel>Step 2: Colors &amp; PCS</StepLabel>
-          </Step>
-        </Stepper>
+        <LinearProgress
+          variant="determinate"
+          value={activeStep === 0 ? 50 : 100}
+          sx={{
+            height: 4,
+            backgroundColor: '#e2e8f0',
+            '& .MuiLinearProgress-bar': {
+              background: 'linear-gradient(90deg, #2563eb 0%, #7c3aed 100%)',
+            },
+          }}
+        />
+
+        <Box sx={{ px: { xs: 2, sm: 3 }, py: 1.5, backgroundColor: '#ffffff' }}>
+          <Grid container spacing={1.25}>
+            {[
+              { idx: 0, title: 'Step 1: Basic Details', desc: 'Design No., Party, Date & Length', icon: <Inventory2OutlinedIcon sx={{ fontSize: 18 }} /> },
+              { idx: 1, title: 'Step 2: Colors & PCS', desc: 'Color cards, Size Combinations & Review', icon: <ColorLensOutlinedIcon sx={{ fontSize: 18 }} /> },
+            ].map((s) => {
+              const isCurrent = activeStep === s.idx;
+              const isCompleted = s.idx === 0 && Boolean(targetDesignId) && activeStep === 1;
+              return (
+                <Grid key={s.idx} size={{ xs: 6 }}>
+                  <Box
+                    role={targetDesignId ? 'button' : undefined}
+                    tabIndex={targetDesignId ? 0 : undefined}
+                    onClick={() => targetDesignId && setActiveStep(s.idx)}
+                    sx={{
+                      p: { xs: 1.1, sm: 1.5 },
+                      borderRadius: '10px',
+                      border: '1px solid',
+                      borderColor: isCurrent ? ERP_TONES.blue.accent : isCompleted ? ERP_TONES.green.strongBorder : '#e2e8f0',
+                      backgroundColor: isCurrent ? ERP_TONES.blue.bg : isCompleted ? ERP_TONES.green.bg : '#f8fafc',
+                      cursor: targetDesignId ? 'pointer' : 'default',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.25,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        color: isCurrent ? ERP_TONES.blue.accent : isCompleted ? ERP_TONES.green.accent : '#94a3b8',
+                        display: 'flex',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isCompleted ? <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 18 }} /> : s.icon}
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 800, color: isCurrent ? ERP_TONES.blue.text : isCompleted ? ERP_TONES.green.text : '#334155', display: 'block', lineHeight: 1.2 }}>
+                        {s.title}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.68rem', display: { xs: 'none', sm: 'block' } }}>
+                        {s.desc}
+                      </Typography>
+                    </Box>
+                  </Box>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </Box>
       </Card>
 
-      {/* STEP 1 — BASIC DETAILS (NO manual Total PCS input) */}
+      {/* STEP 1 — BASIC DESIGN INFORMATION */}
       {activeStep === 0 && (
         <SectionCard
-          title="Basic Design Details"
-          subtitle="Enter Design Number, Party Name, Date, Length Type, and optional remarks."
-          headerTone="blue"
+          title="Basic Design Information"
+          subtitle="All entered values stay preserved if you return from Step 2."
+          headerTone="white"
         >
-            {schemaNotice && (
-              <Alert severity="warning" role="status" sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
-                {schemaNotice}
-              </Alert>
-            )}
+          {schemaNotice && (
+            <Alert severity="warning" role="status" sx={{ mb: 2 }}>{schemaNotice}</Alert>
+          )}
+          {error && (
+            <Alert severity="error" role="alert" sx={{ mb: 2 }}>{error}</Alert>
+          )}
 
-            {error && (
-              <Alert severity="error" role="alert" sx={{ mb: 2.5, fontSize: '0.8125rem' }}>
-                {error}
-              </Alert>
-            )}
-
-            <Box component="form" onSubmit={handleStep1Submit} noValidate>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    id="design-form-code"
-                    label="Design Number"
-                    placeholder="e.g., 2005 or 2005-2"
-                    fullWidth
-                    required
-                    value={programCode}
-                    onChange={(e) => { setProgramCode(e.target.value); clearStep1Err('programCode'); }}
-                    error={Boolean(fieldErrors.programCode)}
-                    helperText={
-                      fieldErrors.programCode ||
-                      (isEdit
-                        ? 'Current Design Number is preserved on edit (no auto-suffix).'
-                        : 'If duplicate exists, next suffix (-2, -3...) is auto-assigned.')
-                    }
-                    disabled={submitting}
-                    sx={FIELD_SX}
-                  />
-                  {suffixPreview?.autoSuffixed && (
-                    <Alert severity="info" sx={{ mt: 1, fontSize: '0.75rem' }}>
-                      <strong>{suffixPreview.original}</strong> already exists. This new Design will be saved as{' '}
-                      <strong>{suffixPreview.resolved}</strong> without modifying existing records.
-                    </Alert>
-                  )}
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    id="design-form-party"
-                    label="Party Name"
-                    fullWidth
-                    required
-                    value={partyName}
-                    onChange={(e) => { setPartyName(e.target.value); clearStep1Err('partyName'); }}
-                    error={Boolean(fieldErrors.partyName)}
-                    helperText={fieldErrors.partyName || ''}
-                    disabled={submitting}
-                    sx={FIELD_SX}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 6, sm: 4 }}>
-                  <TextField
-                    id="design-form-date"
-                    label="Design Date"
-                    type="date"
-                    fullWidth
-                    required
-                    value={programDate}
-                    onChange={(e) => { setProgramDate(e.target.value); clearStep1Err('programDate'); }}
-                    error={Boolean(fieldErrors.programDate)}
-                    helperText={fieldErrors.programDate || ''}
-                    slotProps={{ inputLabel: { shrink: true } }}
-                    disabled={submitting}
-                    sx={FIELD_SX}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 6, sm: isEdit ? 4 : 8 }}>
-                  <Typography variant="caption" color={fieldErrors.lengthType ? 'error.main' : 'text.secondary'} sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
-                    Length Type *
-                  </Typography>
-                  <ToggleButtonGroup
-                    exclusive
-                    fullWidth
-                    value={lengthType}
-                    onChange={(_e, val) => {
-                      if (val) {
-                        setLengthType(val);
-                        clearStep1Err('lengthType');
-                      }
-                    }}
-                    disabled={submitting}
-                    aria-label="Length Type"
-                    size="small"
-                    sx={{ maxWidth: 260 }}
-                  >
-                    <ToggleButton value="LONG" sx={{ minHeight: 38, fontWeight: 600 }}>Long</ToggleButton>
-                    <ToggleButton value="SHORT" sx={{ minHeight: 38, fontWeight: 600 }}>Short</ToggleButton>
-                  </ToggleButtonGroup>
-                  {fieldErrors.lengthType && (
-                    <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>
-                      {fieldErrors.lengthType}
-                    </Typography>
-                  )}
-                </Grid>
-
-                {isEdit && (
-                  <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
-                      id="design-form-status"
-                      label="Status"
-                      select
-                      fullWidth
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value)}
-                      disabled={submitting}
-                      sx={FIELD_SX}
-                    >
-                      {PROGRAM_STATUS_OPTIONS.map((opt) => (
-                        <MenuItem key={opt} value={opt}>
-                          {opt === 'CLOSED' ? 'Closed' : 'Active'}
-                        </MenuItem>
-                      ))}
-                    </TextField>
-                  </Grid>
+          <Box component="form" onSubmit={handleStep1Submit} noValidate>
+            <Grid container spacing={2.25}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  id="design-form-code"
+                  label="Design Number"
+                  placeholder="e.g., 2005 or 2005-2"
+                  fullWidth
+                  required
+                  value={programCode}
+                  onChange={(e) => { setProgramCode(e.target.value); clearStep1Err('programCode'); }}
+                  error={Boolean(fieldErrors.programCode)}
+                  helperText={
+                    fieldErrors.programCode ||
+                    (isEdit
+                      ? 'Existing Design Number is preserved on edit.'
+                      : 'Duplicates auto-assign next suffix (-2, -3...).')
+                  }
+                  disabled={submitting}
+                />
+                {suffixPreview?.autoSuffixed && (
+                  <Alert severity="info" sx={{ mt: 1 }}>
+                    <strong>{suffixPreview.original}</strong> already exists. This new Design will save as{' '}
+                    <strong>{suffixPreview.resolved}</strong> without modifying existing records.
+                  </Alert>
                 )}
-
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    id="design-form-notes"
-                    label="Remarks (Optional)"
-                    multiline
-                    minRows={2}
-                    fullWidth
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    disabled={submitting}
-                    sx={FIELD_SX}
-                  />
-                </Grid>
               </Grid>
 
-              <Stack direction="row" spacing={2} sx={{ justifyContent: 'flex-end', mt: 3.5 }}>
-                <Button color="inherit" onClick={onCancel} disabled={submitting}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  endIcon={<NavigateNextOutlinedIcon fontSize="small" />}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField
+                  id="design-form-party"
+                  label="Party Name"
+                  placeholder="Enter buyer / party name"
+                  fullWidth
+                  required
+                  value={partyName}
+                  onChange={(e) => { setPartyName(e.target.value); clearStep1Err('partyName'); }}
+                  error={Boolean(fieldErrors.partyName)}
+                  helperText={fieldErrors.partyName || 'Buyer or order party name.'}
                   disabled={submitting}
-                  aria-busy={submitting}
-                  sx={{ minHeight: 40, px: 4 }}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextField
+                  id="design-form-date"
+                  label="Design Date"
+                  type="date"
+                  fullWidth
+                  required
+                  value={programDate}
+                  onChange={(e) => { setProgramDate(e.target.value); clearStep1Err('programDate'); }}
+                  error={Boolean(fieldErrors.programDate)}
+                  helperText={fieldErrors.programDate || ''}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  disabled={submitting}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: isEdit ? 4 : 8 }}>
+                <Typography
+                  variant="caption"
+                  sx={{ display: 'block', mb: 0.75, fontWeight: 700, color: fieldErrors.lengthType ? 'error.main' : '#475569' }}
                 >
-                  {submitting ? 'Saving...' : 'Save & Next: Colors & PCS'}
-                </Button>
-              </Stack>
-            </Box>
+                  Length Type *
+                </Typography>
+                <Grid container spacing={1.25} sx={{ maxWidth: 320 }}>
+                  {[
+                    { value: 'LONG', label: 'Long', sub: 'Full kurti length' },
+                    { value: 'SHORT', label: 'Short', sub: 'Short top / kurti' },
+                  ].map((opt) => {
+                    const active = lengthType === opt.value;
+                    return (
+                      <Grid key={opt.value} size={{ xs: 6 }}>
+                        <Box
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (submitting) return;
+                            setLengthType(opt.value);
+                            clearStep1Err('lengthType');
+                          }}
+                          onKeyDown={(e) => {
+                            if ((e.key === 'Enter' || e.key === ' ') && !submitting) {
+                              setLengthType(opt.value);
+                              clearStep1Err('lengthType');
+                            }
+                          }}
+                          sx={{
+                            px: 1.5,
+                            py: 1,
+                            borderRadius: '10px',
+                            border: '1.5px solid',
+                            borderColor: active ? ERP_TONES.lavender.accent : '#cbd5e1',
+                            backgroundColor: active ? ERP_TONES.lavender.bg : '#ffffff',
+                            cursor: submitting ? 'not-allowed' : 'pointer',
+                            textAlign: 'center',
+                            transition: 'all 130ms ease',
+                          }}
+                        >
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: active ? ERP_TONES.lavender.text : '#0f172a' }}>
+                            {opt.label}
+                          </Typography>
+                          <Typography variant="caption" sx={{ fontSize: '0.67rem', color: '#64748b' }}>
+                            {opt.sub}
+                          </Typography>
+                        </Box>
+                      </Grid>
+                    );
+                  })}
+                </Grid>
+                {fieldErrors.lengthType && (
+                  <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>
+                    {fieldErrors.lengthType}
+                  </Typography>
+                )}
+              </Grid>
+
+              {isEdit && (
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <TextField
+                    id="design-form-status"
+                    label="Status"
+                    select
+                    fullWidth
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    disabled={submitting}
+                  >
+                    {PROGRAM_STATUS_OPTIONS.map((opt) => (
+                      <MenuItem key={opt} value={opt}>
+                        {opt === 'CLOSED' ? 'Closed' : 'Active'}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              )}
+
+              <Grid size={{ xs: 12 }}>
+                <TextField
+                  id="design-form-notes"
+                  label="Remarks (Optional)"
+                  placeholder="Any special stitching, fabric, or packing notes..."
+                  multiline
+                  minRows={2}
+                  fullWidth
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  disabled={submitting}
+                />
+              </Grid>
+            </Grid>
+
+            <Divider sx={{ my: 3 }} />
+
+            <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Button color="inherit" onClick={onCancel} disabled={submitting}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="contained"
+                endIcon={<NavigateNextOutlinedIcon fontSize="small" />}
+                disabled={submitting}
+                aria-busy={submitting}
+                sx={{ minHeight: 42, px: 3.5 }}
+              >
+                {submitting ? 'Saving...' : 'Continue: Colors & PCS'}
+              </Button>
+            </Stack>
+          </Box>
         </SectionCard>
       )}
 
-      {/* STEP 2 — COMPACT COLORS, PCS & SIZE COMBINATION ROWS */}
+      {/* STEP 2 — COLORS, PCS, AUTO SUMMARY & FINAL REVIEW */}
       {activeStep === 1 && (
         <Box component="form" onSubmit={handleStep2Submit} noValidate>
-          <Card sx={{ mb: 2, backgroundColor: ERP_TONES.blue.bg, borderColor: ERP_TONES.blue.border }}>
-            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75, alignItems: 'center' }}>
-                  <StatusPill label={`Design: ${savedProgram?.program_code || programCode}`} tone="blue" />
-                  <StatusPill label={`Party: ${partyName}`} tone="neutral" variant="outlined" />
-                  <StatusPill label={`Date: ${programDate}`} tone="neutral" variant="outlined" />
-                  <StatusPill label={`Length: ${lengthType === 'SHORT' ? 'Short' : 'Long'}`} tone="lavender" />
-                  <StatusPill
-                    label={`Total PCS: ${derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : '—'}`}
-                    tone="green"
-                  />
-                </Stack>
-                <Button size="small" variant="outlined" onClick={() => setActiveStep(0)} disabled={submitting} sx={{ backgroundColor: '#ffffff' }}>
-                  Edit Step 1
-                </Button>
-              </Stack>
-            </CardContent>
-          </Card>
+          <Stack spacing={2.25}>
+            {createdNotice && <Alert severity="success" role="status">{createdNotice}</Alert>}
+            {comboNotice && <Alert severity="warning">{comboNotice}</Alert>}
+            {step2Error && <Alert severity="error" role="alert">{step2Error}</Alert>}
 
-          {createdNotice && (
-            <Alert severity="success" role="status" sx={{ mb: 2, fontSize: '0.8125rem' }}>
-              {createdNotice}
-            </Alert>
-          )}
+            {/* Live Design Summary */}
+            <Grid container spacing={1.5}>
+              <Grid size={{ xs: 6, sm: 3 }}>
+                <MetricTile
+                  icon={<ColorLensOutlinedIcon sx={{ fontSize: 15 }} />}
+                  label="Total Colors"
+                  value={colors.length}
+                  tone="lavender"
+                />
+              </Grid>
+              <Grid size={{ xs: 6, sm: 3 }}>
+                <MetricTile
+                  icon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />}
+                  label="Auto Total PCS"
+                  value={derivedTotalPcs !== null ? `${derivedTotalPcs}` : '—'}
+                  sublabel="Sum of Color PCS"
+                  tone="blue"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Box
+                  sx={{
+                    p: { xs: 1.5, sm: 1.75 },
+                    borderRadius: '12px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 0.75,
+                  }}
+                >
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: '#475569' }}>
+                    <StraightenOutlinedIcon sx={{ fontSize: 15 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569' }}>
+                      Selected Size Combinations
+                    </Typography>
+                  </Stack>
+                  <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+                    {selectedComboLabels.length > 0 ? (
+                      selectedComboLabels.map((lbl) => (
+                        <StatusPill key={lbl} label={lbl} tone="green" />
+                      ))
+                    ) : (
+                      <Typography variant="caption" color="text.secondary">None selected yet</Typography>
+                    )}
+                  </Stack>
+                </Box>
+              </Grid>
+            </Grid>
 
-          {comboNotice && (
-            <Alert severity="warning" sx={{ mb: 2, fontSize: '0.8125rem' }}>
-              {comboNotice}
-            </Alert>
-          )}
+            {/* Individual Color Cards */}
+            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+              <Box>
+                <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                  Colors ({colors.length})
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  PCS is optional. Never split by size — just pick each Color&apos;s Size Combination.
+                </Typography>
+              </Box>
+              <Button
+                type="button"
+                size="small"
+                variant="outlined"
+                startIcon={<AddOutlinedIcon fontSize="small" />}
+                onClick={() => setColors((prev) => [...prev, createEmptyColor()])}
+                disabled={submitting}
+              >
+                Add Color
+              </Button>
+            </Stack>
 
-          {step2Error && (
-            <Alert severity="error" role="alert" sx={{ mb: 2, fontSize: '0.8125rem' }}>
-              {step2Error}
-            </Alert>
-          )}
+            <Grid container spacing={1.75}>
+              {colors.map((c, idx) => {
+                const err = colorErrors[idx] || {};
+                const barColor = COLOR_CARD_ACCENTS[idx % COLOR_CARD_ACCENTS.length];
+                const rowOptions = activeCombinations.slice();
+                if (c.sizeCombinationId && !rowOptions.some((o) => o.id === c.sizeCombinationId)) {
+                  const assigned = sizeCombinations.find((o) => o.id === c.sizeCombinationId);
+                  if (assigned) rowOptions.push(assigned);
+                }
 
-          <Card variant="outlined" sx={{ mb: 2.5 }}>
-            <CardContent sx={{ p: { xs: 1.5, sm: 2.5 }, '&:last-child': { pb: { xs: 1.5, sm: 2.5 } } }}>
-              <Stack spacing={1.5}>
-                {colors.map((c, idx) => {
-                  const err = colorErrors[idx] || {};
-                  // Include currently assigned inactive combination on edit so existing Designs remain valid.
-                  const rowOptions = activeCombinations.slice();
-                  if (c.sizeCombinationId && !rowOptions.some((o) => o.id === c.sizeCombinationId)) {
-                    const assigned = sizeCombinations.find((o) => o.id === c.sizeCombinationId);
-                    if (assigned) rowOptions.push(assigned);
-                  }
-
-                  return (
-                    <Box
-                      key={c.tempKey}
+                return (
+                  <Grid key={c.tempKey} size={{ xs: 12, md: 6 }}>
+                    <Card
                       sx={{
-                        p: 1.5,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        borderRadius: '8px',
-                        backgroundColor: 'background.paper',
+                        height: '100%',
+                        borderLeft: `4px solid ${barColor}`,
+                        backgroundColor: '#ffffff',
                       }}
                     >
-                      <Grid container spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-                        <Grid size={{ xs: 4, sm: 2 }}>
-                          <TextField
-                            label="Color No."
-                            placeholder="Optional"
-                            size="small"
-                            fullWidth
-                            value={c.colorNo}
-                            onChange={(e) => updateColorField(idx, 'colorNo', e.target.value)}
-                            error={Boolean(err.colorNo)}
-                            helperText={err.colorNo || ''}
-                            disabled={submitting}
-                            sx={FIELD_SX}
-                          />
-                        </Grid>
-
-                        <Grid size={{ xs: 8, sm: 3.5 }}>
-                          <TextField
-                            label="Color Name"
-                            size="small"
-                            fullWidth
-                            required
-                            value={c.colorName}
-                            onChange={(e) => updateColorField(idx, 'colorName', e.target.value)}
-                            error={Boolean(err.colorName)}
-                            helperText={err.colorName || ''}
-                            disabled={submitting}
-                            sx={FIELD_SX}
-                          />
-                        </Grid>
-
-                        <Grid size={{ xs: 5, sm: 2 }}>
-                          <TextField
-                            label="PCS"
-                            type="number"
-                            size="small"
-                            fullWidth
-                            placeholder="Optional"
-                            value={c.colorPcs}
-                            onChange={(e) => updateColorField(idx, 'colorPcs', e.target.value)}
-                            error={Boolean(err.colorPcs)}
-                            helperText={err.colorPcs || ''}
-                            slotProps={{ htmlInput: { min: 1, step: 1 } }}
-                            disabled={submitting}
-                            sx={FIELD_SX}
-                          />
-                        </Grid>
-
-                        <Grid size={{ xs: 7, sm: 3.5 }}>
-                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
-                            <TextField
-                              label="Size Combination"
-                              select
-                              size="small"
-                              fullWidth
-                              value={c.sizeCombinationId}
-                              onChange={(e) => updateColorField(idx, 'sizeCombinationId', e.target.value)}
-                              disabled={submitting}
-                              sx={FIELD_SX}
+                      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                            <Box
+                              sx={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: '9999px',
+                                backgroundColor: barColor,
+                                color: '#ffffff',
+                                fontSize: '0.72rem',
+                                fontWeight: 800,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
                             >
-                              <MenuItem value="">
-                                <em>None</em>
-                              </MenuItem>
-                              {rowOptions.map((sc) => (
-                                <MenuItem key={sc.id} value={sc.id}>
-                                  {sc.label}{sc.is_active ? '' : ' (Inactive)'}
-                                </MenuItem>
-                              ))}
-                            </TextField>
-                            <Tooltip title="Create new Size Combination">
-                              <IconButton
-                                size="small"
-                                color="primary"
-                                aria-label="Add size combination"
-                                onClick={() => handleOpenQuickCombo(idx)}
-                                disabled={submitting}
-                                sx={{
-                                  border: '1px solid',
-                                  borderColor: 'divider',
-                                  borderRadius: '8px',
-                                  height: 38,
-                                  width: 38,
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <AddOutlinedIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
+                              {idx + 1}
+                            </Box>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                              {(c.colorName || '').trim() || `Color ${idx + 1}`}
+                            </Typography>
+                            {c.id && <StatusPill label="Saved" tone="green" variant="outlined" />}
                           </Stack>
-                        </Grid>
 
-                        <Grid size={{ xs: 12, sm: 1 }} sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', minHeight: { sm: 38 } }}>
-                          {colors.length > 1 && !c.id ? (
-                            <Tooltip title="Remove color">
+                          {colors.length > 1 && !c.id && (
+                            <Tooltip title="Remove unsaved color">
                               <IconButton
                                 size="small"
                                 color="error"
@@ -725,78 +819,193 @@ export default function ProgramForm({
                                 <DeleteOutlineOutlinedIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                          ) : c.id ? (
-                            <Chip size="small" label="Saved" color="success" variant="outlined" />
-                          ) : null}
+                          )}
+                        </Stack>
+
+                        <Grid container spacing={1.5}>
+                          <Grid size={{ xs: 5 }}>
+                            <TextField
+                              label="Color No."
+                              placeholder="Optional"
+                              size="small"
+                              fullWidth
+                              value={c.colorNo}
+                              onChange={(e) => updateColorField(idx, 'colorNo', e.target.value)}
+                              error={Boolean(err.colorNo)}
+                              helperText={err.colorNo || ''}
+                              disabled={submitting}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 7 }}>
+                            <TextField
+                              label="Color Name"
+                              placeholder="e.g., Rani, Navy Blue"
+                              size="small"
+                              fullWidth
+                              required
+                              value={c.colorName}
+                              onChange={(e) => updateColorField(idx, 'colorName', e.target.value)}
+                              error={Boolean(err.colorName)}
+                              helperText={err.colorName || ''}
+                              disabled={submitting}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 5 }}>
+                            <TextField
+                              label="PCS"
+                              type="number"
+                              size="small"
+                              fullWidth
+                              placeholder="Optional"
+                              value={c.colorPcs}
+                              onChange={(e) => updateColorField(idx, 'colorPcs', e.target.value)}
+                              error={Boolean(err.colorPcs)}
+                              helperText={err.colorPcs || 'Whole number'}
+                              slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                              disabled={submitting}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 7 }}>
+                            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
+                              <TextField
+                                label="Size Combination"
+                                select
+                                size="small"
+                                fullWidth
+                                value={c.sizeCombinationId}
+                                onChange={(e) => updateColorField(idx, 'sizeCombinationId', e.target.value)}
+                                disabled={submitting}
+                              >
+                                <MenuItem value=""><em>None</em></MenuItem>
+                                {rowOptions.map((sc) => (
+                                  <MenuItem key={sc.id} value={sc.id}>
+                                    {sc.label}{sc.is_active ? '' : ' (Inactive)'}
+                                  </MenuItem>
+                                ))}
+                              </TextField>
+                              <Tooltip title="Create new Size Combination">
+                                <IconButton
+                                  size="small"
+                                  color="primary"
+                                  aria-label="Add size combination"
+                                  onClick={() => handleOpenQuickCombo(idx)}
+                                  disabled={submitting}
+                                  sx={{
+                                    border: '1px solid #cbd5e1',
+                                    borderRadius: '10px',
+                                    height: 38,
+                                    width: 38,
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  <AddOutlinedIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </Stack>
+                          </Grid>
                         </Grid>
-                      </Grid>
-                    </Box>
+                      </CardContent>
+                    </Card>
+                  </Grid>
+                );
+              })}
+            </Grid>
+
+            {/* Final Review Card */}
+            <SectionCard
+              title="Final Review"
+              subtitle="Confirm your Design summary before saving."
+              icon={<CheckCircleOutlineOutlinedIcon fontSize="small" />}
+              headerTone="blue"
+            >
+              <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
+                <Grid size={{ xs: 6, sm: 3 }}>
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: '#64748b' }}>
+                    <Inventory2OutlinedIcon sx={{ fontSize: 13 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Design No.</Typography>
+                  </Stack>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>{displayCode}</Typography>
+                </Grid>
+                <Grid size={{ xs: 6, sm: 3 }}>
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: '#64748b' }}>
+                    <PersonOutlineOutlinedIcon sx={{ fontSize: 13 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Party Name</Typography>
+                  </Stack>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{partyName || '—'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 6, sm: 3 }}>
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: '#64748b' }}>
+                    <CalendarTodayOutlinedIcon sx={{ fontSize: 13 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 600 }}>Design Date</Typography>
+                  </Stack>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{programDate || '—'}</Typography>
+                </Grid>
+                <Grid size={{ xs: 6, sm: 3 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', display: 'block' }}>Length / Total PCS</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.blue.value }}>
+                    {lengthType === 'SHORT' ? 'Short' : 'Long'} · {derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : '—'}
+                  </Typography>
+                </Grid>
+              </Grid>
+
+              <Divider sx={{ my: 1.25 }} />
+
+              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
+                {colors.filter((c) => (c.colorName || '').trim()).map((c) => {
+                  const scLabel = c.sizeCombinationId ? comboLabelById.get(c.sizeCombinationId) : '';
+                  return (
+                    <Chip
+                      key={`rev-${c.tempKey}`}
+                      size="small"
+                      label={`${c.colorNo ? `#${c.colorNo} ` : ''}${c.colorName.trim()}${c.colorPcs ? ` · ${c.colorPcs} PCS` : ''}${scLabel ? ` · ${scLabel}` : ''}`}
+                      sx={{ backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', fontWeight: 600 }}
+                    />
                   );
                 })}
+                {colors.every((c) => !(c.colorName || '').trim()) && (
+                  <Typography variant="caption" color="text.secondary">
+                    Enter at least one Color name above to preview here.
+                  </Typography>
+                )}
               </Stack>
-            </CardContent>
-          </Card>
+            </SectionCard>
 
-          {/* Pre-Save Review Summary */}
-          <Card sx={{ mb: 2, backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}>
-            <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
-              <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.75 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: '#334155' }}>
-                  Pre-Save Summary: <strong>{colors.length}</strong> {colors.length === 1 ? 'Color' : 'Colors'} · Total PCS:{' '}
-                  <Box component="span" sx={{ color: ERP_TONES.blue.value, fontWeight: 800 }}>
-                    {derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : 'Not entered'}
-                  </Box>
-                </Typography>
-                <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
-                  {colors.filter((c) => (c.colorName || '').trim()).slice(0, 6).map((c) => (
-                    <Chip
-                      key={`sum-${c.tempKey}`}
-                      size="small"
-                      label={`${c.colorNo ? `#${c.colorNo} ` : ''}${c.colorName.trim()}${c.colorPcs ? ` (${c.colorPcs})` : ''}`}
-                      sx={{ height: 22, backgroundColor: '#ffffff', border: '1px solid #cbd5e1', color: '#334155' }}
-                    />
-                  ))}
-                </Stack>
-              </Stack>
-            </CardContent>
-          </Card>
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}>
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            {/* Step 2 Navigation Bar */}
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1.5}
+              sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
+            >
               <Button
                 type="button"
                 variant="outlined"
-                startIcon={<AddOutlinedIcon fontSize="small" />}
-                onClick={() => setColors((prev) => [...prev, createEmptyColor()])}
-                disabled={submitting}
-                sx={{ minHeight: 38 }}
-              >
-                Add Color
-              </Button>
-              <Chip
-                color="primary"
-                label={`Auto Total PCS: ${derivedTotalPcs !== null ? `${derivedTotalPcs} PCS` : '—'}`}
-              />
-            </Stack>
-
-            <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}>
-              <Button
                 color="inherit"
-                onClick={() => onSuccess?.(savedProgram || { id: targetDesignId })}
+                startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
+                onClick={() => setActiveStep(0)}
                 disabled={submitting}
               >
-                Skip for Now
+                Back to Basic Details
               </Button>
-              <Button
-                type="submit"
-                variant="contained"
-                startIcon={<SaveOutlinedIcon fontSize="small" />}
-                disabled={submitting}
-                aria-busy={submitting}
-                sx={{ minHeight: 40, px: 3.5 }}
-              >
-                {submitting ? 'Saving...' : 'Save Colors & PCS'}
-              </Button>
+
+              <Stack direction="row" spacing={1.25} sx={{ justifyContent: 'flex-end' }}>
+                <Button
+                  color="inherit"
+                  onClick={() => onSuccess?.(savedProgram || { id: targetDesignId })}
+                  disabled={submitting}
+                >
+                  Skip for Now
+                </Button>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  startIcon={<SaveOutlinedIcon fontSize="small" />}
+                  disabled={submitting}
+                  aria-busy={submitting}
+                  sx={{ minHeight: 42, px: 3.5 }}
+                >
+                  {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Design'}
+                </Button>
+              </Stack>
             </Stack>
           </Stack>
         </Box>
