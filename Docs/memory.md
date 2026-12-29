@@ -60,8 +60,11 @@
 - **Bill-wise Fabric Entry & History (Updated 2026-12-29):**
   - `FabricEntryScreen` now has 2 tabs: **`New Fabric Entry`** (includes `Bill Date` + `Received Date` and duplicate `Supplier + Bill Number` detection with `Add to Existing Bill`) and **`Bill History`** (`BillHistoryPanel.jsx`: compact bill list with search by Bill No./Supplier/Design No., full **Bill Detail** page showing `Design → Color → Fabric Type (Main/Other) → Individual Rolls → Received & Available Meters`, `Back to Bill History`, and Admin **`Add More Fabric to This Bill`** reusing the same bill header without duplicating bill headers or overwriting rolls).
   - Local draft migration `supabase/migrations/20261229215500_phase2_fabric_bill_date.sql` adds optional nullable `bill_date date` to `public.fabric_receipts` (awaiting user approval before applying live; frontend falls back cleanly to `receipt_date` until applied).
-- **Main Fabric & Direct Issue Rule (Updated 2026-12-29):**
-  - Each Design Color designates at most **one Main Fabric** (`program_colors.main_fabric_type`). Non-main fabrics are excluded from Neck/Dupatta issue options and rejected at the DB level.
+- **Design-wise Main Fabric & Direct Issue Rule (Updated 2026-12-29):**
+  - Main Fabric is selected at the **Design level** (`programs.main_fabric_type`), **not** independently per Color. Exactly **one** Main Fabric Type per Design.
+  - Selecting a Main Fabric in any Color automatically applies that same Fabric Type across all Colors of the Design where it exists (including future Colors added later). If another Color lacks that Fabric Type, no other Fabric Type is auto-selected.
+  - Non-main fabrics are excluded from Neck/Dupatta issue options and rejected at the DB level.
+  - **Local draft migration `supabase/migrations/20261229222500_phase2_design_main_fabric.sql`** adds `programs.main_fabric_type` + `rpc_set_design_main_fabric(uuid, text)` and updates `rpc_set_color_main_fabric`, `rpc_list_godown_stock`, and `rpc_create_neck_dupatta_issue` (awaiting user approval before applying live; frontend uses `setDesignMainFabric` with a safe fallback that syncs all active Colors of the Design via `rpc_set_color_main_fabric` until applied).
   - **Intermediate General → Neck/Dupatta allocation workflow is removed from UI.** Neck & Dupatta issue **directly** from Godown's Main Fabric stock (`GODOWN GENERAL` → `EMBROIDERY_PENDING | KHATLI_PENDING NECK | DUPATTA`) and return directly back to `GODOWN GENERAL`.
   - Migration `supabase/migrations/20261229091500_phase2_main_fabric_direct_issue.sql` is **applied live** on `bavjqbckftydjpxsemdt` (`22/22` migrations synchronized).
 - **ERP 7-Item Navigation & Workflow (Updated 2026-12-29):**

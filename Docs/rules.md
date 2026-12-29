@@ -62,9 +62,11 @@ Inspect the actual repository before modifying it. Note that the current repo is
 - Use soft-delete / **Recycle Bin** for recoverable deletions. **Admin** can restore soft-deleted records; **only Admin** can permanently delete eligible records. **Stock movement ledger/history must remain immutable and must never be permanently deleted.**
 - Do **not** invent a separate backup feature.
 
-## Main Fabric & Direct Issue Rules (2026-12-29)
-- Each Design Color may designate **only one active Main Fabric** (`program_colors.main_fabric_type`).
-- Neck and Dupatta material may be issued **only** from that Color's designated Main Fabric. Non-main fabric types must never appear as issue options and must be blocked at both UI and database levels.
+## Main Fabric & Direct Issue Rules (Updated 2026-12-29 — Design-wise Main Fabric)
+- Each **Design** may designate **only one active Main Fabric** (`programs.main_fabric_type`), shared across all Colors of that Design.
+- Marking a Fabric Type as Main in any Color automatically applies that same Fabric Type as Main to all other Colors of that Design where it exists (including Colors added later).
+- If a Color does **not** have the Design's Main Fabric Type, no different Fabric Type is automatically promoted to Main.
+- Neck and Dupatta material may be issued **only** from the **Design's** designated Main Fabric. Non-main fabric types must never appear as issue options and must be blocked at both UI and database levels.
 - **No intermediate General → Neck/Dupatta allocation step.** Issues deduct directly from the Main Fabric balance in Godown (`GODOWN GENERAL` → `EMBROIDERY_PENDING | KHATLI_PENDING`), and returns credit directly back to the same Main Fabric balance in Godown.
 - Ready stock list on `Issue Material` must show strictly **one row per eligible Design + Color + Main Fabric** combination.
 

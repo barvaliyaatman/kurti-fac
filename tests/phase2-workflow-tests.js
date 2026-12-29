@@ -14,6 +14,10 @@ import {
   normalizeCuttingStatus,
 } from '../src/services/cuttingService.js';
 import {
+  buildDesignMainFabricMap,
+  createColorService,
+} from '../src/services/colorService.js';
+import {
   buildDirectMainFabricIssueRows,
   getAllowedDestinations,
   getUnselectedMainFabricColors,
@@ -25,14 +29,14 @@ import {
 
 console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
 
-// 1. Main Fabric rule: ONLY Main Fabric appears; non-main fabric excluded; ZERO duplicate rows
+// 1. Design-wise Main Fabric rules (Rules 1–5):
+//    - Single Main Fabric per Design shared across all Colors.
+//    - Marking Roman in Red automatically treats Roman as Main in Pich.
+//    - Mal Chanderi stays Other Fabric in both Red and Pich.
+//    - Color lacking Roman (Green with Coral only) does NOT auto-select Coral or prompt.
+//    - Future Color receiving Roman automatically treats Roman as Main.
 {
   const godownRows = [
-    {
-      program_id: 'p1', program_code: '2005', party_name: 'A',
-      program_color_id: 'c1', color_no: '151', color_name: 'Red',
-      fabric_type: 'Coral', fabric_type_key: 'coral', general_meters: 360, roll_count: 4,
-    },
     {
       program_id: 'p1', program_code: '2005', party_name: 'A',
       program_color_id: 'c1', color_no: '151', color_name: 'Red',
@@ -40,27 +44,102 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
     },
     {
       program_id: 'p1', program_code: '2005', party_name: 'A',
-      program_color_id: 'c2', color_no: '152', color_name: 'Blue',
+      program_color_id: 'c1', color_no: '151', color_name: 'Red',
+      fabric_type: 'Mal Chanderi', fabric_type_key: 'mal chanderi', general_meters: 160, roll_count: 2,
+    },
+    {
+      program_id: 'p1', program_code: '2005', party_name: 'A',
+      program_color_id: 'c2', color_no: '152', color_name: 'Pich',
+      fabric_type: 'Roman', fabric_type_key: 'roman', general_meters: 180, roll_count: 2,
+    },
+    {
+      program_id: 'p1', program_code: '2005', party_name: 'A',
+      program_color_id: 'c2', color_no: '152', color_name: 'Pich',
+      fabric_type: 'Mal Chanderi', fabric_type_key: 'mal chanderi', general_meters: 120, roll_count: 1,
+    },
+    {
+      program_id: 'p1', program_code: '2005', party_name: 'A',
+      program_color_id: 'c3', color_no: '153', color_name: 'Green',
+      fabric_type: 'Coral', fabric_type_key: 'coral', general_meters: 90, roll_count: 1,
+    },
+    {
+      program_id: 'p1', program_code: '2005', party_name: 'A',
+      program_color_id: 'c4', color_no: '154', color_name: 'Blue (Future)',
+      fabric_type: 'Roman', fabric_type_key: 'roman', general_meters: 100, roll_count: 1,
+    },
+    {
+      program_id: 'p2', program_code: '2006', party_name: 'B',
+      program_color_id: 'c5', color_no: '201', color_name: 'Pink',
       fabric_type: 'Coral', fabric_type_key: 'coral', general_meters: 150, roll_count: 2,
     },
   ];
   const programColors = [
-    { id: 'c1', program_id: 'p1', color_no: '151', color_name: 'Red', main_fabric_type: 'Coral' },
-    { id: 'c2', program_id: 'p1', color_no: '152', color_name: 'Blue', main_fabric_type: null },
+    // Only Red had Roman explicitly set (simulates pre-migration live state)
+    { id: 'c1', program_id: 'p1', color_no: '151', color_name: 'Red', main_fabric_type: 'Roman' },
+    { id: 'c2', program_id: 'p1', color_no: '152', color_name: 'Pich', main_fabric_type: null },
+    { id: 'c3', program_id: 'p1', color_no: '153', color_name: 'Green', main_fabric_type: null },
+    { id: 'c4', program_id: 'p1', color_no: '154', color_name: 'Blue (Future)', main_fabric_type: null },
+    { id: 'c5', program_id: 'p2', color_no: '201', color_name: 'Pink', main_fabric_type: null },
   ];
 
-  const eligible = buildDirectMainFabricIssueRows(godownRows, programColors);
-  assert.equal(eligible.length, 1, 'Only designated Main Fabric row should be eligible');
-  assert.equal(eligible[0].fabric_type, 'Coral');
-  assert.equal(eligible[0].available_meters, 360);
+  const designMainMap = buildDesignMainFabricMap({ programs: [], programColors, godownRows });
+  assert.equal(designMainMap.get('p1'), 'Roman');
+  assert.equal(designMainMap.has('p2'), false);
 
+  const eligible = buildDirectMainFabricIssueRows(godownRows, programColors);
+  assert.deepEqual(
+    eligible.map((r) => `${r.program_code}/${r.color_name}/${r.fabric_type}`),
+    [
+      '2005/Blue (Future)/Roman',
+      '2005/Pich/Roman',
+      '2005/Red/Roman',
+    ],
+    'Roman must be Main in Red, Pich, and future Blue; Mal Chanderi & Green/Coral excluded'
+  );
+
+  // Only Design 2006 (with NO Design Main Fabric yet) should appear in unselected prompt
   const unselected = getUnselectedMainFabricColors(godownRows, programColors);
   assert.equal(unselected.length, 1);
-  assert.equal(unselected[0].color_name, 'Blue');
+  assert.equal(unselected[0].program_code, '2006');
+
+  // Verify setDesignMainFabric calls rpc_set_design_main_fabric first
+  const calls = [];
+  const svcDirect = createColorService({
+    client: {
+      rpc: async (fn, params) => {
+        calls.push({ fn, params });
+        return { data: { program_id: params.p_program_id, main_fabric_type: params.p_main_fabric_type, synced_color_count: 3 }, error: null };
+      },
+    },
+  });
+  const resDirect = await svcDirect.setDesignMainFabric({ programId: 'p1', mainFabricType: 'Roman' });
+  assert.equal(resDirect.success, true);
+  assert.equal(calls[0].fn, 'rpc_set_design_main_fabric');
+
+  // Verify fallback syncs ALL active colors of the Design when new RPC is not yet live (PGRST202)
+  const fbCalls = [];
+  const svcFallback = createColorService({
+    client: {
+      rpc: async (fn, params) => {
+        fbCalls.push({ fn, params });
+        if (fn === 'rpc_set_design_main_fabric') {
+          return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.rpc_set_design_main_fabric' } };
+        }
+        return { data: { id: params.p_program_color_id, program_id: params.p_program_id, main_fabric_type: params.p_main_fabric_type }, error: null };
+      },
+    },
+  });
+  const resFb = await svcFallback.setDesignMainFabric({
+    programId: 'p1',
+    mainFabricType: 'Roman',
+    programColorIds: ['c1', 'c2', 'c3'],
+  });
+  assert.equal(resFb.success, true);
+  assert.equal(fbCalls.filter((c) => c.fn === 'rpc_set_color_main_fabric').length, 3);
 
   assert.deepEqual(getAllowedDestinations('NECK'), ['EMBROIDERY', 'KHATLI']);
   assert.deepEqual(getAllowedDestinations('DUPATTA'), ['EMBROIDERY']);
-  console.log('PASS 1: Main Fabric rule excludes non-main fabrics & prevents duplicate rows');
+  console.log('PASS 1: Design-wise Main Fabric applies across all Colors without auto-promoting other fabrics');
 }
 
 // 2. Dashboard summary & meter-free Design-wise Stock Overview (NO Cutting Completed)
@@ -176,7 +255,15 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
   assert.match(sql, /'GODOWN'::public\.stock_location, 'GENERAL'::public\.stock_component/);
   assert.match(sql, /SET search_path = ''/);
   assert.doesNotMatch(sql, /DROP TABLE|DELETE FROM|TRUNCATE TABLE/i);
-  console.log('PASS 5: Draft migration enforces Main Fabric & direct GODOWN GENERAL transfer safely');
+
+  const designMainSql = fs.readFileSync('supabase/migrations/20261229222500_phase2_design_main_fabric.sql', 'utf8');
+  assert.match(designMainSql, /ALTER TABLE public\.programs[\s\S]*ADD COLUMN IF NOT EXISTS main_fabric_type text/);
+  assert.match(designMainSql, /CREATE OR REPLACE FUNCTION public\.rpc_set_design_main_fabric/);
+  assert.match(designMainSql, /CREATE OR REPLACE FUNCTION public\.rpc_set_color_main_fabric/);
+  assert.match(designMainSql, /COALESCE\(p\.main_fabric_type, pc\.main_fabric_type\)/);
+  assert.match(designMainSql, /SET search_path = ''/);
+  assert.doesNotMatch(designMainSql, /DROP TABLE|DELETE FROM|TRUNCATE TABLE/i);
+  console.log('PASS 5: Draft migrations enforce Design-wise Main Fabric & direct GODOWN GENERAL transfer safely');
 }
 
 // 6. UI static checks: allocation workflow REMOVED from Issue Material & 7 nav items
