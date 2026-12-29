@@ -24,8 +24,13 @@
   --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+body {
   margin: 0;
   padding: 0;
 }

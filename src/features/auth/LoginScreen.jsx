@@ -241,73 +241,96 @@ export default function LoginScreen({
             )}
 
             <Box component="form" onSubmit={handleSubmit} noValidate>
-              <Stack spacing={4}>
-                <TextField
-                  id="login-mobile-number"
-                  name="mobileNumber"
-                  label="Mobile Number"
-                  type="tel"
-                  placeholder="+919876543210"
-                  autoComplete="tel"
-                  fullWidth
-                  required
-                  value={mobileNumber}
-                  onChange={handleMobileChange}
-                  error={Boolean(fieldErrors.mobileNumber)}
-                  helperText={
-                    fieldErrors.mobileNumber ||
-                    'Include country code (e.g., +919876543210)'
-                  }
-                  disabled={isSubmitting}
-                  slotProps={{
-                    htmlInput: {
-                      inputMode: 'tel',
-                      'aria-describedby': 'login-mobile-number-helper-text',
-                    },
-                  }}
-                  sx={FIELD_SX}
-                />
+              <Stack spacing={2.5}>
+                <Box>
+                  <Typography
+                    component="label"
+                    htmlFor="login-mobile-number"
+                    variant="body2"
+                    sx={{ display: 'block', fontWeight: 600, color: '#334155', mb: 0.75 }}
+                  >
+                    Mobile Number *
+                  </Typography>
+                  <TextField
+                    id="login-mobile-number"
+                    name="mobileNumber"
+                    type="tel"
+                    placeholder="+919876543210"
+                    autoComplete="tel"
+                    fullWidth
+                    required
+                    value={mobileNumber}
+                    onChange={handleMobileChange}
+                    error={Boolean(fieldErrors.mobileNumber)}
+                    helperText={
+                      fieldErrors.mobileNumber ||
+                      'Include country code (e.g., +919876543210)'
+                    }
+                    disabled={isSubmitting}
+                    slotProps={{
+                      htmlInput: {
+                        inputMode: 'tel',
+                        'aria-label': 'Mobile Number',
+                        'aria-describedby': 'login-mobile-number-helper-text',
+                      },
+                    }}
+                    sx={FIELD_SX}
+                  />
+                </Box>
 
-                <TextField
-                  id="login-password"
-                  name="password"
-                  label="Password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  fullWidth
-                  required
-                  value={password}
-                  onChange={handlePasswordChange}
-                  error={Boolean(fieldErrors.password)}
-                  helperText={fieldErrors.password || ''}
-                  disabled={isSubmitting}
-                  slotProps={{
-                    input: {
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            onClick={handleTogglePassword}
-                            edge="end"
-                            disabled={isSubmitting}
-                            sx={{
-                              minWidth: 'auto',
-                              minHeight: 'auto',
-                              padding: '6px',
-                            }}
-                          >
-                            {showPassword ? (
-                              <VisibilityOffOutlinedIcon fontSize="small" />
-                            ) : (
-                              <VisibilityOutlinedIcon fontSize="small" />
-                            )}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    },
-                  }}
-                  sx={FIELD_SX}
-                />
+                <Box>
+                  <Typography
+                    component="label"
+                    htmlFor="login-password"
+                    variant="body2"
+                    sx={{ display: 'block', fontWeight: 600, color: '#334155', mb: 0.75 }}
+                  >
+                    Password *
+                  </Typography>
+                  <TextField
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    fullWidth
+                    required
+                    value={password}
+                    onChange={handlePasswordChange}
+                    error={Boolean(fieldErrors.password)}
+                    helperText={fieldErrors.password || ''}
+                    disabled={isSubmitting}
+                    slotProps={{
+                      htmlInput: {
+                        'aria-label': 'Password',
+                      },
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              aria-label={showPassword ? 'Hide password' : 'Show password'}
+                              onClick={handleTogglePassword}
+                              edge="end"
+                              disabled={isSubmitting}
+                              sx={{
+                                minWidth: 'auto',
+                                minHeight: 'auto',
+                                padding: '6px',
+                              }}
+                            >
+                              {showPassword ? (
+                                <VisibilityOffOutlinedIcon fontSize="small" />
+                              ) : (
+                                <VisibilityOutlinedIcon fontSize="small" />
+                              )}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                    sx={FIELD_SX}
+                  />
+                </Box>
 
                 <Button
                   type="submit"
