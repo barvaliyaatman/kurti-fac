@@ -255,7 +255,11 @@ console.log('Running Kurti Factory ERP Workflow & Main Fabric tests...\n');
   const billDateSql = fs.readFileSync('supabase/migrations/20261229215500_phase2_fabric_bill_date.sql', 'utf8');
   assert.match(billDateSql, /ADD COLUMN IF NOT EXISTS bill_date date/);
   assert.doesNotMatch(billDateSql, /DROP TABLE|DELETE FROM|TRUNCATE TABLE/i);
-  console.log('PASS 6: Fabric Diary Detail, Bill-wise History, 7-item nav & Dashboard clean');
+
+  // Regression check: fabricService must NOT use broken composite-FK PostgREST embed
+  const fabricSvcSrc = fs.readFileSync('src/services/fabricService.js', 'utf8');
+  assert.doesNotMatch(fabricSvcSrc, /program_colors:program_color_id\s*\(/);
+  console.log('PASS 6: Fabric Diary Detail, Bill-wise History, FK embed fix, 7-item nav & Dashboard clean');
 }
 
 console.log('\nALL 6/6 ERP WORKFLOW & MAIN FABRIC TESTS PASSED!\n');

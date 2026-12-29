@@ -129,6 +129,9 @@ export default function ProgramDetail({
           ? rcptRes.data.filter((r) => r.program_id === programId)
           : []
       );
+      if (rcptRes?.error) {
+        setActionError(rcptRes.error.message || 'Unable to load fabric receipts for this Design.');
+      }
       setGodownRows(
         !stockRes?.error && Array.isArray(stockRes?.data)
           ? stockRes.data.filter((g) => g.program_id === programId)

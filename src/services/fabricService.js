@@ -27,12 +27,6 @@ export const FABRIC_RECEIPT_SELECT = `
     base_design_no,
     party_name
   ),
-  program_colors:program_color_id (
-    id,
-    program_id,
-    color_no,
-    color_name
-  ),
   fabric_receipt_meters (
     id,
     entry_order,
@@ -66,13 +60,6 @@ export const FABRIC_RECEIPT_SELECT_V2 = `
     base_design_no,
     party_name
   ),
-  program_colors:program_color_id (
-    id,
-    program_id,
-    color_no,
-    color_name,
-    main_fabric_type
-  ),
   fabric_receipt_meters (
     id,
     entry_order,
@@ -87,7 +74,7 @@ function isMissingBillDateColumn(err) {
   return (
     code === '42703' ||
     code === 'PGRST204' ||
-    ((msg.includes('bill_date') || msg.includes('main_fabric_type')) &&
+    (msg.includes('bill_date') &&
       (msg.includes('does not exist') || msg.includes('could not find')))
   );
 }
@@ -1014,8 +1001,41 @@ export function createFabricService({ client = null, env = null } = {}) {
         return { data: [], error: classifyFabricError(error) };
       }
 
+      const rawRows = data || [];
+      // Resolve program_colors via direct lookup instead of PostgREST embed because
+      // `fk_fabric_receipts_program_color_pair` is a composite FK (program_id, program_color_id).
+      const colorIds = [...new Set(rawRows.map((r) => r?.program_color_id).filter(Boolean))];
+      const colorMap = new Map();
+      if (colorIds.length > 0) {
+        try {
+          const colorQuery = supabase.from('program_colors');
+          if (colorQuery && typeof colorQuery.select === 'function') {
+            const sel = colorQuery.select('id, program_id, color_no, color_name, main_fabric_type');
+            if (sel && typeof sel.in === 'function') {
+              let cRes = await sel.in('id', colorIds);
+              if (cRes?.error && (cRes.error.code === '42703' || cRes.error.code === 'PGRST204')) {
+                const fbSel = supabase.from('program_colors').select('id, program_id, color_no, color_name');
+                cRes = await fbSel.in('id', colorIds);
+              }
+              if (!cRes?.error && Array.isArray(cRes?.data)) {
+                for (const c of cRes.data) {
+                  if (c?.id) colorMap.set(c.id, c);
+                }
+              }
+            }
+          }
+        } catch {
+          // Graceful fallback: receipt rows still carry color_no / color_name / program_color_id
+        }
+      }
+
+      const enriched = rawRows.map((r) => ({
+        ...r,
+        program_colors: r?.program_color_id ? (colorMap.get(r.program_color_id) || r.program_colors || null) : null,
+      }));
+
       return {
-        data: (data || []).map(normalizeReceiptRow).filter(Boolean),
+        data: enriched.map(normalizeReceiptRow).filter(Boolean),
         error: null,
       };
     } catch (err) {
