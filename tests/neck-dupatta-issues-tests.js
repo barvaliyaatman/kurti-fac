@@ -6,7 +6,9 @@ import {
   filterNeckDupattaIssues,
   getAllowedDestinations,
   getIssueHistorySummary,
+  groupEligibleStockByDesign,
   normalizeNeckDupattaIssueRow,
+  validateBatchIssueSelection,
   validateNeckDupattaIssueInput,
 } from '../src/services/neckDupattaService.js';
 
@@ -215,4 +217,94 @@ console.log('Running Phase 3 Task 1 — Neck & Dupatta Issue Management tests...
   console.log('PASS 5: Migration SQL enforces F-01 FK, Dupatta rule, immutability, RLS, empty search_path & canonical ledger');
 }
 
-console.log('\nALL 5/5 NECK & DUPATTA ISSUE MANAGEMENT TESTS PASSED!\n');
+// 6. Design-wise grouping & multi-color batch issue validation (COMMON + INDIVIDUAL)
+{
+  const eligibleRows = [
+    { program_id: 'p2005', program_code: '2005', party_name: 'Zeel', program_color_id: 'cRed', color_no: '1', color_name: 'Red', fabric_type: 'Roman', available_meters: 50, roll_count: 1 },
+    { program_id: 'p2005', program_code: '2005', party_name: 'Zeel', program_color_id: 'cBlue', color_no: '2', color_name: 'Blue', fabric_type: 'Roman', available_meters: 80, roll_count: 2 },
+    { program_id: 'p2005', program_code: '2005', party_name: 'Zeel', program_color_id: 'cGreen', color_no: '3', color_name: 'Green', fabric_type: 'Roman', available_meters: 15, roll_count: 1 },
+    { program_id: 'p2006', program_code: '2006', party_name: 'Dev', program_color_id: 'cPink', color_no: '1', color_name: 'Pink', fabric_type: 'Coral', available_meters: 40, roll_count: 1 },
+  ];
+  const programColors = [
+    { id: 'cRed', program_id: 'p2005', color_no: '1', color_name: 'Red' },
+    { id: 'cBlue', program_id: 'p2005', color_no: '2', color_name: 'Blue' },
+    { id: 'cGreen', program_id: 'p2005', color_no: '3', color_name: 'Green' },
+    { id: 'cYellow', program_id: 'p2005', color_no: '4', color_name: 'Yellow' }, // Unavailable
+    { id: 'cPink', program_id: 'p2006', color_no: '1', color_name: 'Pink' },
+    { id: 'cEmpty', program_id: 'p2007', color_no: '1', color_name: 'White' }, // Design has NO stock
+  ];
+  const issues = [
+    { program_id: 'p2005', program_color_id: 'cRed', material_type: 'NECK', meter_qty: 12 },
+    { program_id: 'p2005', program_color_id: 'cRed', material_type: 'DUPATTA', meter_qty: 8 },
+  ];
+
+  const grouped = groupEligibleStockByDesign(eligibleRows, programColors, issues);
+  assert.equal(grouped.length, 2, 'Only Designs with issueable stock appear');
+  const d2005 = grouped[0];
+  assert.equal(d2005.program_code, '2005');
+  assert.equal(d2005.available_color_count, 3);
+  assert.equal(d2005.unavailable_color_count, 1);
+  assert.equal(d2005.total_available_meters, 145);
+  assert.equal(d2005.total_neck_issued_meters, 12);
+  assert.equal(d2005.total_dupatta_issued_meters, 8);
+  assert.equal(d2005.colors.find((c) => c.program_color_id === 'cYellow').available, false);
+
+  // COMMON mode: Red (50m) + Blue (80m) with 20m -> Red 20m, Blue 20m, total 40m
+  const commonOk = validateBatchIssueSelection({
+    design: d2005,
+    selectedColorIds: ['cRed', 'cBlue'],
+    quantityMode: 'COMMON',
+    commonMeterQty: '20',
+    materialType: 'NECK',
+    destination: 'KHATLI',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(commonOk.valid, true);
+  assert.equal(commonOk.items.length, 2);
+  assert.equal(commonOk.totalMeters, 40);
+  assert.deepEqual(commonOk.items.map((i) => i.payload.meterQty), [20, 20]);
+
+  // COMMON mode over-stock check: Red (50m) + Green (15m) with 20m -> Green rejected
+  const commonFail = validateBatchIssueSelection({
+    design: d2005,
+    selectedColorIds: ['cRed', 'cGreen'],
+    quantityMode: 'COMMON',
+    commonMeterQty: '20',
+    materialType: 'NECK',
+    destination: 'EMBROIDERY',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(commonFail.valid, false);
+  assert.ok(commonFail.colorErrors.cGreen, 'Green must fail because 20 > 15');
+  assert.equal(commonFail.colorErrors.cRed, undefined);
+
+  // INDIVIDUAL mode: custom quantities per Color
+  const indivOk = validateBatchIssueSelection({
+    design: d2005,
+    selectedColorIds: ['cRed', 'cGreen'],
+    quantityMode: 'INDIVIDUAL',
+    individualMeters: { cRed: '30', cGreen: '10.5' },
+    materialType: 'DUPATTA',
+    destination: 'KHATLI', // coerced cleanly to EMBROIDERY for Dupatta
+    issueDate: '2026-12-30',
+  });
+  assert.equal(indivOk.valid, true);
+  assert.equal(indivOk.totalMeters, 40.5);
+  assert.equal(indivOk.items[0].payload.destination, 'EMBROIDERY');
+
+  // Unavailable Color cannot be selected
+  const unavailFail = validateBatchIssueSelection({
+    design: d2005,
+    selectedColorIds: ['cYellow'],
+    quantityMode: 'COMMON',
+    commonMeterQty: '5',
+    materialType: 'NECK',
+    destination: 'EMBROIDERY',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(unavailFail.valid, false);
+  assert.ok(unavailFail.colorErrors.cYellow);
+  console.log('PASS 6: Design-wise grouping, COMMON & INDIVIDUAL multi-color issue validation verified');
+}
+
+console.log('\nALL 6/6 NECK & DUPATTA ISSUE MANAGEMENT TESTS PASSED!\n');

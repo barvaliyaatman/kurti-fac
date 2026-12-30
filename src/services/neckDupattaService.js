@@ -588,6 +588,230 @@ export function getUnselectedMainFabricColors(godownRows = [], programColors = [
 }
 
 /**
+ * Groups eligible direct Main Fabric stock strictly by Design (`program_id`).
+ * - Returns ONLY Designs that have at least one issueable Color (`available_meters > 0`).
+ * - Inside each Design, lists every Color of that Design, clearly marking which are
+ *   available for issue (`available: true`) and which are unavailable (`available: false`).
+ * - Tracks separate already-issued Neck and Dupatta meters per Color from real issue rows.
+ * - Never merges stock across Designs or Colors.
+ */
+export function groupEligibleStockByDesign(eligibleRows = [], programColors = [], issues = []) {
+  const issuedByColor = new Map();
+  for (const iss of issues || []) {
+    if (!iss?.program_id || !iss?.program_color_id) continue;
+    const key = `${iss.program_id}::${iss.program_color_id}`;
+    const cur = issuedByColor.get(key) || { neck: 0, dupatta: 0 };
+    const qty = Number(iss.meter_qty ?? 0);
+    if (iss.material_type === 'DUPATTA') {
+      cur.dupatta = Number((cur.dupatta + qty).toFixed(3));
+    } else if (iss.material_type === 'NECK') {
+      cur.neck = Number((cur.neck + qty).toFixed(3));
+    }
+    issuedByColor.set(key, cur);
+  }
+
+  const eligibleByDesign = new Map();
+  for (const r of eligibleRows || []) {
+    if (!r?.program_id || !r?.program_color_id) continue;
+    const avail = Number(r.available_meters ?? 0);
+    if (avail <= 0) continue;
+    if (!eligibleByDesign.has(r.program_id)) {
+      eligibleByDesign.set(r.program_id, {
+        program_id: r.program_id,
+        program_code: r.program_code || '',
+        party_name: r.party_name || '',
+        main_fabric_type: r.fabric_type || '',
+        eligibleMap: new Map(),
+      });
+    }
+    eligibleByDesign.get(r.program_id).eligibleMap.set(r.program_color_id, {
+      program_id: r.program_id,
+      program_code: r.program_code || '',
+      party_name: r.party_name || '',
+      program_color_id: r.program_color_id,
+      color_no: r.color_no ?? null,
+      color_name: r.color_name || '',
+      fabric_type: r.fabric_type || '',
+      available_meters: Number(avail.toFixed(3)),
+      roll_count: Number(r.roll_count ?? 0),
+    });
+  }
+
+  const colorsByDesign = new Map();
+  for (const pc of programColors || []) {
+    if (!pc?.program_id || !pc?.id) continue;
+    if (!colorsByDesign.has(pc.program_id)) colorsByDesign.set(pc.program_id, []);
+    colorsByDesign.get(pc.program_id).push(pc);
+  }
+
+  const designs = [];
+  for (const [programId, meta] of eligibleByDesign.entries()) {
+    const colorMap = new Map();
+    for (const [colorId, elig] of meta.eligibleMap.entries()) {
+      const issued = issuedByColor.get(`${programId}::${colorId}`) || { neck: 0, dupatta: 0 };
+      colorMap.set(colorId, {
+        ...elig,
+        available: true,
+        neck_issued_meters: issued.neck,
+        dupatta_issued_meters: issued.dupatta,
+      });
+    }
+
+    for (const pc of colorsByDesign.get(programId) || []) {
+      if (colorMap.has(pc.id)) continue;
+      const issued = issuedByColor.get(`${programId}::${pc.id}`) || { neck: 0, dupatta: 0 };
+      colorMap.set(pc.id, {
+        program_id: programId,
+        program_code: meta.program_code,
+        party_name: meta.party_name,
+        program_color_id: pc.id,
+        color_no: pc.color_no ?? null,
+        color_name: pc.color_name || '',
+        fabric_type: meta.main_fabric_type,
+        available_meters: 0,
+        roll_count: 0,
+        available: false,
+        neck_issued_meters: issued.neck,
+        dupatta_issued_meters: issued.dupatta,
+      });
+    }
+
+    const colors = [...colorMap.values()].sort((a, b) => {
+      if (a.available !== b.available) return a.available ? -1 : 1;
+      return (a.color_name || '').localeCompare(b.color_name || '');
+    });
+
+    const availableColors = colors.filter((c) => c.available);
+    const totalAvailableMeters = Number(
+      availableColors.reduce((sum, c) => sum + c.available_meters, 0).toFixed(3)
+    );
+    const totalNeckIssuedMeters = Number(
+      colors.reduce((sum, c) => sum + c.neck_issued_meters, 0).toFixed(3)
+    );
+    const totalDupattaIssuedMeters = Number(
+      colors.reduce((sum, c) => sum + c.dupatta_issued_meters, 0).toFixed(3)
+    );
+
+    designs.push({
+      program_id: programId,
+      program_code: meta.program_code,
+      party_name: meta.party_name,
+      main_fabric_type: meta.main_fabric_type,
+      colors,
+      available_color_count: availableColors.length,
+      unavailable_color_count: colors.length - availableColors.length,
+      total_color_count: colors.length,
+      total_available_meters: totalAvailableMeters,
+      total_neck_issued_meters: totalNeckIssuedMeters,
+      total_dupatta_issued_meters: totalDupattaIssuedMeters,
+    });
+  }
+
+  return designs.sort((a, b) =>
+    (a.program_code || '').localeCompare(b.program_code || '', undefined, { numeric: true })
+  );
+}
+
+/**
+ * Validates issuing Neck or Dupatta across one or multiple selected Colors of a single Design.
+ * Supports:
+ *  - `quantityMode === 'COMMON'`: one meter quantity applied separately to every selected Color.
+ *  - `quantityMode === 'INDIVIDUAL'`: custom meter quantity per selected Color.
+ * Enforces every selected Color's own available balance (never pools stock across Colors).
+ */
+export function validateBatchIssueSelection({
+  design = null,
+  selectedColorIds = [],
+  quantityMode = 'COMMON',
+  commonMeterQty = '',
+  individualMeters = {},
+  materialType = 'NECK',
+  destination = 'EMBROIDERY',
+  issueDate = '',
+  remarks = '',
+} = {}) {
+  const colorErrors = {};
+  const formErrors = {};
+
+  if (!design?.program_id) {
+    formErrors.design = 'Expand a Design and select at least one Color.';
+    return { valid: false, formErrors, colorErrors, items: [], totalMeters: 0 };
+  }
+
+  const normalizedMaterial = typeof materialType === 'string' ? materialType.trim().toUpperCase() : '';
+  const effectiveDest = normalizedMaterial === 'DUPATTA'
+    ? 'EMBROIDERY'
+    : (typeof destination === 'string' ? destination.trim().toUpperCase() : '');
+
+  if (!MATERIAL_TYPES.includes(normalizedMaterial)) {
+    formErrors.materialType = 'Select Neck or Dupatta.';
+  }
+  if (!ISSUE_DESTINATIONS.includes(effectiveDest)) {
+    formErrors.destination = 'Select Embroidery or Khatli.';
+  } else if (normalizedMaterial === 'DUPATTA' && effectiveDest !== 'EMBROIDERY') {
+    formErrors.destination = 'Dupatta can only be issued to Embroidery.';
+  }
+  if (!issueDate || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate.trim())) {
+    formErrors.issueDate = 'Enter a valid issue date.';
+  }
+
+  const ids = [...new Set((selectedColorIds || []).filter(Boolean))];
+  if (ids.length === 0) {
+    formErrors.selection = 'Select at least one available Color.';
+    return { valid: false, formErrors, colorErrors, items: [], totalMeters: 0 };
+  }
+
+  const items = [];
+  let totalMeters = 0;
+
+  for (const colorId of ids) {
+    const color = (design.colors || []).find((c) => c.program_color_id === colorId);
+    if (!color || !color.available || Number(color.available_meters) <= 0) {
+      colorErrors[colorId] = 'No available stock for this Color.';
+      continue;
+    }
+
+    const rawVal = quantityMode === 'INDIVIDUAL' ? individualMeters?.[colorId] : commonMeterQty;
+    const validation = validateNeckDupattaIssueInput(
+      {
+        programId: design.program_id,
+        programColorId: color.program_color_id,
+        fabricType: color.fabric_type || design.main_fabric_type,
+        materialType: normalizedMaterial,
+        destination: effectiveDest,
+        issueDate: issueDate.trim(),
+        meterQty: rawVal,
+        remarks,
+      },
+      { availableMeters: color.available_meters }
+    );
+
+    if (!validation.valid) {
+      colorErrors[colorId] = validation.errors.meterQty || Object.values(validation.errors)[0];
+      continue;
+    }
+
+    items.push({
+      color,
+      payload: validation.sanitized,
+    });
+    totalMeters = Number((totalMeters + validation.sanitized.meterQty).toFixed(3));
+  }
+
+  if (quantityMode === 'COMMON') {
+    const parsedCommon = commonMeterQty === '' || commonMeterQty === null || commonMeterQty === undefined
+      ? NaN
+      : Number(commonMeterQty);
+    if (!Number.isFinite(parsedCommon) || parsedCommon <= 0) {
+      formErrors.commonMeterQty = 'Enter meter quantity greater than 0.';
+    }
+  }
+
+  const valid = Object.keys(formErrors).length === 0 && Object.keys(colorErrors).length === 0 && items.length === ids.length;
+  return { valid, formErrors, colorErrors, items, totalMeters };
+}
+
+/**
  * Supabase-backed Neck & Dupatta Issue service (zero SQLite, canonical stock ledger RPCs).
  */
 export function createNeckDupattaService({ client = null, env = null } = {}) {
