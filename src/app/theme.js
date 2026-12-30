@@ -278,12 +278,24 @@ export const theme = createTheme({
           boxShadow: '0 20px 44px rgba(15, 23, 42, 0.16)',
           margin: 14,
           width: 'calc(100% - 28px)',
+          maxHeight: 'calc(100dvh - 28px)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          '& > form': {
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            maxHeight: '100%',
+            flex: '1 1 auto',
+          },
         },
       },
     },
     MuiDialogTitle: {
       styleOverrides: {
         root: {
+          flexShrink: 0,
           fontSize: '1rem',
           fontWeight: 700,
           letterSpacing: '-0.015em',
@@ -296,6 +308,11 @@ export const theme = createTheme({
     MuiDialogContent: {
       styleOverrides: {
         root: {
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          WebkitOverflowScrolling: 'touch',
           padding: '16px 18px',
         },
       },
@@ -303,6 +320,7 @@ export const theme = createTheme({
     MuiDialogActions: {
       styleOverrides: {
         root: {
+          flexShrink: 0,
           padding: '12px 18px 16px',
           borderTop: '1px solid #eceef2',
           gap: 8,

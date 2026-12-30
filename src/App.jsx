@@ -251,7 +251,7 @@ export default function App({ user, profile, role, onSignOut }) {
   return (
     <Box
       sx={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         backgroundColor: 'background.default',
         display: 'flex',
         flexDirection: 'column',
@@ -407,9 +407,9 @@ export default function App({ user, profile, role, onSignOut }) {
             '& .MuiDrawer-paper': {
               width: SIDEBAR_WIDTH,
               boxSizing: 'border-box',
-              top: 54,
-              height: 'calc(100vh - 54px)',
-              borderRight: '1px solid #e2e8f0',
+              top: 56,
+              height: 'calc(100dvh - 56px)',
+              borderRight: '1px solid #e6e8ec',
               backgroundColor: '#ffffff',
               display: 'flex',
               flexDirection: 'column',
@@ -582,7 +582,7 @@ export default function App({ user, profile, role, onSignOut }) {
             minWidth: 0,
             px: { xs: 1.25, sm: 2.25, md: 2.75 },
             py: { xs: 1.25, sm: 2.25 },
-            pb: { xs: 'calc(80px + env(safe-area-inset-bottom, 0px))', md: 4 },
+            pb: { xs: 'calc(96px + env(safe-area-inset-bottom, 0px))', md: 5 },
           }}
         >
           {(currentView === 'dashboard' ||

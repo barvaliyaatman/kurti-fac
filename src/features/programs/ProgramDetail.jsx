@@ -429,8 +429,8 @@ export default function ProgramDetail({
       sx={{
         maxWidth: 1120,
         mx: 'auto',
-        pb: { xs: 18, md: 8 },
-        overflowX: 'hidden',
+        pb: { xs: 4, md: 6 },
+        overflowX: 'clip',
       }}
     >
       {/* Top Navigation & Actions Bar */}

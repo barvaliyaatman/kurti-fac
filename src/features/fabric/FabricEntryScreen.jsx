@@ -995,7 +995,7 @@ export default function FabricEntryScreen({
         <Box
           sx={{
             position: { xs: 'sticky', md: 'static' },
-            bottom: { xs: 'calc(58px + env(safe-area-inset-bottom, 0px))', md: 'auto' },
+            bottom: { xs: 'calc(62px + env(safe-area-inset-bottom, 0px))', md: 'auto' },
             zIndex: 10,
             mx: { xs: -1.25, md: 0 },
             px: { xs: 1.25, md: 0 },

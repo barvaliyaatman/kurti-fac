@@ -168,14 +168,14 @@ export default function LoginScreen({
   return (
     <Box
       sx={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         backgroundColor: '#f5f6f8',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         px: { xs: 2.5, sm: 4 },
-        py: { xs: 4, sm: 6 },
+        py: { xs: 3, sm: 6 },
       }}
     >
       <Stack spacing={2.5} sx={{ width: '100%', maxWidth: 400, alignItems: 'center' }}>

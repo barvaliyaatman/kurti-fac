@@ -33,8 +33,8 @@ function AccessStateCard({
   return (
     <Box
       sx={{
-        minHeight: '100vh',
-        background: 'linear-gradient(145deg, #eff6ff 0%, #f4f6fa 45%, #f5f3ff 100%)',
+        minHeight: '100dvh',
+        backgroundColor: '#f5f6f8',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -315,7 +315,7 @@ export default function AuthGate({
         role="status"
         aria-live="polite"
         sx={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           backgroundColor: 'background.default',
           display: 'flex',
           alignItems: 'center',

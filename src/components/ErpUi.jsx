@@ -156,7 +156,7 @@ export function GroupedSheet({ children, sx = {} }) {
         backgroundColor: '#ffffff',
         border: '1px solid #e6e8ec',
         borderRadius: '14px',
-        overflow: 'hidden',
+        overflow: 'clip',
         boxShadow: '0 1px 2px rgba(15, 23, 42, 0.028)',
         ...sx,
       }}
@@ -486,7 +486,7 @@ export function SectionCard({
   return (
     <Card
       sx={{
-        overflow: 'hidden',
+        overflow: 'clip',
         borderLeft: accentBar ? `3px solid ${accentBar}` : undefined,
         ...sx,
       }}
