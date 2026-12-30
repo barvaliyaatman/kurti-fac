@@ -1,21 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   Card,
   CardContent,
-  Checkbox,
   Chip,
-  Collapse,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  Grid,
   InputAdornment,
-  MenuItem,
   Stack,
   Tab,
   Table,
@@ -26,23 +17,16 @@ import {
   TableRow,
   Tabs,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
-import CheckBoxOutlinedIcon from '@mui/icons-material/CheckBoxOutlined';
-import ExpandLessOutlinedIcon from '@mui/icons-material/ExpandLessOutlined';
-import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
-import StarOutlinedIcon from '@mui/icons-material/StarOutlined';
 import {
   CompactPagination,
   ERP_TONES,
   EmptyState,
-  GroupedSheet,
   ListRow,
   LoadingState,
   NextStepBanner,
@@ -53,27 +37,21 @@ import {
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultColorService from '../../services/colorService.js';
-import { generateIdempotencyKey } from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
 import defaultNeckDupattaService, {
   buildDirectMainFabricIssueRows,
   buildPendingIssueRows,
-  getAllowedDestinations,
   getReturnStatusLabel,
   getUnselectedMainFabricColors,
   groupEligibleStockByDesign,
-  validateBatchIssueSelection,
 } from '../../services/neckDupattaService.js';
 import defaultProgramService from '../../services/programService.js';
 import defaultWorkflowCutoffService, {
   filterAfterResetCutoff,
 } from '../../services/workflowCutoffService.js';
+import DesignIssueDialog from './DesignIssueDialog.jsx';
 
 export { buildPendingIssueRows };
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function formatColorText(row) {
   return `${row?.color_no ? `#${row.color_no} ` : ''}${row?.color_name || '—'}`;
@@ -84,14 +62,12 @@ function formatMeters(val) {
 }
 
 /**
- * Issue Material Page — Design-Wise Grouped Multi-Color Issue Selection.
- *  - Groups Ready Neck & Dupatta Stock strictly by Design Number.
- *  - Expanding a Design reveals every Color of that Design with clear
- *    Available / Unavailable status and separate already-issued Neck & Dupatta totals.
- *  - Supports single or multiple Color selection (with Select All Available),
- *    same meter quantity applied separately to every selected Color OR custom meters per Color.
- *  - Shows a mandatory Review & Confirm dialog before submitting individual RPC calls
- *    per Color (zero DB/RPC changes; per-Color idempotency keys).
+ * Issue Material Page — Clean Design-wise list opening a responsive Modal Dialog.
+ *  - NO inline expandable Design accordion.
+ *  - Tapping any Design opens `DesignIssueDialog` (nearly full-screen on mobile,
+ *    centered modal on desktop) with Neck only / Dupatta only / Neck + Dupatta modes,
+ *    multi-Color selection, common or individual meters, and Review before submit.
+ *  - Preserves exact "Given / Issue History" tab and existing RPCs/business rules.
  */
 export default function IssueMaterialPage({
   role,
@@ -125,33 +101,10 @@ export default function IssueMaterialPage({
   const PAGE_SIZE = 15;
   const [settingMainKey, setSettingMainKey] = useState('');
 
-  // Design-wise expansion & multi-color selection state (strictly one Design at a time)
-  const [expandedProgramId, setExpandedProgramId] = useState('');
-  const [selectedColorIds, setSelectedColorIds] = useState([]);
-  const [quantityMode, setQuantityMode] = useState('COMMON'); // 'COMMON' | 'INDIVIDUAL'
-  const [commonMeterQty, setCommonMeterQty] = useState('');
-  const [individualMeters, setIndividualMeters] = useState({});
-  const [materialType, setMaterialType] = useState('NECK'); // 'NECK' | 'DUPATTA'
-  const [destination, setDestination] = useState('EMBROIDERY');
-  const [issueDate, setIssueDate] = useState(todayIso);
-  const [remarks, setRemarks] = useState('');
-
-  const [formErrors, setFormErrors] = useState({});
-  const [colorErrors, setColorErrors] = useState({});
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmError, setConfirmError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  // Per-color idempotency keys kept stable for retries until a Color succeeds
-  const idempotencyKeysRef = useRef(new Map());
-
-  const getKeyForColor = (designId, colorId, component, dest) => {
-    const mapKey = `${designId}::${colorId}::${component}::${dest}`;
-    if (!idempotencyKeysRef.current.has(mapKey)) {
-      idempotencyKeysRef.current.set(mapKey, generateIdempotencyKey());
-    }
-    return { mapKey, key: idempotencyKeysRef.current.get(mapKey) };
-  };
+  // Modal dialog target
+  const [dialogProgramId, setDialogProgramId] = useState('');
+  const [dialogPreColorId, setDialogPreColorId] = useState('');
+  const [dialogPreMode, setDialogPreMode] = useState('NECK');
 
   const loadData = useCallback(async () => {
     if (!canView) return;
@@ -186,13 +139,11 @@ export default function IssueMaterialPage({
     loadData();
   }, [loadData, refreshKey]);
 
-  // ONE row per eligible (Design + Color + Design's Main Fabric) with positive Godown stock
   const eligibleRows = useMemo(
     () => buildDirectMainFabricIssueRows(godownRows, programColors, programs),
     [godownRows, programColors, programs]
   );
 
-  // Designs awaiting a Design-wide Main Fabric selection
   const unselectedMainColors = useMemo(
     () => getUnselectedMainFabricColors(godownRows, programColors, programs),
     [godownRows, programColors, programs]
@@ -203,57 +154,24 @@ export default function IssueMaterialPage({
     [issues, cutoffIso]
   );
 
-  // Strictly Design-wise grouped ready stock (only Designs with ≥1 issueable Color)
   const groupedDesigns = useMemo(
     () => groupEligibleStockByDesign(eligibleRows, programColors, activeIssues),
     [eligibleRows, programColors, activeIssues]
   );
 
-  // Preselect from Godown / Design Detail shortcuts
+  // Open dialog cleanly when navigated from Godown / Design Detail shortcuts
   useEffect(() => {
     if (!preselected?.programId) return;
     setTab('PENDING');
-    setExpandedProgramId(preselected.programId);
-    if (preselected.programColorId) {
-      setSelectedColorIds([preselected.programColorId]);
-    } else {
-      setSelectedColorIds([]);
-    }
-    if (preselected.component === 'DUPATTA' || preselected.component === 'NECK') {
-      setMaterialType(preselected.component);
-      if (preselected.component === 'DUPATTA') setDestination('EMBROIDERY');
-    }
-    setFormErrors({});
-    setColorErrors({});
+    setDialogProgramId(preselected.programId);
+    setDialogPreColorId(preselected.programColorId || '');
+    setDialogPreMode(preselected.component === 'DUPATTA' ? 'DUPATTA' : 'NECK');
   }, [preselected]);
 
-  const activeDesign = useMemo(
-    () => groupedDesigns.find((d) => d.program_id === expandedProgramId) || null,
-    [groupedDesigns, expandedProgramId]
+  const activeDialogDesign = useMemo(
+    () => (dialogProgramId ? groupedDesigns.find((d) => d.program_id === dialogProgramId) || null : null),
+    [groupedDesigns, dialogProgramId]
   );
-
-  const allowedDestinations = useMemo(
-    () => getAllowedDestinations(materialType),
-    [materialType]
-  );
-
-  // Live validation & summary preview for sticky bar and confirmation modal
-  const liveValidation = useMemo(() => {
-    if (!activeDesign || selectedColorIds.length === 0) {
-      return { valid: false, formErrors: {}, colorErrors: {}, items: [], totalMeters: 0 };
-    }
-    return validateBatchIssueSelection({
-      design: activeDesign,
-      selectedColorIds,
-      quantityMode,
-      commonMeterQty,
-      individualMeters,
-      materialType,
-      destination,
-      issueDate,
-      remarks,
-    });
-  }, [activeDesign, selectedColorIds, quantityMode, commonMeterQty, individualMeters, materialType, destination, issueDate, remarks]);
 
   const filteredDesigns = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -309,160 +227,22 @@ export default function IssueMaterialPage({
     );
   }
 
-  const clearErrors = () => {
-    setFormErrors({});
-    setColorErrors({});
-    setConfirmError('');
-    setBatchWarning('');
+  const handleOpenDesign = (design) => {
+    setDialogPreColorId('');
+    setDialogPreMode('NECK');
+    setDialogProgramId(design.program_id);
   };
 
-  const handleToggleDesign = (programId) => {
-    if (expandedProgramId === programId) {
-      setExpandedProgramId('');
-      setSelectedColorIds([]);
-      setCommonMeterQty('');
-      setIndividualMeters({});
-      clearErrors();
-      return;
-    }
-    // Switching Designs strictly clears previous Color selection so stock is never mixed
-    setExpandedProgramId(programId);
-    setSelectedColorIds([]);
-    setCommonMeterQty('');
-    setIndividualMeters({});
-    setDestination('EMBROIDERY');
-    clearErrors();
+  const handleCloseDialog = () => {
+    setDialogProgramId('');
+    setDialogPreColorId('');
   };
 
-  const handleToggleColor = (color) => {
-    if (!isAdmin || !color.available) return;
-    setSelectedColorIds((prev) =>
-      prev.includes(color.program_color_id)
-        ? prev.filter((id) => id !== color.program_color_id)
-        : [...prev, color.program_color_id]
-    );
-    clearErrors();
-  };
-
-  const handleSelectAllAvailable = (design) => {
-    if (!isAdmin || !design) return;
-    const availIds = design.colors.filter((c) => c.available).map((c) => c.program_color_id);
-    const allSelected = availIds.length > 0 && availIds.every((id) => selectedColorIds.includes(id));
-    setSelectedColorIds(allSelected ? [] : availIds);
-    clearErrors();
-  };
-
-  const handleOpenReview = () => {
-    if (!isAdmin || !activeDesign) return;
-    setConfirmError('');
-    const result = validateBatchIssueSelection({
-      design: activeDesign,
-      selectedColorIds,
-      quantityMode,
-      commonMeterQty,
-      individualMeters,
-      materialType,
-      destination,
-      issueDate,
-      remarks,
-    });
-    if (!result.valid) {
-      setFormErrors(result.formErrors);
-      setColorErrors(result.colorErrors);
-      return;
-    }
-    setFormErrors({});
-    setColorErrors({});
-    setConfirmOpen(true);
-  };
-
-  const handleConfirmIssue = async () => {
-    if (!isAdmin || submitting || !activeDesign) return;
-    const result = validateBatchIssueSelection({
-      design: activeDesign,
-      selectedColorIds,
-      quantityMode,
-      commonMeterQty,
-      individualMeters,
-      materialType,
-      destination,
-      issueDate,
-      remarks,
-    });
-    if (!result.valid) {
-      setFormErrors(result.formErrors);
-      setColorErrors(result.colorErrors);
-      setConfirmOpen(false);
-      return;
-    }
-
-    setSubmitting(true);
-    setConfirmError('');
-    setSuccessMsg('');
-    setBatchWarning('');
-
-    const succeeded = [];
-    const failed = [];
-
-    try {
-      for (const item of result.items) {
-        const { mapKey, key } = getKeyForColor(
-          activeDesign.program_id,
-          item.color.program_color_id,
-          item.payload.materialType,
-          item.payload.destination
-        );
-        const res = await neckDupattaService.createIssue(item.payload, {
-          availableMeters: item.color.available_meters,
-          idempotencyKey: key,
-        });
-        if (res.success) {
-          succeeded.push({ color: item.color, qty: item.payload.meterQty, data: res.data });
-          idempotencyKeysRef.current.delete(mapKey);
-        } else {
-          failed.push({
-            color: item.color,
-            error: friendlyErrorMessage(res.error, 'Could not issue this Color.'),
-          });
-        }
-      }
-
-      const compLabel = materialType === 'DUPATTA' ? 'Dupatta' : 'Neck';
-      const destLabel = (materialType === 'DUPATTA' ? 'EMBROIDERY' : destination) === 'KHATLI' ? 'Khatli' : 'Embroidery';
-
-      if (succeeded.length > 0 && failed.length === 0) {
-        const totalIssued = succeeded.reduce((sum, s) => sum + s.qty, 0);
-        const breakdown = succeeded.map((s) => `${s.color.color_name} (${formatMeters(s.qty)})`).join(', ');
-        setSuccessMsg(
-          `Issued ${compLabel} from Design ${activeDesign.program_code} (${activeDesign.main_fabric_type}) to ${destLabel}: ${breakdown}. Total: ${formatMeters(totalIssued)}.`
-        );
-        setConfirmOpen(false);
-        setSelectedColorIds([]);
-        setCommonMeterQty('');
-        setIndividualMeters({});
-        setRemarks('');
-        await loadData();
-        onIssued?.(succeeded[succeeded.length - 1]?.data);
-      } else if (succeeded.length > 0 && failed.length > 0) {
-        const totalOk = succeeded.reduce((sum, s) => sum + s.qty, 0);
-        setSuccessMsg(
-          `Issued ${succeeded.length} ${succeeded.length === 1 ? 'Color' : 'Colors'} (${formatMeters(totalOk)}) for Design ${activeDesign.program_code}.`
-        );
-        setBatchWarning(
-          `Could not issue ${failed.length} ${failed.length === 1 ? 'Color' : 'Colors'}: ${failed.map((f) => `${f.color.color_name} (${f.error})`).join('; ')}. Keep them selected to retry.`
-        );
-        setSelectedColorIds(failed.map((f) => f.color.program_color_id));
-        setConfirmOpen(false);
-        await loadData();
-        onIssued?.();
-      } else {
-        setConfirmError(
-          failed.map((f) => `${f.color.color_name}: ${f.error}`).join(' · ') || 'Unable to issue material.'
-        );
-      }
-    } finally {
-      setSubmitting(false);
-    }
+  const handleDialogIssued = async ({ successMsg: okMsg, warningMsg: warnMsg, lastData }) => {
+    setSuccessMsg(okMsg || '');
+    setBatchWarning(warnMsg || '');
+    await loadData();
+    onIssued?.(lastData);
   };
 
   const handleSetMainFabric = async (entry, fabricType) => {
@@ -490,10 +270,7 @@ export default function IssueMaterialPage({
         setError(res.error || 'Unable to set Design Main Fabric.');
         return;
       }
-      setSuccessMsg(
-        `Design Main Fabric set to "${fabricType}" for all Colors of Design ${entry.program_code}.`
-      );
-      setExpandedProgramId(entry.program_id);
+      setSuccessMsg(`Design Main Fabric set to "${fabricType}" for all Colors of Design ${entry.program_code}.`);
       await loadData();
       onIssued?.();
     } finally {
@@ -501,15 +278,12 @@ export default function IssueMaterialPage({
     }
   };
 
-  const effectiveDestLabel = (materialType === 'DUPATTA' ? 'EMBROIDERY' : destination) === 'KHATLI' ? 'Khatli' : 'Embroidery';
-  const showStickyBar = isAdmin && tab === 'PENDING' && Boolean(activeDesign) && selectedColorIds.length > 0;
-
   return (
-    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: showStickyBar ? { xs: 10, md: 2 } : 0 }}>
+    <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
       <PageHeader
         icon={<OutboundOutlinedIcon fontSize="small" />}
         title="Issue Material"
-        subtitle="Expand a Design, pick one or multiple Colors, enter meters, and confirm."
+        subtitle="Tap any Design to select Colors and issue Neck, Dupatta, or both."
         tone="blue"
         actions={
           <Button
@@ -650,10 +424,10 @@ export default function IssueMaterialPage({
             </Alert>
           )}
 
-          {/* DESIGN-WISE GROUPED READY NECK & DUPATTA STOCK */}
+          {/* Clean Design-wise Ready Neck & Dupatta Stock list (tap row -> Modal Dialog) */}
           <SectionCard
             title={`Ready Neck & Dupatta Stock (${filteredDesigns.length} ${filteredDesigns.length === 1 ? 'Design' : 'Designs'})`}
-            subtitle="Tap a Design to expand its Colors, select one or more, and issue Neck or Dupatta."
+            subtitle="Tap any Design row to open the issue dialog."
             headerTone="white"
             contentSx={{ p: 0, '&:last-child': { pb: 0 } }}
           >
@@ -672,424 +446,54 @@ export default function IssueMaterialPage({
             ) : (
               <>
                 <Box>
-                  {pagedDesigns.map((design, dIdx) => {
-                    const isExpanded = expandedProgramId === design.program_id;
-                    const availColorIds = design.colors.filter((c) => c.available).map((c) => c.program_color_id);
-                    const allSelected = isExpanded && availColorIds.length > 0 && availColorIds.every((id) => selectedColorIds.includes(id));
-
+                  {pagedDesigns.map((design, idx) => {
+                    const hasIssued = design.total_neck_issued_meters > 0 || design.total_dupatta_issued_meters > 0;
                     return (
-                      <Box
+                      <ListRow
                         key={design.program_id}
-                        sx={{
-                          borderBottom: dIdx < pagedDesigns.length - 1 ? '1px solid #eceef2' : 'none',
-                        }}
-                      >
-                        {/* Compact Expandable Design Row */}
-                        <Box
-                          role="button"
-                          tabIndex={0}
-                          aria-expanded={isExpanded}
-                          onClick={() => handleToggleDesign(design.program_id)}
-                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleToggleDesign(design.program_id)}
-                          sx={{
-                            px: { xs: 1.4, sm: 1.75 },
-                            py: 1.25,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1.25,
-                            cursor: 'pointer',
-                            backgroundColor: isExpanded ? '#f8f9ff' : '#ffffff',
-                            transition: 'background-color 120ms ease',
-                            '&:hover': { backgroundColor: isExpanded ? '#f8f9ff' : '#f8f9fb' },
-                          }}
-                        >
+                        divider={idx < pagedDesigns.length - 1}
+                        onClick={() => handleOpenDesign(design)}
+                        leading={
                           <Box
                             sx={{
                               minWidth: 50,
                               height: 40,
                               px: 0.75,
                               borderRadius: '10px',
-                              backgroundColor: isExpanded ? '#e0e7ff' : ERP_TONES.green.bg,
-                              color: isExpanded ? ERP_TONES.blue.text : ERP_TONES.green.text,
+                              backgroundColor: ERP_TONES.green.bg,
+                              color: ERP_TONES.green.text,
                               fontWeight: 800,
                               fontSize: '0.78rem',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               fontVariantNumeric: 'tabular-nums',
-                              flexShrink: 0,
                             }}
                           >
                             {design.program_code}
                           </Box>
-
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>
-                              {design.party_name || `Design ${design.program_code}`}
+                        }
+                        title={design.party_name || `Design ${design.program_code}`}
+                        subtitle={`Main Fabric Type: ${design.main_fabric_type} · ${design.available_color_count}/${design.total_color_count} ${design.total_color_count === 1 ? 'color' : 'colors'} ready`}
+                        meta={
+                          hasIssued ? (
+                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', fontVariantNumeric: 'tabular-nums' }}>
+                              Issued: Neck {formatMeters(design.total_neck_issued_meters)} · Dupatta {formatMeters(design.total_dupatta_issued_meters)}
                             </Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3, mt: 0.15 }}>
-                              Main Fabric Type: <strong>{design.main_fabric_type}</strong>
-                              {' · '}
-                              {design.available_color_count}/{design.total_color_count} {design.total_color_count === 1 ? 'color' : 'colors'} ready
-                            </Typography>
-                            {(design.total_neck_issued_meters > 0 || design.total_dupatta_issued_meters > 0) && (
-                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.67rem', mt: 0.15, fontVariantNumeric: 'tabular-nums' }}>
-                                Already issued: Neck {formatMeters(design.total_neck_issued_meters)} · Dupatta {formatMeters(design.total_dupatta_issued_meters)}
-                              </Typography>
-                            )}
-                          </Box>
-
-                          <Stack spacing={0.2} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                          ) : null
+                        }
+                        trailing={
+                          <Stack spacing={0.15} sx={{ alignItems: 'flex-end' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                               {formatMeters(design.total_available_meters)}
                             </Typography>
                             <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.64rem' }}>
                               Available
                             </Typography>
                           </Stack>
-
-                          <Box sx={{ color: isExpanded ? ERP_TONES.blue.accent : '#64748b', display: 'flex', flexShrink: 0 }}>
-                            {isExpanded ? <ExpandLessOutlinedIcon /> : <ExpandMoreOutlinedIcon />}
-                          </Box>
-                        </Box>
-
-                        {/* Expanded Color Selection & Batch Issue Controls */}
-                        <Collapse in={isExpanded} timeout="auto" unmountOnExit>
-                          <Box
-                            sx={{
-                              px: { xs: 1.25, sm: 1.75 },
-                              pb: 1.75,
-                              pt: 1,
-                              backgroundColor: '#f8f9fb',
-                              borderTop: '1px solid #eceef2',
-                            }}
-                          >
-                            {/* Select All Available Header */}
-                            <Stack
-                              direction="row"
-                              sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1, flexWrap: 'wrap', gap: 0.75 }}
-                            >
-                              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                                <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '0.68rem' }}>
-                                  Colors ({design.colors.length})
-                                </Typography>
-                                {isAdmin && selectedColorIds.length > 0 && (
-                                  <StatusPill label={`${selectedColorIds.length} selected`} tone="blue" />
-                                )}
-                              </Stack>
-
-                              {isAdmin && availColorIds.length > 0 && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  color="primary"
-                                  startIcon={<CheckBoxOutlinedIcon sx={{ fontSize: 15 }} />}
-                                  onClick={() => handleSelectAllAvailable(design)}
-                                  sx={{ minHeight: 30, backgroundColor: '#ffffff' }}
-                                >
-                                  {allSelected ? 'Clear Selection' : `Select All Available (${availColorIds.length})`}
-                                </Button>
-                              )}
-                            </Stack>
-
-                            {/* Color Checklist inside GroupedSheet */}
-                            <GroupedSheet>
-                              {design.colors.map((c, cIdx) => {
-                                const isChecked = selectedColorIds.includes(c.program_color_id);
-                                const rowError = colorErrors[c.program_color_id] || liveValidation.colorErrors[c.program_color_id] || '';
-                                const indivVal = individualMeters[c.program_color_id] ?? '';
-
-                                return (
-                                  <Box
-                                    key={c.program_color_id}
-                                    sx={{
-                                      borderBottom: cIdx < design.colors.length - 1 ? '1px solid #eceef2' : 'none',
-                                      backgroundColor: isChecked ? '#eef2ff' : c.available ? '#ffffff' : '#fafbfc',
-                                      opacity: c.available ? 1 : 0.65,
-                                    }}
-                                  >
-                                    <Box
-                                      onClick={() => isAdmin && c.available && handleToggleColor(c)}
-                                      sx={{
-                                        px: { xs: 1, sm: 1.5 },
-                                        py: 1,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 0.75,
-                                        cursor: isAdmin && c.available ? 'pointer' : 'default',
-                                      }}
-                                    >
-                                      {isAdmin && (
-                                        <Checkbox
-                                          size="medium"
-                                          checked={isChecked}
-                                          disabled={!c.available}
-                                          onChange={(e) => {
-                                            e.stopPropagation();
-                                            handleToggleColor(c);
-                                          }}
-                                          onClick={(e) => e.stopPropagation()}
-                                          slotProps={{
-                                            input: { 'aria-label': `Select ${formatColorText(c)}` },
-                                          }}
-                                          sx={{ p: 0.6 }}
-                                        />
-                                      )}
-
-                                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                                        <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.25 }}>
-                                          <Typography variant="body2" sx={{ fontWeight: 700, color: c.available ? '#0f172a' : '#64748b' }}>
-                                            {formatColorText(c)}
-                                          </Typography>
-                                          <StatusPill
-                                            label={c.available ? 'Available' : 'Unavailable'}
-                                            tone={c.available ? 'green' : 'neutral'}
-                                            variant={c.available ? 'soft' : 'outlined'}
-                                          />
-                                        </Stack>
-                                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.2, fontVariantNumeric: 'tabular-nums', fontSize: '0.69rem' }}>
-                                          Neck issued: {formatMeters(c.neck_issued_meters)} · Dupatta issued: {formatMeters(c.dupatta_issued_meters)}
-                                        </Typography>
-                                      </Box>
-
-                                      <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                                        <Typography
-                                          variant="body2"
-                                          sx={{
-                                            fontWeight: 800,
-                                            color: c.available ? ERP_TONES.green.value : '#94a3b8',
-                                            fontVariantNumeric: 'tabular-nums',
-                                          }}
-                                        >
-                                          {formatMeters(c.available_meters)}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.64rem' }}>
-                                          {c.available ? 'In Godown' : 'No Stock'}
-                                        </Typography>
-                                      </Box>
-                                    </Box>
-
-                                    {/* Per-color individual meter input (shown only when selected in INDIVIDUAL mode) */}
-                                    {isAdmin && isChecked && quantityMode === 'INDIVIDUAL' && (
-                                      <Box
-                                        sx={{ px: { xs: 1.5, sm: 2 }, pb: 1.15, pt: 0.25 }}
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <TextField
-                                          label={`Meters for ${c.color_name}`}
-                                          type="number"
-                                          size="small"
-                                          fullWidth
-                                          placeholder={`Max ${c.available_meters.toFixed(2)} m`}
-                                          value={indivVal}
-                                          onChange={(e) => {
-                                            setIndividualMeters((prev) => ({
-                                              ...prev,
-                                              [c.program_color_id]: e.target.value,
-                                            }));
-                                            setColorErrors((prev) => ({ ...prev, [c.program_color_id]: '' }));
-                                          }}
-                                          error={Boolean(rowError)}
-                                          helperText={rowError || `Available: ${formatMeters(c.available_meters)}`}
-                                          slotProps={{ htmlInput: { min: 0.001, step: 'any', inputMode: 'decimal' } }}
-                                        />
-                                      </Box>
-                                    )}
-
-                                    {/* Inline stock warning in COMMON mode when this Color lacks enough meters */}
-                                    {isAdmin && isChecked && quantityMode === 'COMMON' && rowError && commonMeterQty !== '' && (
-                                      <Box sx={{ px: { xs: 1.5, sm: 2 }, pb: 0.85 }}>
-                                        <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
-                                          {rowError}
-                                        </Typography>
-                                      </Box>
-                                    )}
-                                  </Box>
-                                );
-                              })}
-                            </GroupedSheet>
-
-                            {/* Batch Issue Configuration Panel (shown cleanly when ≥1 Color is selected) */}
-                            {isAdmin && selectedColorIds.length > 0 && (
-                              <Box
-                                sx={{
-                                  mt: 1.5,
-                                  p: { xs: 1.35, sm: 1.75 },
-                                  borderRadius: '14px',
-                                  backgroundColor: '#ffffff',
-                                  border: '1px solid #c7d2fe',
-                                }}
-                              >
-                                <Stack
-                                  direction={{ xs: 'column', sm: 'row' }}
-                                  spacing={1}
-                                  sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 1.25 }}
-                                >
-                                  <Box>
-                                    <Typography variant="body2" sx={{ fontWeight: 700, color: '#1e3a8a' }}>
-                                      Issue Details — {selectedColorIds.length} {selectedColorIds.length === 1 ? 'Color' : 'Colors'} Selected
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                      Each Color is recorded separately against its own available balance.
-                                    </Typography>
-                                  </Box>
-
-                                  {selectedColorIds.length > 1 && (
-                                    <ToggleButtonGroup
-                                      exclusive
-                                      size="small"
-                                      value={quantityMode}
-                                      onChange={(_e, next) => {
-                                        if (!next) return;
-                                        setQuantityMode(next);
-                                        clearErrors();
-                                      }}
-                                      aria-label="Quantity entry mode"
-                                    >
-                                      <ToggleButton value="COMMON" sx={{ px: 1.25, py: 0.4, textTransform: 'none', fontSize: '0.73rem', fontWeight: 600 }}>
-                                        Same meters
-                                      </ToggleButton>
-                                      <ToggleButton value="INDIVIDUAL" sx={{ px: 1.25, py: 0.4, textTransform: 'none', fontSize: '0.73rem', fontWeight: 600 }}>
-                                        Per color
-                                      </ToggleButton>
-                                    </ToggleButtonGroup>
-                                  )}
-                                </Stack>
-
-                                {(formErrors.selection || formErrors.design) && (
-                                  <Alert severity="error" sx={{ mb: 1.25 }}>
-                                    {formErrors.selection || formErrors.design}
-                                  </Alert>
-                                )}
-
-                                <Grid container spacing={1.25}>
-                                  <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField
-                                      id="batch-issue-component"
-                                      label="Component"
-                                      select
-                                      fullWidth
-                                      size="small"
-                                      value={materialType}
-                                      onChange={(e) => {
-                                        const next = e.target.value;
-                                        setMaterialType(next);
-                                        if (next === 'DUPATTA') setDestination('EMBROIDERY');
-                                        clearErrors();
-                                      }}
-                                    >
-                                      <MenuItem value="NECK">Neck</MenuItem>
-                                      <MenuItem value="DUPATTA">Dupatta</MenuItem>
-                                    </TextField>
-                                  </Grid>
-
-                                  <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField
-                                      id="batch-issue-dest"
-                                      label="Destination"
-                                      select
-                                      fullWidth
-                                      size="small"
-                                      value={materialType === 'DUPATTA' ? 'EMBROIDERY' : destination}
-                                      onChange={(e) => {
-                                        setDestination(e.target.value);
-                                        clearErrors();
-                                      }}
-                                      disabled={materialType === 'DUPATTA'}
-                                      helperText={materialType === 'DUPATTA' ? 'Embroidery only' : ''}
-                                    >
-                                      {allowedDestinations.map((d) => (
-                                        <MenuItem key={d} value={d}>{d === 'KHATLI' ? 'Khatli' : 'Embroidery'}</MenuItem>
-                                      ))}
-                                    </TextField>
-                                  </Grid>
-
-                                  {quantityMode === 'COMMON' && (
-                                    <Grid size={{ xs: 6, sm: 3 }}>
-                                      <TextField
-                                        id="batch-common-meters"
-                                        label={selectedColorIds.length > 1 ? 'Meters per Color' : 'Issue Meters'}
-                                        type="number"
-                                        fullWidth
-                                        size="small"
-                                        required
-                                        placeholder="e.g., 20"
-                                        value={commonMeterQty}
-                                        onChange={(e) => {
-                                          setCommonMeterQty(e.target.value);
-                                          clearErrors();
-                                        }}
-                                        error={Boolean(formErrors.commonMeterQty)}
-                                        helperText={
-                                          formErrors.commonMeterQty ||
-                                          (selectedColorIds.length > 1 && Number(commonMeterQty) > 0
-                                            ? `Total: ${formatMeters(Number(commonMeterQty) * selectedColorIds.length)}`
-                                            : 'Applied to each selected color')
-                                        }
-                                        slotProps={{ htmlInput: { min: 0.001, step: 'any', inputMode: 'decimal' } }}
-                                      />
-                                    </Grid>
-                                  )}
-
-                                  <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField
-                                      id="batch-issue-date"
-                                      label="Issue Date"
-                                      type="date"
-                                      fullWidth
-                                      size="small"
-                                      required
-                                      value={issueDate}
-                                      onChange={(e) => setIssueDate(e.target.value)}
-                                      error={Boolean(formErrors.issueDate)}
-                                      helperText={formErrors.issueDate || ''}
-                                      slotProps={{ inputLabel: { shrink: true } }}
-                                    />
-                                  </Grid>
-
-                                  <Grid size={{ xs: 12 }}>
-                                    <TextField
-                                      id="batch-issue-remarks"
-                                      label="Remarks (Optional)"
-                                      fullWidth
-                                      size="small"
-                                      value={remarks}
-                                      onChange={(e) => setRemarks(e.target.value)}
-                                    />
-                                  </Grid>
-                                </Grid>
-
-                                <Stack
-                                  direction="row"
-                                  spacing={1}
-                                  sx={{ justifyContent: 'flex-end', alignItems: 'center', mt: 1.5 }}
-                                >
-                                  <Button
-                                    size="small"
-                                    color="inherit"
-                                    onClick={() => {
-                                      setSelectedColorIds([]);
-                                      clearErrors();
-                                    }}
-                                  >
-                                    Cancel
-                                  </Button>
-                                  <Button
-                                    size="small"
-                                    variant="contained"
-                                    startIcon={<OutboundOutlinedIcon fontSize="small" />}
-                                    onClick={handleOpenReview}
-                                    disabled={submitting}
-                                    sx={{ minHeight: 38, px: 2 }}
-                                  >
-                                    Review &amp; Issue
-                                  </Button>
-                                </Stack>
-                              </Box>
-                            )}
-                          </Box>
-                        </Collapse>
-                      </Box>
+                        }
+                        showChevron
+                      />
                     );
                   })}
                 </Box>
@@ -1214,168 +618,17 @@ export default function IssueMaterialPage({
         </SectionCard>
       )}
 
-      {/* Sticky Bottom Summary Bar on Mobile (never covers content thanks to pb clearance) */}
-      {showStickyBar && (
-        <Box
-          sx={{
-            position: 'fixed',
-            left: { xs: 0, md: 216 },
-            right: 0,
-            bottom: { xs: 'calc(62px + env(safe-area-inset-bottom, 0px))', md: 0 },
-            zIndex: 20,
-            px: { xs: 1.5, sm: 2.5 },
-            py: 1,
-            backgroundColor: 'rgba(255, 255, 255, 0.98)',
-            backdropFilter: 'blur(12px)',
-            borderTop: '1px solid #c7d2fe',
-            boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.08)',
-          }}
-        >
-          <Stack
-            direction="row"
-            spacing={1.25}
-            sx={{ maxWidth: 1080, mx: 'auto', justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                Design {activeDesign.program_code} · {selectedColorIds.length} {selectedColorIds.length === 1 ? 'Color' : 'Colors'}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                {liveValidation.valid
-                  ? `${materialType === 'DUPATTA' ? 'Dupatta' : 'Neck'} → ${effectiveDestLabel} · Total ${formatMeters(liveValidation.totalMeters)}`
-                  : 'Enter valid meters to review'}
-              </Typography>
-            </Box>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<OutboundOutlinedIcon fontSize="small" />}
-              onClick={handleOpenReview}
-              disabled={submitting}
-              sx={{ minHeight: 40, px: 2, whiteSpace: 'nowrap', flexShrink: 0 }}
-            >
-              Review &amp; Issue
-            </Button>
-          </Stack>
-        </Box>
-      )}
-
-      {/* Confirmation Review Dialog (mandatory before issuing) */}
-      <Dialog
-        open={confirmOpen}
-        onClose={() => !submitting && setConfirmOpen(false)}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>Confirm Material Issue</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5}>
-            {confirmError && (
-              <Alert severity="error" role="alert">
-                {confirmError}
-              </Alert>
-            )}
-
-            <Box
-              sx={{
-                p: 1.25,
-                borderRadius: '12px',
-                backgroundColor: '#f8f9fb',
-                border: '1px solid #e6e8ec',
-              }}
-            >
-              <Grid container spacing={1}>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">Design Number</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 800 }}>{activeDesign?.program_code || '—'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">Main Fabric Type</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{activeDesign?.main_fabric_type || '—'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">Component</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{materialType === 'DUPATTA' ? 'Dupatta' : 'Neck'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 6 }}>
-                  <Typography variant="caption" color="text.secondary">Destination</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{effectiveDestLabel}</Typography>
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="caption" color="text.secondary">Issue Date</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatDisplayDate(issueDate)}</Typography>
-                </Grid>
-              </Grid>
-            </Box>
-
-            <Box>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', mb: 0.6 }}>
-                Selected Colors ({liveValidation.items.length})
-              </Typography>
-              <GroupedSheet>
-                {liveValidation.items.map((item, idx) => {
-                  const after = Math.max(Number(item.color.available_meters) - Number(item.payload.meterQty), 0);
-                  return (
-                    <Stack
-                      key={item.color.program_color_id}
-                      direction="row"
-                      sx={{
-                        px: 1.25,
-                        py: 0.9,
-                        borderBottom: idx < liveValidation.items.length - 1 ? '1px solid #eceef2' : 'none',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                          {formatColorText(item.color)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {formatMeters(item.color.available_meters)} → {formatMeters(after)} left
-                        </Typography>
-                      </Box>
-                      <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.blue.value, fontVariantNumeric: 'tabular-nums' }}>
-                        {formatMeters(item.payload.meterQty)}
-                      </Typography>
-                    </Stack>
-                  );
-                })}
-              </GroupedSheet>
-            </Box>
-
-            <Divider />
-
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>
-                Total Issue Quantity
-              </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
-                {formatMeters(liveValidation.totalMeters)}
-              </Typography>
-            </Stack>
-
-            {remarks.trim() && (
-              <Typography variant="caption" color="text.secondary">
-                Remarks: {remarks.trim()}
-              </Typography>
-            )}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setConfirmOpen(false)} disabled={submitting}>
-            Back
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleConfirmIssue}
-            disabled={submitting || liveValidation.items.length === 0}
-            startIcon={<OutboundOutlinedIcon fontSize="small" />}
-          >
-            {submitting ? 'Issuing...' : `Confirm & Issue (${liveValidation.items.length})`}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* Responsive Modal Dialog (nearly full-screen on mobile, centered on desktop) */}
+      <DesignIssueDialog
+        open={Boolean(activeDialogDesign)}
+        design={activeDialogDesign}
+        isAdmin={isAdmin}
+        preselectedColorId={dialogPreColorId}
+        preselectedMode={dialogPreMode}
+        neckDupattaService={neckDupattaService}
+        onClose={handleCloseDialog}
+        onIssued={handleDialogIssued}
+      />
     </Box>
   );
 }

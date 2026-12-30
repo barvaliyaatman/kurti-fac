@@ -812,6 +812,174 @@ export function validateBatchIssueSelection({
 }
 
 /**
+ * Validates Neck only ('NECK'), Dupatta only ('DUPATTA'), or combined Neck + Dupatta ('BOTH')
+ * issuing across one or multiple selected Colors of a single Design.
+ *
+ * CRITICAL STOCK SAFETY:
+ *  - In 'BOTH' mode, Neck and Dupatta both draw from the SAME Color's Godown Main Fabric balance.
+ *  - Validates `neckQty + dupattaQty <= available_meters` per Color so combined requests can
+ *    NEVER accidentally over-issue a Color.
+ *  - Produces separate per-(Color, Component) RPC payloads; never mixes Designs or Colors.
+ */
+export function validateCombinedIssueSelection({
+  design = null,
+  selectedColorIds = [],
+  issueMode = 'NECK', // 'NECK' | 'DUPATTA' | 'BOTH'
+  quantityMode = 'COMMON', // 'COMMON' | 'INDIVIDUAL'
+  commonNeckQty = '',
+  commonDupattaQty = '',
+  individualNeckMeters = {},
+  individualDupattaMeters = {},
+  neckDestination = 'EMBROIDERY',
+  issueDate = '',
+  remarks = '',
+} = {}) {
+  const formErrors = {};
+  const colorErrors = {};
+
+  if (!design?.program_id) {
+    formErrors.design = 'Select a Design to issue material.';
+    return { valid: false, formErrors, colorErrors, items: [], perColor: [], neckTotalMeters: 0, dupattaTotalMeters: 0, totalMeters: 0 };
+  }
+
+  const mode = ['NECK', 'DUPATTA', 'BOTH'].includes(issueMode) ? issueMode : 'NECK';
+  const includeNeck = mode === 'NECK' || mode === 'BOTH';
+  const includeDupatta = mode === 'DUPATTA' || mode === 'BOTH';
+  const effNeckDest = typeof neckDestination === 'string' && neckDestination.trim().toUpperCase() === 'KHATLI'
+    ? 'KHATLI'
+    : 'EMBROIDERY';
+
+  if (!issueDate || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate.trim())) {
+    formErrors.issueDate = 'Enter a valid issue date.';
+  }
+
+  if (quantityMode === 'COMMON') {
+    if (includeNeck) {
+      const n = commonNeckQty === '' || commonNeckQty === null || commonNeckQty === undefined ? NaN : Number(commonNeckQty);
+      if (!Number.isFinite(n) || n <= 0) {
+        formErrors.commonNeckQty = 'Enter Neck meters greater than 0.';
+      }
+    }
+    if (includeDupatta) {
+      const d = commonDupattaQty === '' || commonDupattaQty === null || commonDupattaQty === undefined ? NaN : Number(commonDupattaQty);
+      if (!Number.isFinite(d) || d <= 0) {
+        formErrors.commonDupattaQty = 'Enter Dupatta meters greater than 0.';
+      }
+    }
+  }
+
+  const ids = [...new Set((selectedColorIds || []).filter(Boolean))];
+  if (ids.length === 0) {
+    formErrors.selection = 'Select at least one available Color.';
+    return { valid: false, formErrors, colorErrors, items: [], perColor: [], neckTotalMeters: 0, dupattaTotalMeters: 0, totalMeters: 0 };
+  }
+
+  const items = [];
+  const perColor = [];
+  let neckTotalMeters = 0;
+  let dupattaTotalMeters = 0;
+
+  for (const colorId of ids) {
+    const color = (design.colors || []).find((c) => c.program_color_id === colorId);
+    if (!color || !color.available || Number(color.available_meters) <= 0) {
+      colorErrors[colorId] = 'No available stock for this Color.';
+      continue;
+    }
+
+    const avail = Number(color.available_meters);
+    const rawNeck = quantityMode === 'INDIVIDUAL' ? individualNeckMeters?.[colorId] : commonNeckQty;
+    const rawDup = quantityMode === 'INDIVIDUAL' ? individualDupattaMeters?.[colorId] : commonDupattaQty;
+
+    const nQty = includeNeck
+      ? (rawNeck === '' || rawNeck === null || rawNeck === undefined ? NaN : Number(rawNeck))
+      : 0;
+    const dQty = includeDupatta
+      ? (rawDup === '' || rawDup === null || rawDup === undefined ? NaN : Number(rawDup))
+      : 0;
+
+    if (includeNeck && (!Number.isFinite(nQty) || nQty <= 0)) {
+      colorErrors[colorId] = 'Enter Neck meters greater than 0.';
+      continue;
+    }
+    if (includeDupatta && (!Number.isFinite(dQty) || dQty <= 0)) {
+      colorErrors[colorId] = 'Enter Dupatta meters greater than 0.';
+      continue;
+    }
+
+    const combined = Number((nQty + dQty).toFixed(3));
+    if (combined - avail > 0.0005) {
+      colorErrors[colorId] = mode === 'BOTH'
+        ? `Neck + Dupatta (${combined.toFixed(2)} m) exceeds available (${avail.toFixed(2)} m).`
+        : `Exceeds available stock (${avail.toFixed(2)} m).`;
+      continue;
+    }
+
+    let remainingForDup = avail;
+    if (includeNeck) {
+      const nv = validateNeckDupattaIssueInput(
+        {
+          programId: design.program_id,
+          programColorId: color.program_color_id,
+          fabricType: color.fabric_type || design.main_fabric_type,
+          materialType: 'NECK',
+          destination: effNeckDest,
+          issueDate: issueDate.trim(),
+          meterQty: nQty,
+          remarks,
+        },
+        { availableMeters: avail }
+      );
+      if (!nv.valid) {
+        colorErrors[colorId] = nv.errors.meterQty || Object.values(nv.errors)[0];
+        continue;
+      }
+      items.push({ color, component: 'NECK', payload: nv.sanitized });
+      neckTotalMeters = Number((neckTotalMeters + nv.sanitized.meterQty).toFixed(3));
+      remainingForDup = Number((avail - nv.sanitized.meterQty).toFixed(3));
+    }
+
+    if (includeDupatta) {
+      const dv = validateNeckDupattaIssueInput(
+        {
+          programId: design.program_id,
+          programColorId: color.program_color_id,
+          fabricType: color.fabric_type || design.main_fabric_type,
+          materialType: 'DUPATTA',
+          destination: 'EMBROIDERY',
+          issueDate: issueDate.trim(),
+          meterQty: dQty,
+          remarks,
+        },
+        { availableMeters: remainingForDup }
+      );
+      if (!dv.valid) {
+        // Roll back Neck item for this Color if Dupatta check failed
+        if (includeNeck) {
+          const last = items.pop();
+          if (last) neckTotalMeters = Number((neckTotalMeters - last.payload.meterQty).toFixed(3));
+        }
+        colorErrors[colorId] = dv.errors.meterQty || Object.values(dv.errors)[0];
+        continue;
+      }
+      items.push({ color, component: 'DUPATTA', payload: dv.sanitized });
+      dupattaTotalMeters = Number((dupattaTotalMeters + dv.sanitized.meterQty).toFixed(3));
+    }
+
+    perColor.push({
+      color,
+      neckMeters: includeNeck ? Number(nQty.toFixed(3)) : 0,
+      dupattaMeters: includeDupatta ? Number(dQty.toFixed(3)) : 0,
+      combinedMeters: combined,
+      remainingMeters: Number(Math.max(avail - combined, 0).toFixed(3)),
+    });
+  }
+
+  const totalMeters = Number((neckTotalMeters + dupattaTotalMeters).toFixed(3));
+  const valid = Object.keys(formErrors).length === 0 && Object.keys(colorErrors).length === 0 && perColor.length === ids.length;
+  return { valid, formErrors, colorErrors, items, perColor, neckTotalMeters, dupattaTotalMeters, totalMeters };
+}
+
+/**
  * Supabase-backed Neck & Dupatta Issue service (zero SQLite, canonical stock ledger RPCs).
  */
 export function createNeckDupattaService({ client = null, env = null } = {}) {

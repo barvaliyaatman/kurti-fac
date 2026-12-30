@@ -9,6 +9,7 @@ import {
   groupEligibleStockByDesign,
   normalizeNeckDupattaIssueRow,
   validateBatchIssueSelection,
+  validateCombinedIssueSelection,
   validateNeckDupattaIssueInput,
 } from '../src/services/neckDupattaService.js';
 
@@ -307,4 +308,74 @@ console.log('Running Phase 3 Task 1 — Neck & Dupatta Issue Management tests...
   console.log('PASS 6: Design-wise grouping, COMMON & INDIVIDUAL multi-color issue validation verified');
 }
 
-console.log('\nALL 6/6 NECK & DUPATTA ISSUE MANAGEMENT TESTS PASSED!\n');
+// 7. Combined Neck + Dupatta mode enforces per-Color combined balance (no double spend)
+{
+  const design = {
+    program_id: 'p2005',
+    program_code: '2005',
+    party_name: 'Zeel',
+    main_fabric_type: 'Roman',
+    colors: [
+      { program_color_id: 'cRed', color_no: '1', color_name: 'Red', fabric_type: 'Roman', available: true, available_meters: 50 },
+      { program_color_id: 'cBlue', color_no: '2', color_name: 'Blue', fabric_type: 'Roman', available: true, available_meters: 80 },
+      { program_color_id: 'cOff', color_no: '3', color_name: 'Grey', fabric_type: 'Roman', available: false, available_meters: 0 },
+    ],
+  };
+
+  // Neck 20 + Dupatta 20 = 40 <= 50 (Red) and <= 80 (Blue) -> VALID (4 separate RPC payloads)
+  const okBoth = validateCombinedIssueSelection({
+    design,
+    selectedColorIds: ['cRed', 'cBlue'],
+    issueMode: 'BOTH',
+    quantityMode: 'COMMON',
+    commonNeckQty: '20',
+    commonDupattaQty: '20',
+    neckDestination: 'KHATLI',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(okBoth.valid, true);
+  assert.equal(okBoth.items.length, 4);
+  assert.equal(okBoth.neckTotalMeters, 40);
+  assert.equal(okBoth.dupattaTotalMeters, 40);
+  assert.equal(okBoth.totalMeters, 80);
+  // Dupatta MUST always go to EMBROIDERY even when Neck goes to KHATLI
+  const redNeck = okBoth.items.find((i) => i.color.program_color_id === 'cRed' && i.component === 'NECK');
+  const redDup = okBoth.items.find((i) => i.color.program_color_id === 'cRed' && i.component === 'DUPATTA');
+  assert.equal(redNeck.payload.destination, 'KHATLI');
+  assert.equal(redDup.payload.destination, 'EMBROIDERY');
+
+  // Neck 30 + Dupatta 30 = 60 > 50 (Red) -> BLOCKED (Blue is fine)
+  const overBoth = validateCombinedIssueSelection({
+    design,
+    selectedColorIds: ['cRed', 'cBlue'],
+    issueMode: 'BOTH',
+    quantityMode: 'COMMON',
+    commonNeckQty: '30',
+    commonDupattaQty: '30',
+    neckDestination: 'EMBROIDERY',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(overBoth.valid, false);
+  assert.ok(overBoth.colorErrors.cRed.includes('60.00 m'));
+  assert.equal(overBoth.colorErrors.cBlue, undefined);
+
+  // INDIVIDUAL combined mode: Red 25N+20D=45, Blue 10N+15D=25 -> Total 70m
+  const indivBoth = validateCombinedIssueSelection({
+    design,
+    selectedColorIds: ['cRed', 'cBlue'],
+    issueMode: 'BOTH',
+    quantityMode: 'INDIVIDUAL',
+    individualNeckMeters: { cRed: '25', cBlue: '10' },
+    individualDupattaMeters: { cRed: '20', cBlue: '15' },
+    neckDestination: 'KHATLI',
+    issueDate: '2026-12-30',
+  });
+  assert.equal(indivBoth.valid, true);
+  assert.equal(indivBoth.neckTotalMeters, 35);
+  assert.equal(indivBoth.dupattaTotalMeters, 35);
+  assert.equal(indivBoth.totalMeters, 70);
+  assert.equal(indivBoth.perColor[0].remainingMeters, 5);
+  console.log('PASS 7: Combined Neck + Dupatta mode prevents double-spending & enforces Embroidery for Dupatta');
+}
+
+console.log('\nALL 7/7 NECK & DUPATTA ISSUE MANAGEMENT TESTS PASSED!\n');
