@@ -60,32 +60,32 @@ function getGreeting(profile) {
 
 const ACTION_STYLES = {
   indigo: {
-    gradient: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
-    softBg: '#eef2ff',
-    border: '#c7d2fe',
-    shadow: '0 4px 12px rgba(30, 64, 175, 0.28)',
-    text: '#1e3a8a',
+    iconBg: '#3346A8',
+    softBg: '#EEF1FB',
+    border: '#C5CEED',
+    shadow: '0 3px 10px rgba(51, 70, 168, 0.22)',
+    text: '#27378B',
   },
   teal: {
-    gradient: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
-    softBg: '#f0fdfa',
-    border: '#99f6e4',
-    shadow: '0 4px 12px rgba(15, 118, 110, 0.26)',
-    text: '#115e59',
+    iconBg: '#168C83',
+    softBg: '#EDF8F7',
+    border: '#A5E1DB',
+    shadow: '0 3px 10px rgba(22, 140, 131, 0.22)',
+    text: '#117069',
   },
   royal: {
-    gradient: 'linear-gradient(135deg, #312e81 0%, #4338ca 100%)',
-    softBg: '#eef2ff',
-    border: '#c7d2fe',
-    shadow: '0 4px 12px rgba(67, 56, 202, 0.26)',
-    text: '#312e81',
+    iconBg: '#27378B',
+    softBg: '#EEF1FB',
+    border: '#C5CEED',
+    shadow: '0 3px 10px rgba(39, 55, 139, 0.22)',
+    text: '#27378B',
   },
   amber: {
-    gradient: 'linear-gradient(135deg, #b45309 0%, #d97706 100%)',
-    softBg: '#fffbeb',
-    border: '#fde68a',
-    shadow: '0 4px 12px rgba(180, 83, 9, 0.25)',
-    text: '#92400e',
+    iconBg: '#D99024',
+    softBg: '#FDF6E9',
+    border: '#F0CC88',
+    shadow: '0 3px 10px rgba(217, 144, 36, 0.22)',
+    text: '#9B6512',
   },
 };
 
@@ -124,8 +124,8 @@ function QuickActionCard({ icon, label, subtitle = '', variant = 'indigo', onCli
           width: 40,
           height: 40,
           borderRadius: '12px',
-          background: s.gradient,
-          color: '#ffffff',
+          backgroundColor: s.iconBg,
+          color: '#FFFFFF',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -135,7 +135,7 @@ function QuickActionCard({ icon, label, subtitle = '', variant = 'indigo', onCli
         {icon}
       </Box>
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.2, fontSize: '0.82rem' }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', lineHeight: 1.2, fontSize: '0.82rem' }}>
           {label}
         </Typography>
         {subtitle && (
@@ -162,8 +162,8 @@ function DashboardSectionLabel({ title, count = null, action = null }) {
               height: 20,
               px: 0.75,
               borderRadius: '9999px',
-              backgroundColor: '#e0e7ff',
-              color: '#1e3a8a',
+              backgroundColor: '#DFE4F7',
+              color: '#27378B',
               fontSize: '0.69rem',
               fontWeight: 800,
               display: 'inline-flex',
@@ -286,10 +286,10 @@ export default function DashboardPage({
         actionLabel: isAdmin ? 'Add Fabric' : 'View',
         target: isAdmin ? 'fabric-entry' : 'godown',
         icon: <Inventory2OutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#fffbeb',
-        border: '#fcd34d',
-        accent: '#b45309',
-        btnBg: '#b45309',
+        bg: '#FDF6E9',
+        border: '#F0CC88',
+        accent: '#D99024',
+        btnBg: '#D99024',
       });
     }
     if (canViewStock && (summary.pendingNeckIssue > 0 || summary.pendingDupattaIssue > 0)) {
@@ -301,10 +301,10 @@ export default function DashboardPage({
         actionLabel: isAdmin ? 'Issue' : 'View',
         target: 'issue-material',
         icon: <OutboundOutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#eef2ff',
-        border: '#c7d2fe',
-        accent: '#1e40af',
-        btnBg: '#1e40af',
+        bg: '#EEF1FB',
+        border: '#C5CEED',
+        accent: '#3346A8',
+        btnBg: '#3346A8',
       });
     }
     if (canViewStock && (summary.pendingNeckReturn > 0 || summary.pendingDupattaReturn > 0)) {
@@ -316,10 +316,10 @@ export default function DashboardPage({
         actionLabel: isAdmin ? 'Receive' : 'View',
         target: 'return-material',
         icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#f0fdfa',
-        border: '#99f6e4',
-        accent: '#0f766e',
-        btnBg: '#0f766e',
+        bg: '#EDF8F7',
+        border: '#A5E1DB',
+        accent: '#168C83',
+        btnBg: '#168C83',
       });
     }
     return tasks;
@@ -338,9 +338,9 @@ export default function DashboardPage({
             overflow: 'clip',
             borderRadius: '20px',
             p: { xs: 2, sm: 2.5 },
-            color: '#ffffff',
-            background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 52%, #0f766e 100%)',
-            boxShadow: '0 12px 28px rgba(30, 58, 138, 0.22)',
+            color: '#FFFFFF',
+            background: 'linear-gradient(135deg, #3346A8 0%, #27378B 58%, #168C83 100%)',
+            boxShadow: '0 10px 26px rgba(51, 70, 168, 0.2)',
           }}
         >
           {/* Subtle decorative ambient glow */}
@@ -587,8 +587,8 @@ export default function DashboardPage({
                     sx={{
                       p: 1.65,
                       borderRadius: '16px',
-                      background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%)',
-                      border: '1px solid #a7f3d0',
+                      backgroundColor: '#ECF8F3',
+                      border: '1px solid #A8E3CD',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 1.25,
@@ -599,7 +599,7 @@ export default function DashboardPage({
                         width: 38,
                         height: 38,
                         borderRadius: '12px',
-                        backgroundColor: '#047857',
+                        backgroundColor: '#15966A',
                         color: '#ffffff',
                         display: 'flex',
                         alignItems: 'center',
@@ -734,7 +734,7 @@ export default function DashboardPage({
                           borderRadius: '14px',
                           backgroundColor: '#ffffff',
                           border: '1px solid #e6e8ec',
-                          borderLeft: `3.5px solid ${d.has_stock ? '#0f766e' : '#d97706'}`,
+                          borderLeft: `3.5px solid ${d.has_stock ? '#168C83' : '#D99024'}`,
                           boxShadow: '0 2px 8px rgba(15, 23, 42, 0.038)',
                           display: 'flex',
                           alignItems: 'center',
@@ -751,10 +751,8 @@ export default function DashboardPage({
                             height: 44,
                             px: 0.85,
                             borderRadius: '12px',
-                            background: d.has_stock
-                              ? 'linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%)'
-                              : 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)',
-                            color: d.has_stock ? '#115e59' : '#1e3a8a',
+                            backgroundColor: d.has_stock ? '#EDF8F7' : '#EEF1FB',
+                            color: d.has_stock ? '#117069' : '#27378B',
                             fontWeight: 800,
                             fontSize: '0.82rem',
                             display: 'flex',
@@ -868,10 +866,8 @@ export default function DashboardPage({
                                 width: 34,
                                 height: 34,
                                 borderRadius: '11px',
-                                background: isDup
-                                  ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)'
-                                  : 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
-                                color: '#ffffff',
+                                backgroundColor: isDup ? '#168C83' : '#3346A8',
+                                color: '#FFFFFF',
                                 fontWeight: 800,
                                 fontSize: '0.74rem',
                                 display: 'flex',
@@ -895,8 +891,8 @@ export default function DashboardPage({
                                 px: 0.9,
                                 py: 0.35,
                                 borderRadius: '8px',
-                                backgroundColor: isDup ? '#f0fdfa' : '#eef2ff',
-                                color: isDup ? '#115e59' : '#1e3a8a',
+                                backgroundColor: isDup ? '#EDF8F7' : '#EEF1FB',
+                                color: isDup ? '#117069' : '#27378B',
                                 fontWeight: 800,
                                 fontSize: '0.76rem',
                                 fontVariantNumeric: 'tabular-nums',

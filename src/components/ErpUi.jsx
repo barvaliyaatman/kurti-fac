@@ -15,64 +15,64 @@ import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 
 /**
- * Restrained, cohesive Textile Android ERP color tokens.
- * Primary: Deep Indigo (#1e40af) · Secondary/Stock: Textile Teal (#0f766e)
- * Semantic only: Ready Emerald (#047857) · Pending Amber (#b45309) · Error Crimson (#b91c1c)
+ * Kurti Factory ERP — Refined Premium Palette Tokens.
+ * Primary: Deep Royal Blue (#3346A8) · Secondary: Elegant Teal (#168C83)
+ * Success: Fresh Green (#15966A) · Warning: Warm Amber (#D99024) · Error: Soft Red (#DC5353)
  */
 export const ERP_TONES = Object.freeze({
   blue: {
-    bg: '#eef2ff',
-    chipBg: '#e0e7ff',
-    border: '#c7d2fe',
-    strongBorder: '#a5b4fc',
-    accent: '#1e40af',
-    text: '#1e3a8a',
-    value: '#1e40af',
+    bg: '#EEF1FB',
+    chipBg: '#DFE4F7',
+    border: '#C5CEED',
+    strongBorder: '#9AA8E0',
+    accent: '#3346A8',
+    text: '#27378B',
+    value: '#3346A8',
   },
   green: {
-    bg: '#ecfdf5',
-    chipBg: '#d1fae5',
-    border: '#a7f3d0',
-    strongBorder: '#6ee7b7',
-    accent: '#047857',
-    text: '#065f46',
-    value: '#047857',
+    bg: '#ECF8F3',
+    chipBg: '#D2F0E4',
+    border: '#A8E3CD',
+    strongBorder: '#72D1AE',
+    accent: '#15966A',
+    text: '#0F6E4E',
+    value: '#15966A',
   },
   lavender: {
-    bg: '#f0fdfa',
-    chipBg: '#ccfbf1',
-    border: '#99f6e4',
-    strongBorder: '#5eead4',
-    accent: '#0f766e',
-    text: '#115e59',
-    value: '#0f766e',
+    bg: '#EDF8F7',
+    chipBg: '#D2F0ED',
+    border: '#A5E1DB',
+    strongBorder: '#6ECAC1',
+    accent: '#168C83',
+    text: '#117069',
+    value: '#168C83',
   },
   amber: {
-    bg: '#fffbeb',
-    chipBg: '#fef3c7',
-    border: '#fde68a',
-    strongBorder: '#fcd34d',
-    accent: '#b45309',
-    text: '#92400e',
-    value: '#b45309',
+    bg: '#FDF6E9',
+    chipBg: '#F9E6C2',
+    border: '#F0CC88',
+    strongBorder: '#E5B257',
+    accent: '#D99024',
+    text: '#9B6512',
+    value: '#B97818',
   },
   neutral: {
-    bg: '#f8f9fb',
-    chipBg: '#f1f5f9',
-    border: '#e6e8ec',
-    strongBorder: '#d2d6dc',
-    accent: '#475569',
+    bg: '#F8F9FC',
+    chipBg: '#EFF2F7',
+    border: '#E4E8F0',
+    strongBorder: '#CDD4E2',
+    accent: '#64748B',
     text: '#334155',
-    value: '#0f172a',
+    value: '#172033',
   },
   red: {
-    bg: '#fef2f2',
-    chipBg: '#fee2e2',
-    border: '#fecaca',
-    strongBorder: '#fca5a5',
-    accent: '#b91c1c',
-    text: '#991b1b',
-    value: '#b91c1c',
+    bg: '#FDF0F0',
+    chipBg: '#F9D6D6',
+    border: '#F0B0B0',
+    strongBorder: '#E48484',
+    accent: '#DC5353',
+    text: '#A23232',
+    value: '#DC5353',
   },
 });
 
@@ -363,18 +363,27 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
               width: 40,
               height: 40,
               borderRadius: '12px',
-              background:
-                tone === 'green' || tone === 'lavender'
-                  ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)'
-                  : tone === 'amber'
-                    ? 'linear-gradient(135deg, #b45309 0%, #d97706 100%)'
-                    : 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
-              color: '#ffffff',
+              backgroundColor:
+                tone === 'green'
+                  ? '#15966A'
+                  : tone === 'lavender'
+                    ? '#168C83'
+                    : tone === 'amber'
+                      ? '#D99024'
+                      : '#3346A8',
+              color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              boxShadow: '0 4px 12px rgba(30, 64, 175, 0.2)',
+              boxShadow:
+                tone === 'green'
+                  ? '0 3px 10px rgba(21, 150, 106, 0.22)'
+                  : tone === 'lavender'
+                    ? '0 3px 10px rgba(22, 140, 131, 0.22)'
+                    : tone === 'amber'
+                      ? '0 3px 10px rgba(217, 144, 36, 0.22)'
+                      : '0 3px 10px rgba(51, 70, 168, 0.22)',
             }}
           >
             {icon}

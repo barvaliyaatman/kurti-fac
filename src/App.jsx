@@ -299,13 +299,13 @@ export default function App({ user, profile, role, onSignOut }) {
                 width: 36,
                 height: 36,
                 borderRadius: '11px',
-                background: 'linear-gradient(135deg, #1e3a8a 0%, #0f766e 100%)',
-                color: '#ffffff',
+                backgroundColor: '#3346A8',
+                color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
-                boxShadow: '0 3px 10px rgba(30, 64, 175, 0.24)',
+                boxShadow: '0 3px 10px rgba(51, 70, 168, 0.24)',
               }}
             >
               <FactoryOutlinedIcon sx={{ fontSize: 20 }} />
@@ -313,7 +313,7 @@ export default function App({ user, profile, role, onSignOut }) {
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 variant="body1"
-                sx={{ fontWeight: 700, lineHeight: 1.15, color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.95rem' }}
+                sx={{ fontWeight: 700, lineHeight: 1.15, color: '#172033', letterSpacing: '-0.02em', fontSize: '0.95rem' }}
               >
                 Kurti Factory
               </Typography>
@@ -761,8 +761,8 @@ export default function App({ user, profile, role, onSignOut }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: item.active ? '#e0e7ff' : 'transparent',
-                    color: item.active ? '#1e40af' : '#64748b',
+                    backgroundColor: item.active ? '#DFE4F7' : 'transparent',
+                    color: item.active ? '#3346A8' : '#64748B',
                     transition: 'background-color 150ms ease, color 150ms ease',
                   }}
                 >
@@ -775,12 +775,12 @@ export default function App({ user, profile, role, onSignOut }) {
                 flex: 1,
                 px: 0.15,
                 py: 0.75,
-                color: '#64748b',
+                color: '#64748B',
                 '& .MuiSvgIcon-root': {
                   fontSize: '1.15rem',
                 },
                 '& .MuiBottomNavigationAction-label': {
-                  fontSize: '0.61rem',
+                  fontSize: '0.62rem',
                   fontWeight: item.active ? 700 : 500,
                   mt: 0.3,
                   lineHeight: 1.1,
@@ -790,9 +790,9 @@ export default function App({ user, profile, role, onSignOut }) {
                   maxWidth: '100%',
                 },
                 '&.Mui-selected': {
-                  color: '#1e3a8a',
+                  color: '#3346A8',
                   '& .MuiBottomNavigationAction-label': {
-                    fontSize: '0.61rem',
+                    fontSize: '0.62rem',
                     fontWeight: 700,
                   },
                 },

@@ -169,7 +169,7 @@ export default function LoginScreen({
     <Box
       sx={{
         minHeight: '100dvh',
-        backgroundColor: '#f5f6f8',
+        backgroundColor: '#F5F7FB',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -185,18 +185,18 @@ export default function LoginScreen({
               width: 58,
               height: 58,
               borderRadius: '18px',
-              background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 55%, #0f766e 100%)',
-              color: '#ffffff',
+              backgroundColor: '#3346A8',
+              color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 10px 24px rgba(30, 64, 175, 0.28)',
+              boxShadow: '0 8px 20px rgba(51, 70, 168, 0.25)',
             }}
           >
             <FactoryOutlinedIcon sx={{ fontSize: 30 }} />
           </Box>
           <Box>
-            <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1.4rem', letterSpacing: '-0.025em' }}>
+            <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#172033', fontSize: '1.42rem', letterSpacing: '-0.025em' }}>
               Kurti Factory ERP
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>

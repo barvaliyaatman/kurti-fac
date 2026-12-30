@@ -1,31 +1,31 @@
 :root {
-  --color-primary: #1e40af;
-  --color-primary-hover: #1e3a8a;
-  --color-primary-light: #eef2ff;
-  --color-teal: #0f766e;
-  --color-teal-light: #f0fdfa;
-  --color-background: #f5f6f8;
+  --color-primary: #3346a8;
+  --color-primary-hover: #27378b;
+  --color-primary-light: #eef1fb;
+  --color-teal: #168c83;
+  --color-teal-light: #edf8f7;
+  --color-background: #f5f7fb;
   --color-surface: #ffffff;
-  --color-surface-muted: #f8f9fb;
-  --color-border: #e6e8ec;
-  --color-border-strong: #d2d6dc;
-  --color-border-focus: #1e40af;
-  --color-text-main: #0f172a;
+  --color-surface-muted: #f8f9fc;
+  --color-border: #e4e8f0;
+  --color-border-strong: #cdd4e2;
+  --color-border-focus: #3346a8;
+  --color-text-main: #172033;
   --color-text-body: #334155;
   --color-text-muted: #64748b;
   --color-text-subtle: #94a3b8;
-  --color-success: #047857;
-  --color-success-light: #ecfdf5;
-  --color-warning: #b45309;
-  --color-warning-light: #fffbeb;
-  --color-error: #b91c1c;
-  --color-error-light: #fef2f2;
+  --color-success: #15966a;
+  --color-success-light: #ecf8f3;
+  --color-warning: #d99024;
+  --color-warning-light: #fdf6e9;
+  --color-error: #dc5353;
+  --color-error-light: #fdf0f0;
   --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.1);
+  --shadow-xs: 0 1px 2px rgba(23, 32, 51, 0.035);
+  --shadow-sm: 0 2px 8px rgba(23, 32, 51, 0.045);
+  --shadow-md: 0 10px 26px rgba(23, 32, 51, 0.09);
 }
 
 *,
@@ -52,7 +52,7 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--color-background);
   color: var(--color-text-main);
-  line-height: 1.45;
+  line-height: 1.46;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -63,8 +63,6 @@ body {
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  /* clip prevents unwanted horizontal scroll WITHOUT creating a vertical scroll container,
-     so document scrolling, position:sticky, position:fixed, and Android keyboard scroll work natively. */
   overflow-x: clip;
 }
 
@@ -78,13 +76,12 @@ textarea,
   touch-action: manipulation;
 }
 
-/* Crisp subtle focus ring for keyboard navigation */
+/* Crisp focus ring using Deep Royal Blue */
 :focus-visible {
-  outline: 2px solid rgba(30, 64, 175, 0.35);
+  outline: 2px solid rgba(51, 70, 168, 0.35);
   outline-offset: 2px;
 }
 
-/* Never clash with MUI inputs */
 .MuiInputBase-input,
 .MuiInputBase-input:focus {
   border: none;
@@ -101,10 +98,9 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Pure opacity fade — avoids transform creating a containing block for fixed/sticky children */
 @keyframes kfViewEnter {
   from {
-    opacity: 0.85;
+    opacity: 0.86;
   }
   to {
     opacity: 1;
@@ -115,7 +111,6 @@ button:disabled {
   animation: kfViewEnter 140ms ease-out;
 }
 
-/* Slim desktop scrollbars */
 @media (min-width: 900px) {
   ::-webkit-scrollbar {
     width: 7px;
