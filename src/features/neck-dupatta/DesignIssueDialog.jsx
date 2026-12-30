@@ -307,7 +307,14 @@ export default function DesignIssueDialog({
       }}
     >
       {/* Fixed Header */}
-      <DialogTitle sx={{ px: { xs: 1.75, sm: 2.25 }, py: 1.5 }}>
+      <DialogTitle
+        sx={{
+          px: { xs: 1.75, sm: 2.25 },
+          py: 1.5,
+          background: 'linear-gradient(135deg, #eef2ff 0%, #f0fdfa 100%)',
+          borderBottom: '1px solid #dbeafe',
+        }}
+      >
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="h4" component="div" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>

@@ -154,10 +154,10 @@ export function GroupedSheet({ children, sx = {} }) {
     <Box
       sx={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e6e8ec',
-        borderRadius: '14px',
+        border: '1px solid rgba(226, 232, 240, 0.9)',
+        borderRadius: '16px',
         overflow: 'clip',
-        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.028)',
+        boxShadow: '0 2px 10px rgba(15, 23, 42, 0.045)',
         ...sx,
       }}
     >
@@ -167,11 +167,21 @@ export function GroupedSheet({ children, sx = {} }) {
 }
 
 /**
- * Flat horizontal summary strip divided vertically by hairlines (zero floating rainbow boxes).
+ * Rich, polished tonal summary strip used across all screens (Design Register, Godown,
+ * Issue, Return, User Management). Uses subtle colored indicators & confident typography.
  */
 export function StatBand({ items = [], sx = {} }) {
   return (
-    <GroupedSheet sx={{ ...sx }}>
+    <Box
+      sx={{
+        borderRadius: '16px',
+        overflow: 'clip',
+        background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+        border: '1px solid rgba(203, 213, 225, 0.7)',
+        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.05)',
+        ...sx,
+      }}
+    >
       <Box
         sx={{
           display: 'grid',
@@ -183,8 +193,9 @@ export function StatBand({ items = [], sx = {} }) {
       >
         {items.map((item, idx) => {
           const clickable = typeof item.onClick === 'function';
-          const tone = ERP_TONES[item.tone] || ERP_TONES.neutral;
+          const tone = ERP_TONES[item.tone] || ERP_TONES.blue;
           const isActive = Boolean(item.active);
+          const hasTone = Boolean(item.tone && item.tone !== 'neutral');
           return (
             <Box
               key={item.label || idx}
@@ -193,56 +204,65 @@ export function StatBand({ items = [], sx = {} }) {
               onClick={clickable ? item.onClick : undefined}
               onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && item.onClick() : undefined}
               sx={{
-                px: { xs: 1.15, sm: 1.75 },
-                py: { xs: 1.15, sm: 1.35 },
+                px: { xs: 1.25, sm: 1.85 },
+                py: { xs: 1.3, sm: 1.5 },
                 cursor: clickable ? 'pointer' : 'default',
                 position: 'relative',
-                backgroundColor: isActive ? '#f8f9ff' : 'transparent',
+                backgroundColor: isActive ? tone.bg : 'transparent',
                 borderRight: idx < items.length - 1 ? '1px solid #eceef2' : 'none',
                 borderBottom: {
                   xs: items.length > 3 && idx < 3 ? '1px solid #eceef2' : 'none',
                   sm: 'none',
                 },
-                transition: 'background-color 120ms ease',
-                '&:hover': clickable ? { backgroundColor: '#f8f9fb' } : undefined,
+                transition: 'background-color 140ms ease',
+                '&:hover': clickable ? { backgroundColor: isActive ? tone.bg : '#f1f5f9' } : undefined,
                 '&::after': isActive
                   ? {
                     content: '""',
                     position: 'absolute',
-                    left: 12,
-                    right: 12,
+                    left: 14,
+                    right: 14,
                     bottom: 0,
-                    height: 2.5,
-                    borderRadius: '2px 2px 0 0',
+                    height: 3,
+                    borderRadius: '3px 3px 0 0',
                     backgroundColor: tone.accent,
                   }
                   : undefined,
               }}
             >
+              <Stack direction="row" spacing={0.55} sx={{ alignItems: 'center', mb: 0.3 }}>
+                <Box
+                  sx={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '9999px',
+                    backgroundColor: hasTone ? tone.accent : '#94a3b8',
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontSize: '0.69rem',
+                    fontWeight: 600,
+                    color: isActive ? tone.text : '#64748b',
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {item.label}
+                </Typography>
+              </Stack>
               <Typography
-                variant="caption"
                 sx={{
-                  display: 'block',
-                  fontSize: '0.67rem',
-                  fontWeight: 600,
-                  color: isActive ? tone.text : '#64748b',
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {item.label}
-              </Typography>
-              <Typography
-                sx={{
-                  mt: 0.25,
-                  fontSize: { xs: '1.12rem', sm: '1.26rem' },
+                  fontSize: { xs: '1.22rem', sm: '1.38rem' },
                   fontWeight: 800,
-                  letterSpacing: '-0.02em',
-                  color: item.tone && item.tone !== 'neutral' ? tone.value : '#0f172a',
+                  letterSpacing: '-0.025em',
+                  color: hasTone ? tone.value : '#0f172a',
                   fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.15,
+                  lineHeight: 1.12,
                 }}
               >
                 {item.value}
@@ -251,7 +271,7 @@ export function StatBand({ items = [], sx = {} }) {
           );
         })}
       </Box>
-    </GroupedSheet>
+    </Box>
   );
 }
 
@@ -340,15 +360,21 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
         {icon && (
           <Box
             sx={{
-              width: 34,
-              height: 34,
-              borderRadius: '10px',
-              backgroundColor: palette.bg,
-              color: palette.accent,
+              width: 40,
+              height: 40,
+              borderRadius: '12px',
+              background:
+                tone === 'green' || tone === 'lavender'
+                  ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)'
+                  : tone === 'amber'
+                    ? 'linear-gradient(135deg, #b45309 0%, #d97706 100%)'
+                    : 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
+              color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
+              boxShadow: '0 4px 12px rgba(30, 64, 175, 0.2)',
             }}
           >
             {icon}

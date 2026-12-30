@@ -74,30 +74,33 @@ export const theme = createTheme({
       },
       styleOverrides: {
         root: {
-          borderRadius: 10,
-          minHeight: 36,
-          fontSize: '0.8rem',
+          borderRadius: 11,
+          minHeight: 38,
+          fontSize: '0.81rem',
           fontWeight: 600,
           paddingLeft: 14,
           paddingRight: 14,
-          transition: 'background-color 140ms ease, border-color 140ms ease, transform 90ms ease',
+          transition: 'background-color 140ms ease, border-color 140ms ease, transform 90ms ease, box-shadow 140ms ease',
           '&:active': {
-            transform: 'scale(0.985)',
+            transform: 'scale(0.98)',
           },
           '@media (max-width: 600px)': {
-            minHeight: 38,
+            minHeight: 39,
           },
         },
         containedPrimary: {
-          backgroundColor: '#1e40af',
+          background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
+          boxShadow: '0 3px 10px rgba(30, 64, 175, 0.22)',
           '&:hover': {
-            backgroundColor: '#1e3a8a',
+            background: 'linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%)',
+            boxShadow: '0 4px 12px rgba(30, 64, 175, 0.28)',
           },
         },
         containedSuccess: {
-          backgroundColor: '#047857',
+          background: 'linear-gradient(135deg, #0f766e 0%, #047857 100%)',
+          boxShadow: '0 3px 10px rgba(15, 118, 110, 0.22)',
           '&:hover': {
-            backgroundColor: '#065f46',
+            background: 'linear-gradient(135deg, #115e59 0%, #065f46 100%)',
           },
         },
         outlined: {
@@ -133,10 +136,10 @@ export const theme = createTheme({
       },
       styleOverrides: {
         root: {
-          borderRadius: 14,
-          border: '1px solid #e6e8ec',
+          borderRadius: 16,
+          border: '1px solid rgba(226, 232, 240, 0.9)',
           backgroundColor: '#ffffff',
-          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.028)',
+          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.045)',
         },
       },
     },

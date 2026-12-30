@@ -296,18 +296,19 @@ export default function App({ user, profile, role, onSignOut }) {
           >
             <Box
               sx={{
-                width: 34,
-                height: 34,
-                borderRadius: '10px',
-                backgroundColor: '#1e40af',
+                width: 36,
+                height: 36,
+                borderRadius: '11px',
+                background: 'linear-gradient(135deg, #1e3a8a 0%, #0f766e 100%)',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
+                boxShadow: '0 3px 10px rgba(30, 64, 175, 0.24)',
               }}
             >
-              <FactoryOutlinedIcon sx={{ fontSize: 19 }} />
+              <FactoryOutlinedIcon sx={{ fontSize: 20 }} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography
@@ -593,6 +594,7 @@ export default function App({ user, profile, role, onSignOut }) {
                 currentView === 'return-material'))) && (
             <DashboardPage
               role={role}
+              profile={profile}
               refreshKey={programsVersion + stockVersion}
               onNavigate={handleDashboardNavigate}
               onSelectDesign={navigateToDetail}
@@ -725,9 +727,10 @@ export default function App({ user, profile, role, onSignOut }) {
           left: 0,
           right: 0,
           zIndex: (theme) => theme.zIndex.appBar,
-          borderTop: '1px solid #e6e8ec',
-          backgroundColor: 'rgba(255, 255, 255, 0.98)',
-          backdropFilter: 'blur(12px)',
+          borderTop: '1px solid rgba(226, 232, 240, 0.9)',
+          backgroundColor: 'rgba(255, 255, 255, 0.97)',
+          backdropFilter: 'blur(14px)',
+          boxShadow: '0 -6px 20px rgba(15, 23, 42, 0.06)',
           pb: 'env(safe-area-inset-bottom, 0px)',
         }}
       >

@@ -182,18 +182,18 @@ export default function LoginScreen({
         <Stack spacing={1.25} sx={{ alignItems: 'center', textAlign: 'center' }}>
           <Box
             sx={{
-              width: 52,
-              height: 52,
-              borderRadius: '16px',
-              backgroundColor: '#1e40af',
+              width: 58,
+              height: 58,
+              borderRadius: '18px',
+              background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 55%, #0f766e 100%)',
               color: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(30, 64, 175, 0.22)',
+              boxShadow: '0 10px 24px rgba(30, 64, 175, 0.28)',
             }}
           >
-            <FactoryOutlinedIcon sx={{ fontSize: 28 }} />
+            <FactoryOutlinedIcon sx={{ fontSize: 30 }} />
           </Box>
           <Box>
             <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1.4rem', letterSpacing: '-0.025em' }}>
