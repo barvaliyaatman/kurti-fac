@@ -634,7 +634,7 @@ export default function IssueMaterialPage({
                         error={Boolean(fieldErrors.meterQty)}
                         helperText={fieldErrors.meterQty || (selectedRow ? `Max: ${formatMeters(selectedRow.available_meters)}` : '')}
                         disabled={submitting || !selectedRow}
-                        slotProps={{ htmlInput: { min: 0.001, step: 'any' } }}
+                        slotProps={{ htmlInput: { min: 0.001, step: 'any', inputMode: 'decimal' } }}
                         sx={FIELD_SX}
                       />
                     </Grid>
@@ -675,7 +675,7 @@ export default function IssueMaterialPage({
                         fullWidth
                         startIcon={<OutboundOutlinedIcon fontSize="small" />}
                         disabled={submitting || !selectedRow}
-                        sx={{ minHeight: 38 }}
+                        sx={{ minHeight: { xs: 42, md: 38 } }}
                       >
                         {submitting ? 'Issuing...' : 'Issue Material'}
                       </Button>

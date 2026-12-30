@@ -619,7 +619,40 @@ export default function ReturnMaterialPage({
               </Box>
             ) : (
               <>
-                <TableContainer>
+                {/* Mobile Completed Design Rows (no horizontal scroll) */}
+                <Stack spacing={0.75} sx={{ display: { xs: 'flex', md: 'none' }, p: 1 }}>
+                  {pagedCompletedDesigns.map((d) => (
+                    <Box
+                      key={d.program_id}
+                      sx={{
+                        p: 1.1,
+                        borderRadius: '10px',
+                        border: '1px solid #e2e8f0',
+                        borderLeft: `3px solid ${ERP_TONES.green.accent}`,
+                      }}
+                    >
+                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                          Design {d.program_code}
+                          {d.party_name ? (
+                            <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.65 }}>
+                              {d.party_name}
+                            </Box>
+                          ) : null}
+                        </Typography>
+                      </Stack>
+                      <Stack direction="row" spacing={0.6} sx={{ flexWrap: 'wrap', rowGap: 0.4, mb: 0.5 }}>
+                        <ComponentStatusChip label="Neck" status={d.neck_status} />
+                        <ComponentStatusChip label="Dupatta" status={d.dupatta_status} />
+                      </Stack>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        Neck Returned: <strong>{formatMeters(d.neck_returned_m)}</strong> · Dupatta Returned: <strong>{formatMeters(d.dupatta_returned_m)}</strong>
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+
+                <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
                   <Table size="small">
                     <TableHead>
                       <TableRow>
@@ -669,7 +702,42 @@ export default function ReturnMaterialPage({
               </Box>
             ) : (
               <>
-                <TableContainer>
+                {/* Mobile Return History Rows (no horizontal scroll) */}
+                <Stack spacing={0.75} sx={{ display: { xs: 'flex', md: 'none' }, p: 1 }}>
+                  {pagedReturns.map((r) => {
+                    const isDup = r.material_type === 'DUPATTA';
+                    return (
+                      <Box
+                        key={r.id}
+                        sx={{
+                          p: 1.1,
+                          borderRadius: '10px',
+                          border: '1px solid #e2e8f0',
+                          borderLeft: `3px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
+                        }}
+                      >
+                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 800 }}>
+                            Design {r.program_code} · {formatColorText(r)}
+                          </Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                            {formatMeters(r.meter_qty)}
+                          </Typography>
+                        </Stack>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.2 }}>
+                          {isDup ? 'Dupatta' : 'Neck'} · From {r.source_destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · Ret: {formatDisplayDate(r.return_date)} · Iss: {formatDisplayDate(r.issue_date)}
+                        </Typography>
+                        {r.remarks && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.15 }}>
+                            Note: {r.remarks}
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+
+                <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
                   <Table size="small">
                     <TableHead>
                       <TableRow>

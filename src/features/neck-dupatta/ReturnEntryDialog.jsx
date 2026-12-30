@@ -235,7 +235,7 @@ export default function ReturnEntryDialog({
                       : `Max: ${outstanding.toFixed(2)} m (partial return allowed)`)
                   }
                   disabled={submitting}
-                  slotProps={{ htmlInput: { min: 0.001, step: 'any' } }}
+                  slotProps={{ htmlInput: { min: 0.001, step: 'any', inputMode: 'decimal' } }}
                   sx={FIELD_SX}
                 />
               </Grid>

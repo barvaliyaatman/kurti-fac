@@ -80,6 +80,9 @@ export const theme = createTheme({
           paddingLeft: 12,
           paddingRight: 12,
           transition: 'background-color 140ms ease, border-color 140ms ease',
+          '@media (max-width: 600px)': {
+            minHeight: 36,
+          },
         },
         containedPrimary: {
           '&:hover': {
@@ -154,6 +157,9 @@ export const theme = createTheme({
           borderRadius: 8,
           backgroundColor: '#ffffff',
           fontSize: '0.8rem',
+          '@media (max-width: 600px)': {
+            fontSize: '0.875rem',
+          },
           '& .MuiOutlinedInput-notchedOutline': {
             borderColor: '#cbd5e1',
           },

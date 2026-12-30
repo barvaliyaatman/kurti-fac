@@ -188,7 +188,7 @@ export default function NeckPcsReceiptDialog({
                   error={Boolean(fieldErrors.pcsQty)}
                   helperText={fieldErrors.pcsQty || 'Whole number > 0 (partial allowed)'}
                   disabled={submitting}
-                  slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                  slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric', pattern: '[0-9]*' } }}
                   sx={FIELD_SX}
                 />
               </Grid>

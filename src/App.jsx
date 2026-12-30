@@ -41,6 +41,16 @@ import ReturnMaterialPage from './features/neck-dupatta/ReturnMaterialPage';
 import SettingsPage from './features/settings/SettingsPage';
 import UserManagementPage from './features/users/UserManagementPage';
 
+const MOBILE_NAV_LABELS = {
+  dashboard: 'Home',
+  new: 'New',
+  'fabric-entry': 'Fabric',
+  godown: 'Godown',
+  list: 'Designs',
+  'issue-material': 'Issue',
+  'return-material': 'Return',
+};
+
 const SIDEBAR_WIDTH = 216;
 
 function getRoleBadgeMeta(role) {
@@ -256,6 +266,7 @@ export default function App({ user, profile, role, onSignOut }) {
           backgroundColor: 'rgba(255, 255, 255, 0.96)',
           backdropFilter: 'blur(8px)',
           borderBottom: '1px solid #e2e8f0',
+          pt: 'env(safe-area-inset-top, 0px)',
           zIndex: (theme) => theme.zIndex.drawer + 1,
         }}
       >
@@ -565,12 +576,14 @@ export default function App({ user, profile, role, onSignOut }) {
 
         <Box
           component="main"
+          key={currentView}
+          className="kf-view-enter"
           sx={{
             flex: 1,
             minWidth: 0,
             px: { xs: 1.25, sm: 2.25, md: 2.75 },
-            py: { xs: 1.5, sm: 2.25 },
-            pb: { xs: 10.5, md: 4 },
+            py: { xs: 1.25, sm: 2.25 },
+            pb: { xs: 'calc(80px + env(safe-area-inset-bottom, 0px))', md: 4 },
           }}
         >
           {(currentView === 'dashboard' ||
@@ -703,7 +716,7 @@ export default function App({ user, profile, role, onSignOut }) {
         </Box>
       </Box>
 
-      {/* Mobile Bottom Navigation — Scrollable, touch-friendly, never covers content */}
+      {/* Mobile Bottom Navigation — All items fit side-by-side at 360px+ with safe-area inset */}
       <Paper
         elevation={0}
         sx={{
@@ -715,8 +728,9 @@ export default function App({ user, profile, role, onSignOut }) {
           zIndex: (theme) => theme.zIndex.appBar,
           borderTop: '1px solid #e2e8f0',
           backgroundColor: 'rgba(255, 255, 255, 0.98)',
-          backdropFilter: 'blur(8px)',
+          backdropFilter: 'blur(10px)',
           boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.06)',
+          pb: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         <BottomNavigation
@@ -724,36 +738,47 @@ export default function App({ user, profile, role, onSignOut }) {
           onChange={handleMobileNavChange}
           showLabels
           sx={{
-            height: 56,
-            overflowX: 'auto',
-            justifyContent: { xs: 'flex-start', sm: 'center' },
+            height: 58,
+            width: '100%',
+            justifyContent: 'space-around',
             backgroundColor: 'transparent',
-            '&::-webkit-scrollbar': { display: 'none' },
-            scrollbarWidth: 'none',
+            overflow: 'hidden',
           }}
         >
           {navItems.map((item) => (
             <BottomNavigationAction
               key={item.id}
               value={item.id}
-              label={item.label}
+              label={MOBILE_NAV_LABELS[item.id] || item.label}
+              aria-label={item.label}
               icon={item.icon}
               sx={{
-                minWidth: 78,
-                flexShrink: 0,
-                px: 1,
-                py: 1,
+                minWidth: 0,
+                maxWidth: 'none',
+                flex: 1,
+                px: 0.25,
+                py: 0.75,
                 color: '#64748b',
-                borderTop: '2px solid',
+                borderTop: '2.5px solid',
                 borderTopColor: item.active ? '#2563eb' : 'transparent',
+                '& .MuiSvgIcon-root': {
+                  fontSize: '1.25rem',
+                },
                 '& .MuiBottomNavigationAction-label': {
-                  fontSize: '0.67rem',
-                  fontWeight: item.active ? 700 : 500,
-                  mt: 0.25,
+                  fontSize: '0.62rem',
+                  fontWeight: item.active ? 700 : 600,
+                  mt: 0.2,
+                  lineHeight: 1.1,
                   whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
                 },
                 '&.Mui-selected': {
                   color: '#2563eb',
+                  '& .MuiBottomNavigationAction-label': {
+                    fontSize: '0.62rem',
+                  },
                 },
               }}
             />

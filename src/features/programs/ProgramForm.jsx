@@ -661,23 +661,37 @@ export default function ProgramForm({
               </Grid>
             </Grid>
 
-            <Divider sx={{ my: 3 }} />
+            <Divider sx={{ my: { xs: 2, sm: 3 } }} />
 
-            <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Button color="inherit" onClick={onCancel} disabled={submitting}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="contained"
-                endIcon={<NavigateNextOutlinedIcon fontSize="small" />}
-                disabled={submitting}
-                aria-busy={submitting}
-                sx={{ minHeight: 42, px: 3.5 }}
-              >
-                {submitting ? 'Saving...' : 'Continue: Colors & PCS'}
-              </Button>
-            </Stack>
+            <Box
+              sx={{
+                position: { xs: 'sticky', md: 'static' },
+                bottom: { xs: 'calc(58px + env(safe-area-inset-bottom, 0px))', md: 'auto' },
+                zIndex: 10,
+                mx: { xs: -1.25, sm: -1.75, md: 0 },
+                px: { xs: 1.25, sm: 1.75, md: 0 },
+                py: { xs: 1, md: 0 },
+                backgroundColor: { xs: 'rgba(255, 255, 255, 0.96)', md: 'transparent' },
+                backdropFilter: { xs: 'blur(8px)', md: 'none' },
+                borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+              }}
+            >
+              <Stack direction="row" spacing={1.25} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Button color="inherit" onClick={onCancel} disabled={submitting} sx={{ minHeight: 40 }}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  endIcon={<NavigateNextOutlinedIcon fontSize="small" />}
+                  disabled={submitting}
+                  aria-busy={submitting}
+                  sx={{ minHeight: 42, px: { xs: 2.25, sm: 3 }, flex: { xs: 1, sm: 'initial' }, maxWidth: { xs: 240, sm: 'none' } }}
+                >
+                  {submitting ? 'Saving...' : 'Continue: Colors & PCS'}
+                </Button>
+              </Stack>
+            </Box>
           </Box>
         </SectionCard>
       )}
@@ -861,7 +875,7 @@ export default function ProgramForm({
                               onChange={(e) => updateColorField(idx, 'colorPcs', e.target.value)}
                               error={Boolean(err.colorPcs)}
                               helperText={err.colorPcs || 'Whole number'}
-                              slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                              slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric', pattern: '[0-9]*' } }}
                               disabled={submitting}
                             />
                           </Grid>
@@ -970,43 +984,60 @@ export default function ProgramForm({
               </Stack>
             </SectionCard>
 
-            {/* Step 2 Navigation Bar */}
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={1.5}
-              sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
+            {/* Step 2 Navigation Bar — sticky above bottom nav on mobile */}
+            <Box
+              sx={{
+                position: { xs: 'sticky', md: 'static' },
+                bottom: { xs: 'calc(58px + env(safe-area-inset-bottom, 0px))', md: 'auto' },
+                zIndex: 10,
+                mx: { xs: -1.25, md: 0 },
+                px: { xs: 1.25, md: 0 },
+                py: { xs: 1, md: 0 },
+                backgroundColor: { xs: 'rgba(244, 246, 250, 0.96)', md: 'transparent' },
+                backdropFilter: { xs: 'blur(8px)', md: 'none' },
+                borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+              }}
             >
-              <Button
-                type="button"
-                variant="outlined"
-                color="inherit"
-                startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
-                onClick={() => setActiveStep(0)}
-                disabled={submitting}
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ justifyContent: 'space-between', alignItems: 'center' }}
               >
-                Back to Basic Details
-              </Button>
-
-              <Stack direction="row" spacing={1.25} sx={{ justifyContent: 'flex-end' }}>
                 <Button
+                  type="button"
+                  variant="outlined"
                   color="inherit"
-                  onClick={() => onSuccess?.(savedProgram || { id: targetDesignId })}
+                  startIcon={<ArrowBackOutlinedIcon fontSize="small" />}
+                  onClick={() => setActiveStep(0)}
                   disabled={submitting}
+                  sx={{ minHeight: 40, flexShrink: 0, backgroundColor: '#ffffff' }}
                 >
-                  Skip for Now
+                  <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Back to Basic Details</Box>
+                  <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Back</Box>
                 </Button>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  startIcon={<SaveOutlinedIcon fontSize="small" />}
-                  disabled={submitting}
-                  aria-busy={submitting}
-                  sx={{ minHeight: 42, px: 3.5 }}
-                >
-                  {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Design'}
-                </Button>
+
+                <Stack direction="row" spacing={0.75} sx={{ justifyContent: 'flex-end', flex: { xs: 1, sm: 'initial' } }}>
+                  <Button
+                    color="inherit"
+                    onClick={() => onSuccess?.(savedProgram || { id: targetDesignId })}
+                    disabled={submitting}
+                    sx={{ minHeight: 40, px: { xs: 1, sm: 2 } }}
+                  >
+                    Skip
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    startIcon={<SaveOutlinedIcon fontSize="small" />}
+                    disabled={submitting}
+                    aria-busy={submitting}
+                    sx={{ minHeight: 42, px: { xs: 2, sm: 3.5 }, flex: { xs: 1, sm: 'initial' }, whiteSpace: 'nowrap' }}
+                  >
+                    {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Design'}
+                  </Button>
+                </Stack>
               </Stack>
-            </Stack>
+            </Box>
           </Stack>
         </Box>
       )}

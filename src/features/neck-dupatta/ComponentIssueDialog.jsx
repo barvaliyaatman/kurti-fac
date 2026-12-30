@@ -183,7 +183,7 @@ export default function ComponentIssueDialog({
                   }}
                   error={Boolean(fieldErrors.meterQty)}
                   helperText={fieldErrors.meterQty || `Available: ${formatMeters(maxMeters)}`}
-                  slotProps={{ htmlInput: { min: 0.001, step: 'any' } }}
+                  slotProps={{ htmlInput: { min: 0.001, step: 'any', inputMode: 'decimal' } }}
                   disabled={submitting}
                 />
 

@@ -992,35 +992,49 @@ export default function FabricEntryScreen({
           })}
         </Stack>
 
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={2}
-          sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
+        <Box
+          sx={{
+            position: { xs: 'sticky', md: 'static' },
+            bottom: { xs: 'calc(58px + env(safe-area-inset-bottom, 0px))', md: 'auto' },
+            zIndex: 10,
+            mx: { xs: -1.25, md: 0 },
+            px: { xs: 1.25, md: 0 },
+            py: { xs: 1, md: 0 },
+            backgroundColor: { xs: 'rgba(244, 246, 250, 0.96)', md: 'transparent' },
+            backdropFilter: { xs: 'blur(8px)', md: 'none' },
+            borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+          }}
         >
-          <Button
-            type="button"
-            variant="outlined"
-            startIcon={<AddOutlinedIcon />}
-            onClick={handleAddLine}
-            disabled={submitting}
-            sx={{ minHeight: 42 }}
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ justifyContent: 'space-between', alignItems: 'center' }}
           >
-            Add Color / Line
-          </Button>
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<AddOutlinedIcon fontSize="small" />}
+              onClick={handleAddLine}
+              disabled={submitting}
+              sx={{ minHeight: 42, flexShrink: 0, backgroundColor: '#ffffff' }}
+            >
+              Add Line
+            </Button>
 
-          <Button
-            type="submit"
-            variant="contained"
-            startIcon={<SaveOutlinedIcon />}
-            disabled={submitting}
-            aria-busy={submitting}
-            sx={{ minHeight: 42, px: 5 }}
-          >
-            {submitting
-              ? 'Saving...'
-              : `Save Bill (${lines.length} line${lines.length === 1 ? '' : 's'} · ${totalMeters.toFixed(2)} m)`}
-          </Button>
-        </Stack>
+            <Button
+              type="submit"
+              variant="contained"
+              startIcon={<SaveOutlinedIcon fontSize="small" />}
+              disabled={submitting}
+              aria-busy={submitting}
+              sx={{ minHeight: 42, flex: { xs: 1, sm: 'initial' }, px: { xs: 2, sm: 4 }, whiteSpace: 'nowrap' }}
+            >
+              {submitting
+                ? 'Saving...'
+                : `Save Bill (${totalMeters.toFixed(2)} m)`}
+            </Button>
+          </Stack>
+        </Box>
       </Box>
       )}
 
