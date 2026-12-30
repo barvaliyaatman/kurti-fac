@@ -411,7 +411,7 @@ export default function SettingsPage({
       {tab === 'APP' && (
         <SectionCard
           title="Active Application Policies"
-          subtitle="Read-only summary of confirmed Kurti Factory ERP system rules."
+          subtitle="Read-only summary of confirmed Fabric Management system rules."
           icon={<SecurityOutlinedIcon fontSize="small" />}
           headerTone="neutral"
         >

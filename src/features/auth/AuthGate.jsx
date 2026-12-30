@@ -12,6 +12,7 @@ import {
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import CloudOffOutlinedIcon from '@mui/icons-material/CloudOffOutlined';
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined';
+import BrandMark from '../../components/BrandMark.jsx';
 import defaultAuthService, { isAuthConfigured } from '../../services/authService.js';
 import defaultProfileService, {
   PROFILE_STATUS,
@@ -44,7 +45,13 @@ function AccessStateCard({
     >
       <Card sx={{ width: '100%', maxWidth: 420, borderRadius: '18px', borderColor: '#E4E8F0', boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)' }}>
         <CardContent sx={{ p: { xs: 3, sm: 4 }, '&:last-child': { pb: { xs: 3, sm: 4 } } }}>
-          <Stack spacing={4}>
+          <Stack spacing={3.5}>
+            <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', justifyContent: 'center' }}>
+              <BrandMark size={30} radius="9px" />
+              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', letterSpacing: '-0.015em' }}>
+                Fabric Management
+              </Typography>
+            </Stack>
             <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
               <Box
                 sx={{
@@ -323,8 +330,12 @@ export default function AuthGate({
           px: 4,
         }}
       >
-        <Stack spacing={3} sx={{ alignItems: 'center' }}>
-          <CircularProgress size={32} color="primary" />
+        <Stack spacing={2} sx={{ alignItems: 'center' }}>
+          <BrandMark size={52} radius="15px" sx={{ boxShadow: '0 8px 20px rgba(52, 72, 181, 0.24)' }} />
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#172033', letterSpacing: '-0.02em' }}>
+            Fabric Management
+          </Typography>
+          <CircularProgress size={26} color="primary" />
           <Typography variant="body2" color="text.secondary">
             {label}
           </Typography>

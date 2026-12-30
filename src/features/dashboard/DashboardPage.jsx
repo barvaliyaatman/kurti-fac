@@ -346,7 +346,7 @@ export default function DashboardPage({
             borderRadius: '20px',
             p: { xs: 2, sm: 2.5 },
             color: '#FFFFFF',
-            background: 'linear-gradient(135deg, #3346A8 0%, #27378B 58%, #168C83 100%)',
+            background: 'linear-gradient(135deg, #3448B5 0%, #5B43B8 58%, #0F8B82 100%)',
             boxShadow: '0 10px 26px rgba(51, 70, 168, 0.2)',
           }}
         >

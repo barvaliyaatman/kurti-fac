@@ -1,27 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563eb" />
-      <stop offset="100%" stop-color="#4f46e5" />
+    <linearGradient id="fm-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3448B5" />
+      <stop offset="100%" stop-color="#6244C0" />
+    </linearGradient>
+    <linearGradient id="fm-tape" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F9D92" />
+      <stop offset="100%" stop-color="#22C1B4" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect width="512" height="512" rx="112" fill="url(#fm-bg)" />
+  <!-- Upper Fabric Roll -->
+  <rect x="132" y="138" width="218" height="96" rx="48" fill="#E8EDFC" />
+  <circle cx="180" cy="186" r="48" fill="#FFFFFF" />
+  <circle cx="180" cy="186" r="22" fill="#3448B5" opacity="0.25" />
+  <circle cx="180" cy="186" r="10" fill="#3448B5" />
+  <!-- Lower Fabric Roll -->
+  <rect x="162" y="226" width="222" height="106" rx="53" fill="#FFFFFF" />
+  <circle cx="332" cy="279" r="53" fill="#DDE4FA" />
+  <circle cx="332" cy="279" r="24" fill="#6244C0" opacity="0.28" />
+  <circle cx="332" cy="279" r="11" fill="#6244C0" />
+  <!-- Curved Teal Measuring Tape Ribbon -->
   <path
-    d="M112 368V214l96 50v-50l96 50v-74h96v178H112z"
+    d="M118 332 C164 388, 286 392, 392 326"
     fill="none"
-    stroke="#ffffff"
-    stroke-width="28"
-    stroke-linejoin="round"
+    stroke="url(#fm-tape)"
+    stroke-width="34"
     stroke-linecap="round"
   />
-  <circle cx="192" cy="316" r="16" fill="#dbeafe" />
-  <circle cx="256" cy="316" r="16" fill="#dbeafe" />
-  <circle cx="320" cy="316" r="16" fill="#dbeafe" />
+  <!-- Minimalist Tape Tick Marks -->
   <path
-    d="M328 148c0-26 24-40 48-24"
-    fill="none"
-    stroke="#bfdbfe"
-    stroke-width="20"
+    d="M158 352 L166 338 M202 368 L206 352 M248 372 L248 356 M294 366 L290 350 M338 350 L330 336"
+    stroke="#FFFFFF"
+    stroke-width="6"
     stroke-linecap="round"
+    opacity="0.92"
   />
 </svg>

@@ -12,9 +12,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
+import BrandMark from '../../components/BrandMark.jsx';
 import {
   isAuthConfigured,
   normalizeMobileNumber,
@@ -180,24 +180,10 @@ export default function LoginScreen({
     >
       <Stack spacing={2.5} sx={{ width: '100%', maxWidth: 400, alignItems: 'center' }}>
         <Stack spacing={1.25} sx={{ alignItems: 'center', textAlign: 'center' }}>
-          <Box
-            sx={{
-              width: 58,
-              height: 58,
-              borderRadius: '18px',
-              backgroundColor: '#3346A8',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(51, 70, 168, 0.25)',
-            }}
-          >
-            <FactoryOutlinedIcon sx={{ fontSize: 30 }} />
-          </Box>
+          <BrandMark size={64} radius="18px" sx={{ boxShadow: '0 10px 24px rgba(52, 72, 181, 0.28)' }} />
           <Box>
-            <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#172033', fontSize: '1.42rem', letterSpacing: '-0.025em' }}>
-              Kurti Factory ERP
+            <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#172033', fontSize: '1.46rem', letterSpacing: '-0.025em' }}>
+              Fabric Management
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
               Sign in with your mobile number &amp; password

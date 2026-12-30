@@ -15,7 +15,7 @@ import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 
 /**
- * Kurti Factory ERP — Refined Premium Palette Tokens.
+ * Fabric Management — Refined Premium Palette Tokens.
  * Primary: Deep Royal Blue (#3346A8) · Secondary: Elegant Teal (#168C83)
  * Success: Fresh Green (#15966A) · Warning: Warm Amber (#D99024) · Error: Soft Red (#DC5353)
  */

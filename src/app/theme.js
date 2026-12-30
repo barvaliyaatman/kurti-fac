@@ -1,7 +1,7 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Kurti Factory ERP — Refined Premium Android Design System.
+ * Fabric Management — Refined Premium Android Design System.
  * Primary: Deep Royal Blue (#3346A8) · Secondary: Elegant Teal (#168C83)
  * Background: Soft Cool White (#F5F7FB) · Surface: Pure White (#FFFFFF)
  * Text: Dark Navy (#172033) / Slate Grey (#64748B)

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AppBar,
   Avatar,
@@ -20,8 +20,8 @@ import {
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
 import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
-import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import GetAppOutlinedIcon from '@mui/icons-material/GetAppOutlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
@@ -30,6 +30,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import { IconButton, Tooltip } from '@mui/material';
 import { ERP_TONES, StatusPill } from './components/ErpUi.jsx';
+import BrandMark from './components/BrandMark.jsx';
 import DashboardPage from './features/dashboard/DashboardPage';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
@@ -77,6 +78,31 @@ export default function App({ user, profile, role, onSignOut }) {
   const [programsVersion, setProgramsVersion] = useState(0);
   const [stockVersion, setStockVersion] = useState(0);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const onInstalled = () => setInstallPromptEvent(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) return;
+    try {
+      installPromptEvent.prompt();
+      await installPromptEvent.userChoice;
+    } finally {
+      setInstallPromptEvent(null);
+    }
+  };
 
   const bumpProgramsVersion = () => setProgramsVersion((n) => n + 1);
   const bumpStockVersion = () => setStockVersion((n) => n + 1);
@@ -294,28 +320,22 @@ export default function App({ user, profile, role, onSignOut }) {
               minWidth: 0,
             }}
           >
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: '11px',
-                backgroundColor: '#3346A8',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                boxShadow: '0 3px 10px rgba(51, 70, 168, 0.24)',
-              }}
-            >
-              <FactoryOutlinedIcon sx={{ fontSize: 20 }} />
-            </Box>
+            <BrandMark size={36} radius="11px" />
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 variant="body1"
-                sx={{ fontWeight: 700, lineHeight: 1.15, color: '#172033', letterSpacing: '-0.02em', fontSize: '0.95rem' }}
+                sx={{
+                  fontWeight: 800,
+                  lineHeight: 1.15,
+                  color: '#172033',
+                  letterSpacing: '-0.02em',
+                  fontSize: { xs: '0.9rem', sm: '0.96rem' },
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
               >
-                Kurti Factory
+                Fabric Management
               </Typography>
               <Typography
                 variant="caption"
@@ -331,6 +351,31 @@ export default function App({ user, profile, role, onSignOut }) {
               <Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
                 <StatusPill label={roleBadge.label} tone={roleBadge.tone} />
               </Box>
+            )}
+
+            {installPromptEvent && (
+              <Tooltip title="Install Fabric Management">
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<GetAppOutlinedIcon fontSize="small" />}
+                  onClick={handleInstallApp}
+                  sx={{
+                    minHeight: 36,
+                    px: { xs: 1.1, sm: 1.5 },
+                    borderRadius: '10px',
+                    borderColor: '#C5CEED',
+                    backgroundColor: '#EEF1FB',
+                    color: '#27378B',
+                    fontWeight: 700,
+                    textTransform: 'none',
+                    whiteSpace: 'nowrap',
+                    display: { xs: 'none', sm: 'inline-flex' },
+                  }}
+                >
+                  Install App
+                </Button>
+              </Tooltip>
             )}
 
             {isAdmin && (
@@ -483,6 +528,27 @@ export default function App({ user, profile, role, onSignOut }) {
 
           {/* Admin / System Controls & User Context Footer */}
           <Box sx={{ p: 2 }}>
+            {installPromptEvent && (
+              <Button
+                fullWidth
+                size="small"
+                variant="outlined"
+                startIcon={<GetAppOutlinedIcon fontSize="small" />}
+                onClick={handleInstallApp}
+                sx={{
+                  mb: 1.25,
+                  minHeight: 38,
+                  borderRadius: '10px',
+                  borderColor: '#C5CEED',
+                  backgroundColor: '#EEF1FB',
+                  color: '#27378B',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                }}
+              >
+                Install Fabric App
+              </Button>
+            )}
             <Divider sx={{ mb: 1.25 }} />
             <List disablePadding sx={{ mb: 1.25 }}>
               {isAdmin && (
