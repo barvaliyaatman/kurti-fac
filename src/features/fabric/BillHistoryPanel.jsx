@@ -37,7 +37,9 @@ import {
   CompactPagination,
   ERP_TONES,
   EmptyState,
+  GroupedSheet,
   InfoDatum,
+  ListRow,
   LoadingState,
   SectionCard,
   StatusPill,
@@ -482,35 +484,41 @@ export default function BillHistoryPanel({
         />
       ) : (
         <>
-          {/* Mobile compact bill cards */}
-          <Stack spacing={0.9} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {pagedBills.map((b) => (
-              <Card
+          {/* Native Android Grouped Bill List */}
+          <GroupedSheet sx={{ display: { xs: 'block', md: 'none' } }}>
+            {pagedBills.map((b, idx) => (
+              <ListRow
                 key={b.key}
+                divider={idx < pagedBills.length - 1}
                 onClick={() => onSelectBill?.(b.key)}
-                sx={{
-                  cursor: 'pointer',
-                  borderLeft: `3px solid ${ERP_TONES.blue.accent}`,
-                  '&:hover': { borderColor: '#cbd5e1' },
-                }}
-              >
-                <CardContent sx={{ px: 1.35, py: 1, '&:last-child': { pb: 1 } }}>
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                        Bill {b.bill_number}
-                        <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.75 }}>
-                          {b.supplier_name}
-                        </Box>
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.2 }}>
-                        Bill: {formatDisplayDate(b.bill_date)} · Rec: {formatDisplayDate(b.receipt_date)} · {b.design_count}D · {b.total_rolls}R
-                      </Typography>
-                    </Box>
-                    <StatusPill label={formatMeters(b.total_meters)} tone="blue" />
-                  </Stack>
-                </CardContent>
-              </Card>
+                leading={
+                  <Box
+                    sx={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: '10px',
+                      backgroundColor: ERP_TONES.blue.bg,
+                      color: ERP_TONES.blue.accent,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <ReceiptLongOutlinedIcon sx={{ fontSize: 18 }} />
+                  </Box>
+                }
+                title={`Bill ${b.bill_number}`}
+                subtitle={`${b.supplier_name || 'Unknown'} · Rec ${formatDisplayDate(b.receipt_date)} · ${b.design_count}D · ${b.total_rolls}R`}
+                trailing={
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 800, color: '#1e40af', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+                  >
+                    {formatMeters(b.total_meters)}
+                  </Typography>
+                }
+                showChevron
+              />
             ))}
             <CompactPagination
               totalItems={filteredBills.length}
@@ -518,7 +526,7 @@ export default function BillHistoryPanel({
               pageSize={PAGE_SIZE}
               onPageChange={setPage}
             />
-          </Stack>
+          </GroupedSheet>
 
           {/* Desktop table */}
           <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>

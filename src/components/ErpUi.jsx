@@ -9,53 +9,58 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import ChevronLeftOutlinedIcon from '@mui/icons-material/ChevronLeftOutlined';
 import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
-import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 
 /**
- * Shared compact Textile ERP design system tokens matching Design Detail (f707c07).
+ * Restrained, cohesive Textile Android ERP color tokens.
+ * Primary: Deep Indigo (#1e40af) · Secondary/Stock: Textile Teal (#0f766e)
+ * Semantic only: Ready Emerald (#047857) · Pending Amber (#b45309) · Error Crimson (#b91c1c)
  */
 export const ERP_TONES = Object.freeze({
   blue: {
-    bg: '#eff6ff',
-    chipBg: '#dbeafe',
-    border: '#bfdbfe',
-    accent: '#2563eb',
-    text: '#1e40af',
-    value: '#1d4ed8',
+    bg: '#eef2ff',
+    chipBg: '#e0e7ff',
+    border: '#c7d2fe',
+    strongBorder: '#a5b4fc',
+    accent: '#1e40af',
+    text: '#1e3a8a',
+    value: '#1e40af',
   },
   green: {
-    bg: '#f0fdf4',
-    chipBg: '#dcfce7',
-    border: '#bbf7d0',
-    strongBorder: '#86efac',
-    accent: '#16a34a',
-    text: '#166534',
-    value: '#15803d',
+    bg: '#ecfdf5',
+    chipBg: '#d1fae5',
+    border: '#a7f3d0',
+    strongBorder: '#6ee7b7',
+    accent: '#047857',
+    text: '#065f46',
+    value: '#047857',
   },
   lavender: {
-    bg: '#f5f3ff',
-    chipBg: '#ede9fe',
-    border: '#ddd6fe',
-    accent: '#7c3aed',
-    text: '#5b21b6',
-    value: '#6d28d9',
+    bg: '#f0fdfa',
+    chipBg: '#ccfbf1',
+    border: '#99f6e4',
+    strongBorder: '#5eead4',
+    accent: '#0f766e',
+    text: '#115e59',
+    value: '#0f766e',
   },
   amber: {
     bg: '#fffbeb',
     chipBg: '#fef3c7',
     border: '#fde68a',
-    accent: '#d97706',
+    strongBorder: '#fcd34d',
+    accent: '#b45309',
     text: '#92400e',
     value: '#b45309',
   },
   neutral: {
-    bg: '#f8fafc',
+    bg: '#f8f9fb',
     chipBg: '#f1f5f9',
-    border: '#e2e8f0',
-    strongBorder: '#cbd5e1',
+    border: '#e6e8ec',
+    strongBorder: '#d2d6dc',
     accent: '#475569',
     text: '#334155',
     value: '#0f172a',
@@ -64,7 +69,8 @@ export const ERP_TONES = Object.freeze({
     bg: '#fef2f2',
     chipBg: '#fee2e2',
     border: '#fecaca',
-    accent: '#dc2626',
+    strongBorder: '#fca5a5',
+    accent: '#b91c1c',
     text: '#991b1b',
     value: '#b91c1c',
   },
@@ -75,7 +81,7 @@ export const ERP_FIELD_SX = {
     textTransform: 'none',
     letterSpacing: 'normal',
     marginBottom: 0,
-    fontSize: '0.76rem',
+    fontSize: '0.78rem',
     fontWeight: 500,
   },
   '& .MuiOutlinedInput-root': {
@@ -88,6 +94,236 @@ export const ERP_FIELD_SX = {
   },
 };
 
+/**
+ * Quiet Material 3 section heading placed directly on the canvas above a GroupedSheet.
+ */
+export function SectionHeading({ title, count = null, action = null, sx = {} }) {
+  return (
+    <Stack
+      direction="row"
+      sx={{
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        px: 0.5,
+        mb: 0.75,
+        ...sx,
+      }}
+    >
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+        <Typography
+          variant="caption"
+          sx={{
+            fontWeight: 700,
+            fontSize: '0.7rem',
+            letterSpacing: '0.045em',
+            textTransform: 'uppercase',
+            color: '#64748b',
+          }}
+        >
+          {title}
+        </Typography>
+        {count !== null && count !== undefined && (
+          <Typography
+            variant="caption"
+            sx={{
+              fontWeight: 700,
+              fontSize: '0.68rem',
+              color: '#475569',
+              backgroundColor: '#e6e8ec',
+              px: 0.85,
+              py: 0.1,
+              borderRadius: '9999px',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {count}
+          </Typography>
+        )}
+      </Stack>
+      {action}
+    </Stack>
+  );
+}
+
+/**
+ * Single crisp white surface container with hairline dividers between rows.
+ * Replaces dozens of separate bordered boxes for a true native Android feel.
+ */
+export function GroupedSheet({ children, sx = {} }) {
+  return (
+    <Box
+      sx={{
+        backgroundColor: '#ffffff',
+        border: '1px solid #e6e8ec',
+        borderRadius: '14px',
+        overflow: 'hidden',
+        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.028)',
+        ...sx,
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/**
+ * Flat horizontal summary strip divided vertically by hairlines (zero floating rainbow boxes).
+ */
+export function StatBand({ items = [], sx = {} }) {
+  return (
+    <GroupedSheet sx={{ ...sx }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: `repeat(${Math.min(items.length, 3)}, minmax(0, 1fr))`,
+            sm: `repeat(${items.length}, minmax(0, 1fr))`,
+          },
+        }}
+      >
+        {items.map((item, idx) => {
+          const clickable = typeof item.onClick === 'function';
+          const tone = ERP_TONES[item.tone] || ERP_TONES.neutral;
+          const isActive = Boolean(item.active);
+          return (
+            <Box
+              key={item.label || idx}
+              role={clickable ? 'button' : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              onClick={clickable ? item.onClick : undefined}
+              onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && item.onClick() : undefined}
+              sx={{
+                px: { xs: 1.15, sm: 1.75 },
+                py: { xs: 1.15, sm: 1.35 },
+                cursor: clickable ? 'pointer' : 'default',
+                position: 'relative',
+                backgroundColor: isActive ? '#f8f9ff' : 'transparent',
+                borderRight: idx < items.length - 1 ? '1px solid #eceef2' : 'none',
+                borderBottom: {
+                  xs: items.length > 3 && idx < 3 ? '1px solid #eceef2' : 'none',
+                  sm: 'none',
+                },
+                transition: 'background-color 120ms ease',
+                '&:hover': clickable ? { backgroundColor: '#f8f9fb' } : undefined,
+                '&::after': isActive
+                  ? {
+                    content: '""',
+                    position: 'absolute',
+                    left: 12,
+                    right: 12,
+                    bottom: 0,
+                    height: 2.5,
+                    borderRadius: '2px 2px 0 0',
+                    backgroundColor: tone.accent,
+                  }
+                  : undefined,
+              }}
+            >
+              <Typography
+                variant="caption"
+                sx={{
+                  display: 'block',
+                  fontSize: '0.67rem',
+                  fontWeight: 600,
+                  color: isActive ? tone.text : '#64748b',
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {item.label}
+              </Typography>
+              <Typography
+                sx={{
+                  mt: 0.25,
+                  fontSize: { xs: '1.12rem', sm: '1.26rem' },
+                  fontWeight: 800,
+                  letterSpacing: '-0.02em',
+                  color: item.tone && item.tone !== 'neutral' ? tone.value : '#0f172a',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1.15,
+                }}
+              >
+                {item.value}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Box>
+    </GroupedSheet>
+  );
+}
+
+/**
+ * Native Android-style scannable list row with hairline divider, leading badge, and trailing slot.
+ */
+export function ListRow({
+  leading = null,
+  title,
+  subtitle = '',
+  meta = null,
+  trailing = null,
+  showChevron = false,
+  onClick = null,
+  divider = true,
+  sx = {},
+}) {
+  const clickable = typeof onClick === 'function';
+  return (
+    <Box
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? onClick : undefined}
+      onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
+      sx={{
+        px: { xs: 1.4, sm: 1.75 },
+        py: { xs: 1.15, sm: 1.2 },
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.25,
+        cursor: clickable ? 'pointer' : 'default',
+        borderBottom: divider ? '1px solid #eceef2' : 'none',
+        backgroundColor: '#ffffff',
+        transition: clickable ? 'background-color 110ms ease' : undefined,
+        '&:hover': clickable ? { backgroundColor: '#f8f9fb' } : undefined,
+        '&:active': clickable ? { backgroundColor: '#f1f5f9' } : undefined,
+        ...sx,
+      }}
+    >
+      {leading && <Box sx={{ flexShrink: 0, display: 'flex' }}>{leading}</Box>}
+
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.25, fontSize: '0.84rem' }}
+        >
+          {title}
+        </Typography>
+        {subtitle && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', lineHeight: 1.3, mt: 0.2, fontSize: '0.73rem' }}
+          >
+            {subtitle}
+          </Typography>
+        )}
+        {meta && <Box sx={{ mt: 0.5 }}>{meta}</Box>}
+      </Box>
+
+      {trailing && (
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          {trailing}
+        </Stack>
+      )}
+      {showChevron && (
+        <ChevronRightOutlinedIcon sx={{ fontSize: 18, color: '#94a3b8', flexShrink: 0, ml: -0.25 }} />
+      )}
+    </Box>
+  );
+}
+
 export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', badges = null, actions = null }) {
   const palette = ERP_TONES[tone] || ERP_TONES.blue;
   return (
@@ -97,18 +333,17 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
       sx={{
         justifyContent: 'space-between',
         alignItems: { xs: 'stretch', sm: 'center' },
-        mb: 1.5,
+        mb: 1.75,
       }}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+      <Stack direction="row" spacing={1.15} sx={{ alignItems: 'center', minWidth: 0 }}>
         {icon && (
           <Box
             sx={{
-              width: 32,
-              height: 32,
-              borderRadius: '8px',
+              width: 34,
+              height: 34,
+              borderRadius: '10px',
               backgroundColor: palette.bg,
-              border: `1px solid ${palette.border}`,
               color: palette.accent,
               display: 'flex',
               alignItems: 'center',
@@ -121,7 +356,7 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
         )}
         <Box sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.25 }}>
-            <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.08rem', sm: '1.18rem' } }}>
+            <Typography variant="h2" component="h1" sx={{ fontSize: { xs: '1.16rem', sm: '1.26rem' } }}>
               {title}
             </Typography>
             {badges}
@@ -130,7 +365,7 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
             <Typography
               variant="caption"
               color="text.secondary"
-              sx={{ display: { xs: 'none', sm: 'block' }, lineHeight: 1.25 }}
+              sx={{ display: { xs: 'none', sm: 'block' }, lineHeight: 1.3, mt: 0.15 }}
             >
               {subtitle}
             </Typography>
@@ -147,6 +382,9 @@ export function PageHeader({ icon = null, title, subtitle = '', tone = 'blue', b
   );
 }
 
+/**
+ * Refined restrained MetricTile (kept for full backwards compatibility).
+ */
 export function MetricTile({
   icon = null,
   label,
@@ -164,39 +402,36 @@ export function MetricTile({
       onClick={clickable ? onClick : undefined}
       onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
       sx={{
-        px: { xs: 1.25, sm: 1.5 },
-        py: { xs: 0.9, sm: 1.1 },
-        borderRadius: '9px',
-        backgroundColor: p.bg,
-        border: `1px solid ${p.border}`,
+        px: { xs: 1.25, sm: 1.6 },
+        py: { xs: 1, sm: 1.2 },
+        borderRadius: '12px',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e6e8ec',
         height: '100%',
-        minHeight: { xs: 56, sm: 62 },
+        minHeight: { xs: 58, sm: 64 },
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
         gap: 0.2,
         cursor: clickable ? 'pointer' : 'default',
         transition: clickable ? 'border-color 140ms ease, background-color 140ms ease' : undefined,
-        '&:hover': clickable
-          ? {
-            borderColor: p.accent,
-          }
-          : undefined,
+        '&:hover': clickable ? { borderColor: p.accent, backgroundColor: '#fafbff' } : undefined,
       }}
     >
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: p.text }}>
+      <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center' }}>
+        <Box sx={{ width: 6, height: 6, borderRadius: '9999px', backgroundColor: p.accent, flexShrink: 0 }} />
         {icon}
-        <Typography variant="caption" sx={{ color: p.text, fontWeight: 700, fontSize: '0.68rem', lineHeight: 1.15 }}>
+        <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, fontSize: '0.69rem', lineHeight: 1.15 }}>
           {label}
         </Typography>
       </Stack>
       <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
         <Typography
-          variant="h3"
           sx={{
-            fontSize: { xs: '1.05rem', sm: '1.18rem' },
+            fontSize: { xs: '1.12rem', sm: '1.22rem' },
             fontWeight: 800,
-            color: p.value,
+            letterSpacing: '-0.02em',
+            color: tone === 'neutral' ? '#0f172a' : p.value,
             fontVariantNumeric: 'tabular-nums',
             lineHeight: 1.15,
           }}
@@ -204,7 +439,7 @@ export function MetricTile({
           {value}
         </Typography>
         {sublabel && (
-          <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.65rem', lineHeight: 1.1 }}>
+          <Typography variant="caption" sx={{ color: '#94a3b8', fontSize: '0.66rem', lineHeight: 1.1 }}>
             {sublabel}
           </Typography>
         )}
@@ -224,11 +459,11 @@ export function StatusPill({ label, tone = 'neutral', icon = null, variant = 'so
       sx={{
         backgroundColor: isSoft ? p.chipBg : '#ffffff',
         color: p.text,
-        border: `1px solid ${p.strongBorder || p.border}`,
+        border: isSoft ? 'none' : `1px solid ${p.strongBorder || p.border}`,
         fontWeight: 700,
-        height: 20,
+        height: 21,
         fontSize: '0.68rem',
-        '& .MuiChip-label': { px: 0.9 },
+        '& .MuiChip-label': { px: 0.95 },
         '& .MuiChip-icon': { color: p.accent, fontSize: 13, ml: 0.5 },
       }}
     />
@@ -239,7 +474,7 @@ export function SectionCard({
   title = '',
   subtitle = '',
   icon = null,
-  headerTone = 'neutral',
+  headerTone = 'white',
   headerRight = null,
   children,
   sx = {},
@@ -259,11 +494,11 @@ export function SectionCard({
       {hasHeader && (
         <Box
           sx={{
-            px: { xs: 1.25, sm: 1.75 },
-            py: 0.9,
-            backgroundColor: headerTone === 'white' ? '#ffffff' : p.bg,
+            px: { xs: 1.4, sm: 1.75 },
+            py: 1.05,
+            backgroundColor: headerTone === 'white' || headerTone === 'neutral' ? '#ffffff' : p.bg,
             borderBottom: '1px solid',
-            borderColor: headerTone === 'white' ? '#f1f5f9' : p.border,
+            borderColor: headerTone === 'white' || headerTone === 'neutral' ? '#eceef2' : p.border,
           }}
         >
           <Stack
@@ -271,18 +506,18 @@ export function SectionCard({
             spacing={0.75}
             sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
           >
-            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+            <Stack direction="row" spacing={0.85} sx={{ alignItems: 'center', minWidth: 0 }}>
               {icon && (
-                <Box sx={{ color: p.accent, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <Box sx={{ color: headerTone === 'white' || headerTone === 'neutral' ? '#1e40af' : p.accent, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                   {icon}
                 </Box>
               )}
               <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 700, color: headerTone === 'white' ? '#0f172a' : p.text, lineHeight: 1.2 }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, color: headerTone === 'white' || headerTone === 'neutral' ? '#0f172a' : p.text, lineHeight: 1.2 }}>
                   {title}
                 </Typography>
                 {subtitle && (
-                  <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.68rem', lineHeight: 1.15 }}>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.7rem', lineHeight: 1.2 }}>
                     {subtitle}
                   </Typography>
                 )}
@@ -296,7 +531,7 @@ export function SectionCard({
           </Stack>
         </Box>
       )}
-      <CardContent sx={{ p: { xs: 1.25, sm: 1.75 }, '&:last-child': { pb: { xs: 1.25, sm: 1.75 } }, ...contentSx }}>
+      <CardContent sx={{ p: { xs: 1.4, sm: 1.75 }, '&:last-child': { pb: { xs: 1.4, sm: 1.75 } }, ...contentSx }}>
         {children}
       </CardContent>
     </Card>
@@ -306,13 +541,13 @@ export function SectionCard({
 export function InfoDatum({ icon = null, label, value, valueColor = '#0f172a' }) {
   return (
     <Box>
-      <Stack direction="row" spacing={0.4} sx={{ alignItems: 'center', color: '#64748b' }}>
+      <Stack direction="row" spacing={0.45} sx={{ alignItems: 'center', color: '#64748b' }}>
         {icon}
-        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.67rem' }}>
+        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.68rem' }}>
           {label}
         </Typography>
       </Stack>
-      <Typography variant="body2" sx={{ fontWeight: 700, color: valueColor, fontVariantNumeric: 'tabular-nums', lineHeight: 1.25 }}>
+      <Typography variant="body2" sx={{ fontWeight: 700, color: valueColor, fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}>
         {value}
       </Typography>
     </Box>
@@ -321,9 +556,9 @@ export function InfoDatum({ icon = null, label, value, valueColor = '#0f172a' })
 
 export function LoadingState({ label = 'Loading...' }) {
   return (
-    <Box role="status" sx={{ py: 5, textAlign: 'center' }}>
-      <CircularProgress size={22} />
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+    <Box role="status" sx={{ py: 6, textAlign: 'center' }}>
+      <CircularProgress size={24} thickness={4} />
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.25 }}>
         {label}
       </Typography>
     </Box>
@@ -332,45 +567,38 @@ export function LoadingState({ label = 'Loading...' }) {
 
 export function EmptyState({ icon = null, title, description = '', action = null }) {
   return (
-    <Card>
-      <CardContent sx={{ py: { xs: 3, sm: 4 }, px: 2, textAlign: 'center' }}>
-        <Stack spacing={1} sx={{ alignItems: 'center' }}>
-          {icon && (
-            <Box
-              sx={{
-                width: 38,
-                height: 38,
-                borderRadius: '10px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                color: '#64748b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {icon}
-            </Box>
-          )}
-          <Typography variant="body1" sx={{ fontWeight: 700, color: '#0f172a' }}>
-            {title}
+    <Box sx={{ py: { xs: 3.5, sm: 4.5 }, px: 2, textAlign: 'center' }}>
+      <Stack spacing={1.1} sx={{ alignItems: 'center' }}>
+        {icon && (
+          <Box
+            sx={{
+              width: 44,
+              height: 44,
+              borderRadius: '14px',
+              backgroundColor: '#f1f5f9',
+              color: '#64748b',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {icon}
+          </Box>
+        )}
+        <Typography variant="body1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+          {title}
+        </Typography>
+        {description && (
+          <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 360 }}>
+            {description}
           </Typography>
-          {description && (
-            <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 380 }}>
-              {description}
-            </Typography>
-          )}
-          {action && <Box sx={{ pt: 0.5 }}>{action}</Box>}
-        </Stack>
-      </CardContent>
-    </Card>
+        )}
+        {action && <Box sx={{ pt: 0.75 }}>{action}</Box>}
+      </Stack>
+    </Box>
   );
 }
 
-/**
- * Lightweight, mobile-friendly client-side pagination bar for long ERP lists.
- * Hidden automatically when `totalItems <= pageSize`.
- */
 export function CompactPagination({
   totalItems = 0,
   page = 1,
@@ -390,13 +618,13 @@ export function CompactPagination({
       sx={{
         px: 1.5,
         py: 1,
-        borderTop: '1px solid #e2e8f0',
-        backgroundColor: '#f8fafc',
+        borderTop: '1px solid #eceef2',
+        backgroundColor: '#f8f9fb',
         justifyContent: 'space-between',
         alignItems: 'center',
       }}
     >
-      <Typography variant="caption" sx={{ fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
+      <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
         {start}–{end} of {totalItems}
       </Typography>
       <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
@@ -407,11 +635,11 @@ export function CompactPagination({
           disabled={safePage <= 1}
           onClick={() => onPageChange?.(safePage - 1)}
           startIcon={<ChevronLeftOutlinedIcon sx={{ fontSize: 15 }} />}
-          sx={{ minHeight: 28, px: 1 }}
+          sx={{ minHeight: 30, px: 1 }}
         >
           Prev
         </Button>
-        <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', minWidth: 40, textAlign: 'center' }}>
+        <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', minWidth: 38, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
           {safePage}/{totalPages}
         </Typography>
         <Button
@@ -421,7 +649,7 @@ export function CompactPagination({
           disabled={safePage >= totalPages}
           onClick={() => onPageChange?.(safePage + 1)}
           endIcon={<ChevronRightOutlinedIcon sx={{ fontSize: 15 }} />}
-          sx={{ minHeight: 28, px: 1 }}
+          sx={{ minHeight: 30, px: 1 }}
         >
           Next
         </Button>
@@ -466,7 +694,6 @@ export function friendlyErrorMessage(rawError, fallback = 'Something went wrong.
   if (lower.includes('timeout') || lower.includes('timed out')) {
     return 'The request took too long. Please check your internet connection and try again.';
   }
-  // Hide raw PostgreSQL SQL details if present
   if (/relation "public\.|syntax error at or near|column ".*" does not exist|pgrst\d+/i.test(msg)) {
     return fallback;
   }
@@ -475,7 +702,6 @@ export function friendlyErrorMessage(rawError, fallback = 'Something went wrong.
 
 /**
  * Compact, actionable confirmation banner shown after completing a key task.
- * Tells staff what succeeded and offers 1–2 obvious next-step buttons.
  */
 export function NextStepBanner({
   title = 'Saved successfully',
@@ -487,27 +713,27 @@ export function NextStepBanner({
     <Box
       role="status"
       sx={{
-        mb: 1.5,
-        px: 1.35,
-        py: 1.1,
-        borderRadius: '10px',
+        mb: 1.75,
+        px: 1.5,
+        py: 1.25,
+        borderRadius: '14px',
         backgroundColor: ERP_TONES.green.bg,
-        border: `1px solid ${ERP_TONES.green.strongBorder}`,
+        border: `1px solid ${ERP_TONES.green.border}`,
       }}
     >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
+        spacing={1.1}
         sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
       >
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
-          <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 19, color: ERP_TONES.green.accent, mt: 0.15, flexShrink: 0 }} />
+        <Stack direction="row" spacing={1.1} sx={{ alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
+          <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 20, color: ERP_TONES.green.accent, mt: 0.1, flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" sx={{ fontWeight: 700, color: ERP_TONES.green.text, lineHeight: 1.25 }}>
               {title}
             </Typography>
             {description && (
-              <Typography variant="caption" sx={{ color: '#166534', display: 'block', lineHeight: 1.3, mt: 0.2 }}>
+              <Typography variant="caption" sx={{ color: '#065f46', display: 'block', lineHeight: 1.32, mt: 0.2 }}>
                 {description}
               </Typography>
             )}
@@ -523,7 +749,7 @@ export function NextStepBanner({
               color={idx === 0 ? 'success' : 'inherit'}
               startIcon={act.icon || undefined}
               onClick={act.onClick}
-              sx={{ minHeight: 30, px: 1.25, whiteSpace: 'nowrap', backgroundColor: idx === 0 ? undefined : '#ffffff' }}
+              sx={{ minHeight: 32, px: 1.25, whiteSpace: 'nowrap', backgroundColor: idx === 0 ? undefined : '#ffffff' }}
             >
               {act.label}
             </Button>

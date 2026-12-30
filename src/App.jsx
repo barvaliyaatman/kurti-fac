@@ -264,15 +264,15 @@ export default function App({ user, profile, role, onSignOut }) {
         color="inherit"
         sx={{
           backgroundColor: 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(8px)',
-          borderBottom: '1px solid #e2e8f0',
+          backdropFilter: 'blur(12px)',
+          borderBottom: '1px solid #e6e8ec',
           pt: 'env(safe-area-inset-top, 0px)',
           zIndex: (theme) => theme.zIndex.drawer + 1,
         }}
       >
         <Toolbar
           sx={{
-            minHeight: { xs: 50, md: 54 },
+            minHeight: { xs: 54, md: 56 },
             px: { xs: 1.5, sm: 2.5, md: 3 },
             justifyContent: 'space-between',
             gap: 1.25,
@@ -285,7 +285,7 @@ export default function App({ user, profile, role, onSignOut }) {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 1.5,
+              gap: 1.25,
               cursor: 'pointer',
               background: 'none',
               border: 'none',
@@ -296,30 +296,29 @@ export default function App({ user, profile, role, onSignOut }) {
           >
             <Box
               sx={{
-                width: 36,
-                height: 36,
+                width: 34,
+                height: 34,
                 borderRadius: '10px',
-                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                backgroundColor: '#1e40af',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)',
               }}
             >
-              <FactoryOutlinedIcon fontSize="small" />
+              <FactoryOutlinedIcon sx={{ fontSize: 19 }} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 variant="body1"
-                sx={{ fontWeight: 800, lineHeight: 1.15, color: '#0f172a', letterSpacing: '-0.01em' }}
+                sx={{ fontWeight: 700, lineHeight: 1.15, color: '#0f172a', letterSpacing: '-0.02em', fontSize: '0.95rem' }}
               >
-                Kurti Factory ERP
+                Kurti Factory
               </Typography>
               <Typography
                 variant="caption"
-                sx={{ display: 'block', lineHeight: 1.15, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                sx={{ display: 'block', lineHeight: 1.15, color: '#64748b', fontSize: '0.68rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
                 {profile?.full_name || user?.phone || 'Production Workspace'}
               </Typography>
@@ -716,7 +715,7 @@ export default function App({ user, profile, role, onSignOut }) {
         </Box>
       </Box>
 
-      {/* Mobile Bottom Navigation — All items fit side-by-side at 360px+ with safe-area inset */}
+      {/* Mobile Bottom Navigation — Material 3 pill indicator, all items fit side-by-side at 360px+ */}
       <Paper
         elevation={0}
         sx={{
@@ -726,10 +725,9 @@ export default function App({ user, profile, role, onSignOut }) {
           left: 0,
           right: 0,
           zIndex: (theme) => theme.zIndex.appBar,
-          borderTop: '1px solid #e2e8f0',
+          borderTop: '1px solid #e6e8ec',
           backgroundColor: 'rgba(255, 255, 255, 0.98)',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.06)',
+          backdropFilter: 'blur(12px)',
           pb: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
@@ -738,7 +736,7 @@ export default function App({ user, profile, role, onSignOut }) {
           onChange={handleMobileNavChange}
           showLabels
           sx={{
-            height: 58,
+            height: 62,
             width: '100%',
             justifyContent: 'space-around',
             backgroundColor: 'transparent',
@@ -751,23 +749,37 @@ export default function App({ user, profile, role, onSignOut }) {
               value={item.id}
               label={MOBILE_NAV_LABELS[item.id] || item.label}
               aria-label={item.label}
-              icon={item.icon}
+              icon={
+                <Box
+                  sx={{
+                    width: 44,
+                    height: 26,
+                    borderRadius: '9999px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: item.active ? '#e0e7ff' : 'transparent',
+                    color: item.active ? '#1e40af' : '#64748b',
+                    transition: 'background-color 150ms ease, color 150ms ease',
+                  }}
+                >
+                  {item.icon}
+                </Box>
+              }
               sx={{
                 minWidth: 0,
                 maxWidth: 'none',
                 flex: 1,
-                px: 0.25,
+                px: 0.15,
                 py: 0.75,
                 color: '#64748b',
-                borderTop: '2.5px solid',
-                borderTopColor: item.active ? '#2563eb' : 'transparent',
                 '& .MuiSvgIcon-root': {
-                  fontSize: '1.25rem',
+                  fontSize: '1.15rem',
                 },
                 '& .MuiBottomNavigationAction-label': {
-                  fontSize: '0.62rem',
-                  fontWeight: item.active ? 700 : 600,
-                  mt: 0.2,
+                  fontSize: '0.61rem',
+                  fontWeight: item.active ? 700 : 500,
+                  mt: 0.3,
                   lineHeight: 1.1,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -775,9 +787,10 @@ export default function App({ user, profile, role, onSignOut }) {
                   maxWidth: '100%',
                 },
                 '&.Mui-selected': {
-                  color: '#2563eb',
+                  color: '#1e3a8a',
                   '& .MuiBottomNavigationAction-label': {
-                    fontSize: '0.62rem',
+                    fontSize: '0.61rem',
+                    fontWeight: 700,
                   },
                 },
               }}

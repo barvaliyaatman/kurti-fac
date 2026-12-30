@@ -3,20 +3,16 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Grid,
+  IconButton,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
 import ArrowForwardOutlinedIcon from '@mui/icons-material/ArrowForwardOutlined';
 import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOutlined';
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
-import ColorLensOutlinedIcon from '@mui/icons-material/ColorLensOutlined';
-import ContentCutOutlinedIcon from '@mui/icons-material/ContentCutOutlined';
-import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
-import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
-import HourglassEmptyOutlinedIcon from '@mui/icons-material/HourglassEmptyOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
@@ -26,10 +22,11 @@ import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import {
   ERP_TONES,
   EmptyState,
+  GroupedSheet,
+  ListRow,
   LoadingState,
-  MetricTile,
-  PageHeader,
-  SectionCard,
+  SectionHeading,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -44,12 +41,68 @@ function formatMeters(val) {
   return `${Number(val || 0).toFixed(2)} m`;
 }
 
+function QuickActionTile({ icon, label, tone = 'blue', onClick }) {
+  const p = ERP_TONES[tone] || ERP_TONES.blue;
+  return (
+    <Box
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick?.()}
+      sx={{
+        p: { xs: 1.1, sm: 1.35 },
+        borderRadius: '14px',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e6e8ec',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 0.75,
+        cursor: 'pointer',
+        textAlign: 'center',
+        minHeight: 74,
+        transition: 'background-color 120ms ease, border-color 120ms ease, transform 90ms ease',
+        '&:hover': { backgroundColor: '#f8f9fb', borderColor: '#d2d6dc' },
+        '&:active': { transform: 'scale(0.98)' },
+      }}
+    >
+      <Box
+        sx={{
+          width: 34,
+          height: 34,
+          borderRadius: '10px',
+          backgroundColor: p.bg,
+          color: p.accent,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {icon}
+      </Box>
+      <Typography
+        variant="caption"
+        sx={{
+          fontWeight: 700,
+          color: '#0f172a',
+          fontSize: '0.72rem',
+          lineHeight: 1.15,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </Typography>
+    </Box>
+  );
+}
+
 /**
- * ERP Dashboard:
- *  - Modern textile ERP summary tiles derived strictly from live Supabase data.
- *  - NO cross-design meter totals on Dashboard; NO completed-cutting count.
- *  - Recent Activities derived strictly from real issue records when available.
- *  - Role-aware Quick Access shortcuts.
+ * Native Android-style Factory Hub Dashboard:
+ *  - Clean unified StatBand (zero rainbow boxes, zero cross-design meter totals)
+ *  - Thumb-friendly 4-tile Quick Actions row
+ *  - Single GroupedSheet task queue telling staff immediately what needs attention
+ *  - Single GroupedSheet Design Overview & Recent Issues timelines
  */
 export default function DashboardPage({
   role,
@@ -129,7 +182,7 @@ export default function DashboardPage({
       .sort((a, b) =>
         (b.created_at || b.issue_date || '').localeCompare(a.created_at || a.issue_date || '')
       )
-      .slice(0, 5);
+      .slice(0, 6);
   }, [canViewStock, issues]);
 
   const pendingTasks = useMemo(() => {
@@ -139,21 +192,21 @@ export default function DashboardPage({
         id: 'need-fabric',
         tone: 'amber',
         title: `${designsPendingFabricCount} ${designsPendingFabricCount === 1 ? 'Design needs' : 'Designs need'} fabric`,
-        subtitle: isAdmin ? 'Record incoming rolls and bill details.' : 'Waiting for fabric entry.',
-        actionLabel: isAdmin ? 'Add Fabric' : 'View Godown',
+        subtitle: isAdmin ? 'Add incoming rolls & bill details' : 'Waiting for fabric entry',
+        actionLabel: isAdmin ? 'Add Fabric' : 'View',
         target: isAdmin ? 'fabric-entry' : 'godown',
-        icon: <Inventory2OutlinedIcon sx={{ fontSize: 16 }} />,
+        icon: <Inventory2OutlinedIcon sx={{ fontSize: 18 }} />,
       });
     }
     if (canViewStock && (summary.pendingNeckIssue > 0 || summary.pendingDupattaIssue > 0)) {
       tasks.push({
         id: 'issue-material',
         tone: 'blue',
-        title: `${summary.pendingNeckIssue} Neck · ${summary.pendingDupattaIssue} Dupatta to issue`,
-        subtitle: 'Ready to send for Embroidery or Khatli work.',
-        actionLabel: isAdmin ? 'Issue Material' : 'View Pending',
+        title: `${summary.pendingNeckIssue} Neck · ${summary.pendingDupattaIssue} Dupatta ready to issue`,
+        subtitle: 'Send to Embroidery or Khatli work',
+        actionLabel: isAdmin ? 'Issue' : 'View',
         target: 'issue-material',
-        icon: <OutboundOutlinedIcon sx={{ fontSize: 16 }} />,
+        icon: <OutboundOutlinedIcon sx={{ fontSize: 18 }} />,
       });
     }
     if (canViewStock && (summary.pendingNeckReturn > 0 || summary.pendingDupattaReturn > 0)) {
@@ -161,216 +214,211 @@ export default function DashboardPage({
         id: 'return-material',
         tone: 'lavender',
         title: `${summary.pendingNeckReturn} Neck · ${summary.pendingDupattaReturn} Dupatta pending return`,
-        subtitle: 'Record material received back at Godown.',
-        actionLabel: isAdmin ? 'Receive Material' : 'View Returns',
+        subtitle: 'Record meters received back at Godown',
+        actionLabel: isAdmin ? 'Receive' : 'View',
         target: 'return-material',
-        icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 16 }} />,
+        icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 18 }} />,
       });
     }
     return tasks;
   }, [canViewStock, isAdmin, designsPendingFabricCount, summary.pendingNeckIssue, summary.pendingDupattaIssue, summary.pendingNeckReturn, summary.pendingDupattaReturn]);
 
+  const statItems = useMemo(
+    () => [
+      { label: 'Designs', value: summary.totalDesigns, onClick: () => onNavigate?.('list') },
+      { label: 'Colors', value: summary.totalColors, onClick: () => onNavigate?.('list') },
+      {
+        label: 'In Stock',
+        value: canViewStock ? designsWithStockCount : '—',
+        tone: canViewStock && designsWithStockCount > 0 ? 'green' : 'neutral',
+        onClick: canViewStock ? () => onNavigate?.('godown') : undefined,
+      },
+      {
+        label: 'Need Fabric',
+        value: canViewStock ? designsPendingFabricCount : '—',
+        tone: canViewStock && designsPendingFabricCount > 0 ? 'amber' : 'neutral',
+        onClick: canViewStock ? () => onNavigate?.('godown') : undefined,
+      },
+      { label: 'Cutting', value: summary.sentToCutting, onClick: () => onNavigate?.('list') },
+    ],
+    [summary, canViewStock, designsWithStockCount, designsPendingFabricCount, onNavigate]
+  );
+
   return (
-    <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
-      <PageHeader
-        icon={<DashboardOutlinedIcon fontSize="small" />}
-        title="Dashboard"
-        subtitle={
-          isAdmin
-            ? 'See what work is pending and jump straight into the next step.'
-            : role === 'OWNER'
-              ? 'Live factory overview of Designs, stock availability, and pending work.'
-              : 'View your Designs and open details with one tap.'
-        }
-        tone="blue"
-        actions={
-          <Button
+    <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
+      {/* Clean native header */}
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.75 }}>
+        <Box>
+          <Typography variant="h1" component="h1" sx={{ fontSize: { xs: '1.28rem', sm: '1.4rem' } }}>
+            Overview
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {isAdmin
+              ? 'Today’s factory status & pending actions'
+              : role === 'OWNER'
+                ? 'Live summary of stock & pending work'
+                : 'Your assigned Designs'}
+          </Typography>
+        </Box>
+        <Tooltip title="Refresh">
+          <IconButton
             size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<RefreshOutlinedIcon fontSize="small" />}
+            aria-label="Refresh dashboard"
             onClick={loadDashboard}
             disabled={loading}
+            sx={{
+              border: '1px solid #e6e8ec',
+              backgroundColor: '#ffffff',
+              width: 36,
+              height: 36,
+            }}
           >
-            Refresh
-          </Button>
-        }
-      />
+            <RefreshOutlinedIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
 
       {error && (
         <Alert
           severity="error"
           role="alert"
           action={<Button color="inherit" size="small" onClick={loadDashboard}>Retry</Button>}
-          sx={{ mb: 2.5 }}
+          sx={{ mb: 1.75 }}
         >
           {error}
         </Alert>
       )}
 
       {loading ? (
-        <LoadingState label="Loading Dashboard..." />
+        <LoadingState label="Loading overview..." />
       ) : (
-        <Stack spacing={1.5}>
-          {/* 1. Core Summary Metric Cards — compact, uniform height */}
-          <Grid container spacing={1}>
-            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
-              <MetricTile
-                label="Designs"
-                value={summary.totalDesigns}
-                tone="blue"
-                onClick={() => onNavigate?.('list')}
-              />
-            </Grid>
-            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
-              <MetricTile
-                label="Colors"
-                value={summary.totalColors}
-                tone="lavender"
-                onClick={() => onNavigate?.('list')}
-              />
-            </Grid>
-            <Grid size={{ xs: 4, sm: 4, md: 2.4 }}>
-              <MetricTile
-                label="In Stock"
-                value={canViewStock ? `${designsWithStockCount}` : '—'}
-                tone="green"
-                onClick={canViewStock ? () => onNavigate?.('godown') : undefined}
-              />
-            </Grid>
-            <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
-              <MetricTile
-                label="Pending Fabric"
-                value={canViewStock ? `${designsPendingFabricCount}` : '—'}
-                tone="amber"
-                onClick={canViewStock ? () => onNavigate?.('godown') : undefined}
-              />
-            </Grid>
-            <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
-              <MetricTile
-                label="Sent to Cutting"
-                value={summary.sentToCutting}
-                tone="neutral"
-                onClick={() => onNavigate?.('list')}
-              />
-            </Grid>
-          </Grid>
+        <Stack spacing={2.25}>
+          {/* 1. Unified flat StatBand (no rainbow boxes) */}
+          <StatBand items={statItems} />
 
-          {/* 2. Task-Based Next Steps — tells users immediately what to do next */}
+          {/* 2. Quick Actions Grid (Android business-app style) */}
+          {isAdmin ? (
+            <Grid container spacing={1}>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile
+                  icon={<AddBoxOutlinedIcon sx={{ fontSize: 19 }} />}
+                  label="New Design"
+                  tone="blue"
+                  onClick={() => onNavigate?.('new')}
+                />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile
+                  icon={<Inventory2OutlinedIcon sx={{ fontSize: 19 }} />}
+                  label="Add Fabric"
+                  tone="lavender"
+                  onClick={() => onNavigate?.('fabric-entry')}
+                />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile
+                  icon={<OutboundOutlinedIcon sx={{ fontSize: 19 }} />}
+                  label="Issue"
+                  tone="blue"
+                  onClick={() => onNavigate?.('issue-material')}
+                />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile
+                  icon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 19 }} />}
+                  label="Receive"
+                  tone="amber"
+                  onClick={() => onNavigate?.('return-material')}
+                />
+              </Grid>
+            </Grid>
+          ) : canViewStock ? (
+            <Grid container spacing={1}>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile icon={<ListAltOutlinedIcon sx={{ fontSize: 19 }} />} label="Designs" tone="blue" onClick={() => onNavigate?.('list')} />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile icon={<WarehouseOutlinedIcon sx={{ fontSize: 19 }} />} label="Godown" tone="lavender" onClick={() => onNavigate?.('godown')} />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile icon={<OutboundOutlinedIcon sx={{ fontSize: 19 }} />} label="Issues" tone="blue" onClick={() => onNavigate?.('issue-material')} />
+              </Grid>
+              <Grid size={{ xs: 3 }}>
+                <QuickActionTile icon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 19 }} />} label="Returns" tone="amber" onClick={() => onNavigate?.('return-material')} />
+              </Grid>
+            </Grid>
+          ) : null}
+
+          {/* 3. Task Queue — grouped hairline list */}
           {canViewStock && (
-            <SectionCard
-              title={pendingTasks.length > 0 ? `What Needs Attention (${pendingTasks.length})` : 'Pending Work'}
-              subtitle={pendingTasks.length > 0 ? 'Tap an action to go straight to that task.' : ''}
-              icon={pendingTasks.length > 0 ? <HourglassEmptyOutlinedIcon sx={{ fontSize: 16 }} /> : <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
-              headerTone={pendingTasks.length > 0 ? 'amber' : 'green'}
-              contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
-            >
-              {pendingTasks.length === 0 ? (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', py: 0.4 }}>
-                  <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 18, color: ERP_TONES.green.accent }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: ERP_TONES.green.text }}>
-                    All clear! No pending fabric entries, issues, or returns right now.
-                  </Typography>
-                </Stack>
-              ) : (
-                <Stack spacing={0.75}>
-                  {pendingTasks.map((t) => {
+            <Box>
+              <SectionHeading title="Needs Attention" count={pendingTasks.length} />
+              <GroupedSheet>
+                {pendingTasks.length === 0 ? (
+                  <ListRow
+                    divider={false}
+                    leading={
+                      <Box sx={{ width: 34, height: 34, borderRadius: '10px', backgroundColor: ERP_TONES.green.bg, color: ERP_TONES.green.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 19 }} />
+                      </Box>
+                    }
+                    title="All caught up"
+                    subtitle="No pending fabric entries, issues, or returns right now."
+                  />
+                ) : (
+                  pendingTasks.map((t, idx) => {
                     const p = ERP_TONES[t.tone] || ERP_TONES.blue;
                     return (
-                      <Stack
+                      <ListRow
                         key={t.id}
-                        direction={{ xs: 'column', sm: 'row' }}
-                        spacing={0.85}
-                        sx={{
-                          px: 1.25,
-                          py: 0.9,
-                          borderRadius: '8px',
-                          backgroundColor: p.bg,
-                          border: `1px solid ${p.border}`,
-                          borderLeft: `3px solid ${p.accent}`,
-                          justifyContent: 'space-between',
-                          alignItems: { xs: 'stretch', sm: 'center' },
-                        }}
-                      >
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, color: p.text, lineHeight: 1.2 }}>
-                            {t.title}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: '#475569', display: 'block', lineHeight: 1.2, mt: 0.2 }}>
-                            {t.subtitle}
-                          </Typography>
-                        </Box>
-                        <Button
-                          size="small"
-                          variant={isAdmin ? 'contained' : 'outlined'}
-                          startIcon={t.icon}
-                          onClick={() => onNavigate?.(t.target)}
-                          sx={{
-                            minHeight: 32,
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                            alignSelf: { xs: 'flex-start', sm: 'center' },
-                            backgroundColor: isAdmin ? undefined : '#ffffff',
-                          }}
-                        >
-                          {t.actionLabel}
-                        </Button>
-                      </Stack>
+                        divider={idx < pendingTasks.length - 1}
+                        onClick={() => onNavigate?.(t.target)}
+                        leading={
+                          <Box
+                            sx={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: '10px',
+                              backgroundColor: p.bg,
+                              color: p.accent,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {t.icon}
+                          </Box>
+                        }
+                        title={t.title}
+                        subtitle={t.subtitle}
+                        trailing={<StatusPill label={t.actionLabel} tone={t.tone} />}
+                        showChevron
+                      />
                     );
-                  })}
-                </Stack>
-              )}
-            </SectionCard>
+                  })
+                )}
+              </GroupedSheet>
+            </Box>
           )}
 
-          {/* 3. Quick Access — single tight row */}
-          <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
-            {isAdmin && (
-              <>
-                <Button size="small" variant="contained" startIcon={<AddBoxOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('new')}>
-                  New Design
-                </Button>
-                <Button size="small" variant="outlined" color="inherit" startIcon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('fabric-entry')}>
-                  Add Fabric
-                </Button>
-              </>
-            )}
-            <Button size="small" variant="outlined" color="inherit" startIcon={<ListAltOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('list')}>
-              View Designs
-            </Button>
-            {canViewStock && (
-              <>
-                <Button size="small" variant="outlined" color="inherit" startIcon={<WarehouseOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('godown')}>
-                  Godown
-                </Button>
-                <Button size="small" variant="outlined" color="inherit" startIcon={<OutboundOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('issue-material')}>
-                  Issue Material
-                </Button>
-                <Button size="small" variant="outlined" color="inherit" startIcon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('return-material')}>
-                  Receive Material
-                </Button>
-              </>
-            )}
-          </Stack>
-
-          {/* 4. Compact Design-wise Overview & Recent Issues */}
-          <Grid container spacing={1.5}>
+          {/* 4. Designs & Recent Activity side-by-side on desktop, stacked cleanly on mobile */}
+          <Grid container spacing={2.25}>
             <Grid size={{ xs: 12, lg: canViewStock ? 7 : 12 }}>
-              <SectionCard
-                title={`Design Overview (${designStockOverview.length})`}
-                headerTone="white"
-                contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
-                headerRight={
+              <SectionHeading
+                title="Designs"
+                count={designStockOverview.length}
+                action={
                   <Button
                     size="small"
                     endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
                     onClick={() => onNavigate?.('list')}
-                    sx={{ minHeight: 26, py: 0 }}
+                    sx={{ minHeight: 24, py: 0, px: 0.75, fontSize: '0.73rem' }}
                   >
-                    All
+                    View all
                   </Button>
                 }
-              >
+              />
+              <GroupedSheet>
                 {designStockOverview.length === 0 ? (
                   <EmptyState
                     icon={<StyleOutlinedIcon />}
@@ -378,122 +426,113 @@ export default function DashboardPage({
                     description="Create a Design to track colors and fabric stock."
                   />
                 ) : (
-                  <Stack spacing={0.75}>
-                    {designStockOverview.map((d) => (
-                      <Box
-                        key={d.program_id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => onSelectDesign?.(d.program_id)}
-                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(d.program_id)}
-                        sx={{
-                          px: 1.25,
-                          py: 0.9,
-                          borderRadius: '8px',
-                          border: '1px solid #e2e8f0',
-                          borderLeft: `3px solid ${d.has_stock ? ERP_TONES.green.accent : ERP_TONES.amber.accent}`,
-                          backgroundColor: '#ffffff',
-                          cursor: 'pointer',
-                          '&:hover': { backgroundColor: '#f8fafc' },
-                        }}
-                      >
-                        <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                              {d.program_code}
-                              {d.party_name ? (
-                                <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.75 }}>
-                                  {d.party_name}
-                                </Box>
-                              ) : null}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2, mt: 0.2 }}>
-                              {d.color_count}C{d.color_names.length > 0 ? ` (${d.color_names.join(', ')})` : ''}
-                              {' · '}
-                              <Box component="span" sx={{ color: d.fabric_types.length > 0 ? ERP_TONES.blue.text : '#92400e', fontWeight: 600 }}>
-                                {d.fabric_types.length > 0 ? d.fabric_types.join(', ') : 'No Fabric'}
-                              </Box>
-                            </Typography>
-                          </Box>
-                          <StatusPill
-                            label={d.has_stock ? 'Ready' : 'Need Fabric'}
-                            tone={d.has_stock ? 'green' : 'amber'}
-                          />
-                        </Stack>
-                      </Box>
-                    ))}
-                  </Stack>
+                  designStockOverview.map((d, idx) => (
+                    <ListRow
+                      key={d.program_id}
+                      divider={idx < designStockOverview.length - 1}
+                      onClick={() => onSelectDesign?.(d.program_id)}
+                      leading={
+                        <Box
+                          sx={{
+                            minWidth: 44,
+                            height: 36,
+                            px: 0.75,
+                            borderRadius: '10px',
+                            backgroundColor: d.has_stock ? '#f0fdfa' : '#f1f5f9',
+                            color: d.has_stock ? '#0f766e' : '#334155',
+                            fontWeight: 800,
+                            fontSize: '0.75rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {d.program_code}
+                        </Box>
+                      }
+                      title={d.party_name || `Design ${d.program_code}`}
+                      subtitle={`${d.color_count} ${d.color_count === 1 ? 'Color' : 'Colors'}${d.fabric_types.length > 0 ? ` · ${d.fabric_types.join(', ')}` : ' · No Fabric'}`}
+                      trailing={
+                        <StatusPill
+                          label={d.has_stock ? 'Ready' : 'Need Fabric'}
+                          tone={d.has_stock ? 'green' : 'amber'}
+                        />
+                      }
+                      showChevron
+                    />
+                  ))
                 )}
-              </SectionCard>
+              </GroupedSheet>
             </Grid>
 
             {canViewStock && (
               <Grid size={{ xs: 12, lg: 5 }}>
-                <SectionCard
+                <SectionHeading
                   title="Recent Issues"
-                  icon={<HistoryOutlinedIcon sx={{ fontSize: 16 }} />}
-                  headerTone="white"
-                  contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
-                  headerRight={
+                  action={
                     <Button
                       size="small"
                       endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
                       onClick={() => onNavigate?.('issue-material')}
-                      sx={{ minHeight: 26, py: 0 }}
+                      sx={{ minHeight: 24, py: 0, px: 0.75, fontSize: '0.73rem' }}
                     >
-                      All
+                      View all
                     </Button>
                   }
-                >
+                />
+                <GroupedSheet>
                   {recentActivities.length === 0 ? (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', py: 2.5, textAlign: 'center' }}>
-                      No recent material issues yet.
-                    </Typography>
+                    <Box sx={{ py: 3.5, px: 2, textAlign: 'center' }}>
+                      <Typography variant="caption" color="text.secondary">
+                        No recent material issues yet.
+                      </Typography>
+                    </Box>
                   ) : (
-                    <Stack spacing={0.65}>
-                      {recentActivities.map((item) => {
-                        const isDup = item.material_type === 'DUPATTA';
-                        return (
-                          <Stack
-                            key={item.id}
-                            direction="row"
-                            spacing={1}
-                            sx={{
-                              px: 1.15,
-                              py: 0.75,
-                              borderRadius: '8px',
-                              border: '1px solid',
-                              backgroundColor: isDup ? ERP_TONES.lavender.bg : ERP_TONES.blue.bg,
-                              borderColor: isDup ? ERP_TONES.lavender.border : ERP_TONES.blue.border,
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                            }}
-                          >
-                            <Box sx={{ minWidth: 0 }}>
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', display: 'block', lineHeight: 1.2 }}>
-                                {item.program_code} · {item.color_name || '—'}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.67rem' }}>
-                                {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · {formatDisplayDate(item.issue_date)}
-                              </Typography>
-                            </Box>
-                            <Typography
-                              variant="caption"
+                    recentActivities.map((item, idx) => {
+                      const isDup = item.material_type === 'DUPATTA';
+                      return (
+                        <ListRow
+                          key={item.id}
+                          divider={idx < recentActivities.length - 1}
+                          leading={
+                            <Box
                               sx={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: '9999px',
+                                backgroundColor: isDup ? ERP_TONES.lavender.bg : ERP_TONES.blue.bg,
+                                color: isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent,
                                 fontWeight: 800,
-                                color: isDup ? ERP_TONES.lavender.text : ERP_TONES.blue.text,
+                                fontSize: '0.68rem',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {isDup ? 'D' : 'N'}
+                            </Box>
+                          }
+                          title={`${item.program_code} · ${item.color_name || '—'}`}
+                          subtitle={`${isDup ? 'Dupatta' : 'Neck'} → ${item.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · ${formatDisplayDate(item.issue_date)}`}
+                          trailing={
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontWeight: 700,
+                                color: '#0f172a',
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
                               }}
                             >
                               {formatMeters(item.meter_qty)}
                             </Typography>
-                          </Stack>
-                        );
-                      })}
-                    </Stack>
+                          }
+                        />
+                      );
+                    })
                   )}
-                </SectionCard>
+                </GroupedSheet>
               </Grid>
             )}
           </Grid>

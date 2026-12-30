@@ -169,63 +169,53 @@ export default function LoginScreen({
     <Box
       sx={{
         minHeight: '100vh',
-        background: 'linear-gradient(145deg, #eff6ff 0%, #f4f6fa 45%, #f5f3ff 100%)',
+        backgroundColor: '#f5f6f8',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         px: { xs: 2.5, sm: 4 },
         py: { xs: 4, sm: 6 },
       }}
     >
-      <Card
-        sx={{
-          width: '100%',
-          maxWidth: 420,
-          borderRadius: '18px',
-          borderColor: '#e2e8f0',
-          boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)',
-          overflow: 'hidden',
-        }}
-      >
-        <Box
+      <Stack spacing={2.5} sx={{ width: '100%', maxWidth: 400, alignItems: 'center' }}>
+        <Stack spacing={1.25} sx={{ alignItems: 'center', textAlign: 'center' }}>
+          <Box
+            sx={{
+              width: 52,
+              height: 52,
+              borderRadius: '16px',
+              backgroundColor: '#1e40af',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 8px 20px rgba(30, 64, 175, 0.22)',
+            }}
+          >
+            <FactoryOutlinedIcon sx={{ fontSize: 28 }} />
+          </Box>
+          <Box>
+            <Typography variant="h1" component="h1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '1.4rem', letterSpacing: '-0.025em' }}>
+              Kurti Factory ERP
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
+              Sign in with your mobile number &amp; password
+            </Typography>
+          </Box>
+        </Stack>
+
+        <Card
           sx={{
-            px: { xs: 2.25, sm: 3 },
-            pt: { xs: 2.5, sm: 3 },
-            pb: 2,
-            background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
-            borderBottom: '1px solid #e2e8f0',
-            textAlign: 'center',
+            width: '100%',
+            borderRadius: '18px',
+            borderColor: '#e6e8ec',
+            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.045)',
+            overflow: 'hidden',
           }}
         >
-          <Stack spacing={1} sx={{ alignItems: 'center' }}>
-            <Box
-              sx={{
-                width: 42,
-                height: 42,
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)',
-              }}
-            >
-              <FactoryOutlinedIcon fontSize="medium" />
-            </Box>
-            <Box>
-              <Typography variant="h3" component="h1" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                Kurti Factory ERP
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-                Sign in with your mobile number and password
-              </Typography>
-            </Box>
-          </Stack>
-        </Box>
-
-        <CardContent sx={{ p: { xs: 2.25, sm: 3 }, '&:last-child': { pb: { xs: 2.25, sm: 3 } } }}>
-          <Stack spacing={1.75}>
+          <CardContent sx={{ p: { xs: 2.5, sm: 3.25 }, '&:last-child': { pb: { xs: 2.5, sm: 3.25 } } }}>
+            <Stack spacing={1.75}>
 
             {!configured && (
               <Alert severity="warning" sx={{ fontSize: '0.8125rem' }}>
@@ -340,10 +330,10 @@ export default function LoginScreen({
                   disabled={isSubmitting}
                   aria-busy={isSubmitting}
                   sx={{
-                    minHeight: 44,
+                    minHeight: 46,
                     fontSize: '0.9375rem',
-                    fontWeight: 600,
-                    mt: 1,
+                    fontWeight: 700,
+                    mt: 0.5,
                   }}
                 >
                   {isSubmitting ? (
@@ -356,35 +346,26 @@ export default function LoginScreen({
                   )}
                 </Button>
                 <Typography
-                  variant="body2"
+                  variant="caption"
                   color="text.secondary"
-                  sx={{ textAlign: 'center', mt: 1 }}
+                  sx={{ textAlign: 'center', display: 'block', pt: 0.25 }}
                 >
                   Password reset માટે Admin નો સંપર્ક કરો.
                 </Typography>
               </Stack>
             </Box>
-
-            <Box
-              sx={{
-                p: 1.25,
-                borderRadius: '10px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                textAlign: 'center',
-              }}
-            >
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', lineHeight: 1.4 }}
-              >
-                Accounts are created and managed by your factory Admin.
-              </Typography>
-            </Box>
           </Stack>
         </CardContent>
       </Card>
-    </Box>
+
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ textAlign: 'center', fontSize: '0.7rem' }}
+      >
+        Accounts are created and managed by your factory Admin.
+      </Typography>
+    </Stack>
+  </Box>
   );
 }

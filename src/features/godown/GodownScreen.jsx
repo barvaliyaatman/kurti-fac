@@ -35,9 +35,9 @@ import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import { InputAdornment } from '@mui/material';
 import {
   ERP_TONES,
-  MetricTile,
   PageHeader,
   SectionCard,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -787,38 +787,33 @@ export default function GodownScreen({
         </Alert>
       )}
 
-      {/* 3 Clickable Summary Metrics */}
-      <Grid container spacing={1} sx={{ mb: 1.5 }}>
-        <Grid size={{ xs: 4 }}>
-          <MetricTile
-            label="Designs"
-            value={metrics.designCount}
-            sublabel={activeView === 'designs' ? 'Viewing now' : 'Click to view'}
-            tone="blue"
-            onClick={() => setActiveView('designs')}
-          />
-        </Grid>
-
-        <Grid size={{ xs: 4 }}>
-          <MetricTile
-            label="Total Colors"
-            value={metrics.totalColors}
-            sublabel={activeView === 'colors' ? 'Viewing now' : 'Click to view'}
-            tone="lavender"
-            onClick={() => setActiveView('colors')}
-          />
-        </Grid>
-
-        <Grid size={{ xs: 4 }}>
-          <MetricTile
-            label="Pending Colors"
-            value={metrics.pendingColors}
-            sublabel={activeView === 'pending-colors' ? 'Viewing now' : 'Click to view'}
-            tone={metrics.pendingColors > 0 ? 'amber' : 'green'}
-            onClick={() => setActiveView('pending-colors')}
-          />
-        </Grid>
-      </Grid>
+      {/* Unified Clickable StatBand */}
+      <StatBand
+        sx={{ mb: 1.75 }}
+        items={[
+          {
+            label: 'Designs',
+            value: metrics.designCount,
+            tone: 'blue',
+            active: activeView === 'designs',
+            onClick: () => setActiveView('designs'),
+          },
+          {
+            label: 'Total Colors',
+            value: metrics.totalColors,
+            tone: 'lavender',
+            active: activeView === 'colors',
+            onClick: () => setActiveView('colors'),
+          },
+          {
+            label: 'Pending Colors',
+            value: metrics.pendingColors,
+            tone: metrics.pendingColors > 0 ? 'amber' : 'green',
+            active: activeView === 'pending-colors',
+            onClick: () => setActiveView('pending-colors'),
+          },
+        ]}
+      />
 
       {/* Search, Filters, Pending Stock & Unified History */}
       <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.25, sm: 1.5 }, '&:last-child': { pb: { xs: 1.25, sm: 1.5 } } }}>

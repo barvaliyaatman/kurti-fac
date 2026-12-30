@@ -31,10 +31,10 @@ import {
   ERP_TONES,
   EmptyState,
   LoadingState,
-  MetricTile,
   NextStepBanner,
   PageHeader,
   SectionCard,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -290,36 +290,32 @@ export default function ReturnMaterialPage({
         </Alert>
       )}
 
-      {/* KPI Strip */}
-      <Grid container spacing={1} sx={{ mb: 1.5 }}>
-        <Grid size={{ xs: 6, sm: 4 }}>
-          <MetricTile
-            label="Pending Designs"
-            value={pendingDesigns.length}
-            sublabel="With pending returns"
-            tone={pendingDesigns.length > 0 ? 'amber' : 'neutral'}
-            onClick={() => setTab('PENDING')}
-          />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 4 }}>
-          <MetricTile
-            label="Pending Entries"
-            value={pendingReturns.length}
-            sublabel="Open issue lines"
-            tone="blue"
-            onClick={() => setTab('PENDING')}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <MetricTile
-            label="Completed Designs"
-            value={completedDesigns.length}
-            sublabel="All returns finished"
-            tone="green"
-            onClick={() => setTab('COMPLETED')}
-          />
-        </Grid>
-      </Grid>
+      {/* Unified Flat StatBand */}
+      <StatBand
+        sx={{ mb: 1.75 }}
+        items={[
+          {
+            label: 'Pending Designs',
+            value: pendingDesigns.length,
+            tone: pendingDesigns.length > 0 ? 'amber' : 'neutral',
+            active: tab === 'PENDING',
+            onClick: () => setTab('PENDING'),
+          },
+          {
+            label: 'Open Entries',
+            value: pendingReturns.length,
+            tone: 'blue',
+            onClick: () => setTab('PENDING'),
+          },
+          {
+            label: 'Completed',
+            value: completedDesigns.length,
+            tone: completedDesigns.length > 0 ? 'green' : 'neutral',
+            active: tab === 'COMPLETED',
+            onClick: () => setTab('COMPLETED'),
+          },
+        ]}
+      />
 
       {/* Search & Filters */}
       <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.15, sm: 1.35 }, '&:last-child': { pb: { xs: 1.15, sm: 1.35 } } }}>

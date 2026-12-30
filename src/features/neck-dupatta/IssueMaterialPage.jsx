@@ -31,11 +31,12 @@ import {
   CompactPagination,
   ERP_TONES,
   EmptyState,
+  ListRow,
   LoadingState,
-  MetricTile,
   NextStepBanner,
   PageHeader,
   SectionCard,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -438,35 +439,31 @@ export default function IssueMaterialPage({
         </Alert>
       )}
 
-      {/* Quick KPI Strip */}
-      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
-        <Grid size={{ xs: 6, sm: 4 }}>
-          <MetricTile
-            label="Ready to Issue"
-            value={eligibleRows.length}
-            sublabel="Main Fabric rows available"
-            tone="green"
-            onClick={() => setTab('PENDING')}
-          />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 4 }}>
-          <MetricTile
-            label="Given / Issue History"
-            value={activeIssues.length}
-            sublabel="Recorded material issues"
-            tone="blue"
-            onClick={() => setTab('HISTORY')}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <MetricTile
-            label="Awaiting Main Fabric"
-            value={unselectedMainColors.length}
-            sublabel="Designs to mark Main"
-            tone={unselectedMainColors.length > 0 ? 'amber' : 'neutral'}
-          />
-        </Grid>
-      </Grid>
+      {/* Unified Flat StatBand */}
+      <StatBand
+        sx={{ mb: 1.75 }}
+        items={[
+          {
+            label: 'Ready to Issue',
+            value: eligibleRows.length,
+            tone: eligibleRows.length > 0 ? 'green' : 'neutral',
+            active: tab === 'PENDING',
+            onClick: () => setTab('PENDING'),
+          },
+          {
+            label: 'Issue History',
+            value: activeIssues.length,
+            tone: 'blue',
+            active: tab === 'HISTORY',
+            onClick: () => setTab('HISTORY'),
+          },
+          {
+            label: 'Need Main',
+            value: unselectedMainColors.length,
+            tone: unselectedMainColors.length > 0 ? 'amber' : 'neutral',
+          },
+        ]}
+      />
 
       {/* Search Bar */}
       <SectionCard sx={{ mb: 2 }} contentSx={{ p: { xs: 1.5, sm: 1.75 }, '&:last-child': { pb: { xs: 1.5, sm: 1.75 } } }}>
@@ -746,49 +743,59 @@ export default function IssueMaterialPage({
               </Box>
             ) : (
               <>
-                {/* Mobile Cards */}
-                <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
-                  {pagedEligible.map((r) => {
+                {/* Mobile Hairline Rows (zero nested cards) */}
+                <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+                  {pagedEligible.map((r, idx) => {
                     const isSelected = selectedRow?.key === r.key;
                     return (
-                      <Box
+                      <ListRow
                         key={r.key}
-                        onClick={() => isAdmin && handleSelectRow(r)}
-                        sx={{
-                          p: 1.5,
-                          borderRadius: '12px',
-                          border: '1px solid',
-                          borderColor: isSelected ? ERP_TONES.blue.accent : '#e2e8f0',
-                          borderLeft: `4px solid ${isSelected ? ERP_TONES.blue.accent : ERP_TONES.green.accent}`,
-                          backgroundColor: isSelected ? ERP_TONES.blue.bg : '#ffffff',
-                          cursor: isAdmin ? 'pointer' : 'default',
-                        }}
-                      >
-                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                          <Box>
-                            <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                              Design {r.program_code} · {formatColorText(r)}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {r.party_name || 'No Party'}
-                            </Typography>
+                        divider={idx < pagedEligible.length - 1}
+                        onClick={isAdmin ? () => handleSelectRow(r) : null}
+                        sx={{ backgroundColor: isSelected ? ERP_TONES.blue.bg : '#ffffff' }}
+                        leading={
+                          <Box
+                            sx={{
+                              minWidth: 42,
+                              height: 36,
+                              px: 0.75,
+                              borderRadius: '10px',
+                              backgroundColor: isSelected ? '#e0e7ff' : ERP_TONES.green.bg,
+                              color: isSelected ? ERP_TONES.blue.text : ERP_TONES.green.text,
+                              fontWeight: 800,
+                              fontSize: '0.73rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {r.program_code}
                           </Box>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
-                            {formatMeters(r.available_meters)}
-                          </Typography>
-                        </Stack>
-                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1, gap: 1 }}>
-                          <StatusPill icon={<StarOutlinedIcon sx={{ fontSize: 13 }} />} label={r.fabric_type} tone="green" />
-                          {isAdmin && (
-                            <Button size="small" variant={isSelected ? 'contained' : 'outlined'} onClick={() => handleSelectRow(r)}>
-                              {isSelected ? 'Selected' : 'Select'}
-                            </Button>
-                          )}
-                        </Stack>
-                      </Box>
+                        }
+                        title={formatColorText(r)}
+                        subtitle={`${r.party_name || 'No Party'} · ${r.fabric_type}`}
+                        meta={
+                          <StatusPill icon={<StarOutlinedIcon sx={{ fontSize: 12 }} />} label={r.fabric_type} tone="green" />
+                        }
+                        trailing={
+                          <Stack spacing={0.4} sx={{ alignItems: 'flex-end' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: ERP_TONES.green.value, fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMeters(r.available_meters)}
+                            </Typography>
+                            {isAdmin && (
+                              <StatusPill
+                                label={isSelected ? 'Selected' : 'Select'}
+                                tone={isSelected ? 'blue' : 'neutral'}
+                                variant={isSelected ? 'soft' : 'outlined'}
+                              />
+                            )}
+                          </Stack>
+                        }
+                      />
                     );
                   })}
-                </Stack>
+                </Box>
 
                 {/* Desktop Table */}
                 <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
@@ -857,38 +864,48 @@ export default function IssueMaterialPage({
             </Box>
           ) : (
             <>
-              <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' }, p: 1.25 }}>
-                {pagedIssues.map((i) => {
+              <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+                {pagedIssues.map((i, idx) => {
                   const isDup = i.material_type === 'DUPATTA';
                   return (
-                    <Box
+                    <ListRow
                       key={i.id}
-                      sx={{
-                        p: 1.5,
-                        borderRadius: '12px',
-                        border: '1px solid #e2e8f0',
-                        borderLeft: `4px solid ${isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent}`,
-                      }}
-                    >
-                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                          Design {i.program_code} · {formatColorText(i)}
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
+                      divider={idx < pagedIssues.length - 1}
+                      leading={
+                        <Box
+                          sx={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: '9999px',
+                            backgroundColor: isDup ? ERP_TONES.lavender.bg : ERP_TONES.blue.bg,
+                            color: isDup ? ERP_TONES.lavender.accent : ERP_TONES.blue.accent,
+                            fontWeight: 800,
+                            fontSize: '0.7rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {isDup ? 'D' : 'N'}
+                        </Box>
+                      }
+                      title={`${i.program_code} · ${formatColorText(i)}`}
+                      subtitle={`${formatDisplayDate(i.issue_date)} · ${i.fabric_type} · ${i.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}`}
+                      meta={
+                        <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
+                          <StatusPill label={isDup ? 'Dupatta' : 'Neck'} tone={isDup ? 'lavender' : 'blue'} />
+                          <StatusPill label={getReturnStatusLabel(i.return_status)} tone="neutral" variant="outlined" />
+                        </Stack>
+                      }
+                      trailing={
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
                           {formatMeters(i.meter_qty)}
                         </Typography>
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-                        {formatDisplayDate(i.issue_date)} · {i.fabric_type} · {i.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'}
-                      </Typography>
-                      <Stack direction="row" spacing={0.75} sx={{ mt: 0.75, flexWrap: 'wrap' }}>
-                        <StatusPill label={isDup ? 'Dupatta' : 'Neck'} tone={isDup ? 'lavender' : 'blue'} />
-                        <StatusPill label={getReturnStatusLabel(i.return_status)} tone="neutral" variant="outlined" />
-                      </Stack>
-                    </Box>
+                      }
+                    />
                   );
                 })}
-              </Stack>
+              </Box>
 
               <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
                 <Table size="small">

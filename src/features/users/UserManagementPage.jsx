@@ -39,10 +39,12 @@ import {
   CompactPagination,
   ERP_TONES,
   EmptyState,
+  GroupedSheet,
+  ListRow,
   LoadingState,
-  MetricTile,
   PageHeader,
   SectionCard,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -372,21 +374,16 @@ export default function UserManagementPage({
         </Alert>
       )}
 
-      {/* KPI Strip */}
-      <Grid container spacing={1.5} sx={{ mb: 2.25 }}>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Total Users" value={stats.total} tone="blue" />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Active" value={stats.active} tone="green" />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Inactive" value={stats.inactive} tone={stats.inactive > 0 ? 'amber' : 'neutral'} />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Admins" value={stats.admins} tone="lavender" />
-        </Grid>
-      </Grid>
+      {/* Unified Flat StatBand */}
+      <StatBand
+        sx={{ mb: 1.75 }}
+        items={[
+          { label: 'Total Users', value: stats.total },
+          { label: 'Active', value: stats.active, tone: stats.active > 0 ? 'green' : 'neutral' },
+          { label: 'Inactive', value: stats.inactive, tone: stats.inactive > 0 ? 'amber' : 'neutral' },
+          { label: 'Admins', value: stats.admins, tone: 'blue' },
+        ]}
+      />
 
       {/* Search & Filters */}
       <SectionCard sx={{ mb: 2.25 }} contentSx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
@@ -448,71 +445,83 @@ export default function UserManagementPage({
         />
       ) : (
         <>
-          {/* Mobile Cards */}
-          <Stack spacing={0.8} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {pagedUsers.map((u) => {
+          {/* Native Android Grouped User List */}
+          <GroupedSheet sx={{ display: { xs: 'block', md: 'none' } }}>
+            {pagedUsers.map((u, idx) => {
               const isSelf = currentUserId && u.id === currentUserId;
               return (
-                <Card key={u.id} sx={{ borderLeft: `4px solid ${u.is_active ? ERP_TONES.green.accent : ERP_TONES.amber.accent}` }}>
-                  <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
-                        <Avatar sx={{ width: 38, height: 38, fontSize: '0.82rem', fontWeight: 700, backgroundColor: ERP_TONES[roleTone(u.role)].chipBg, color: ERP_TONES[roleTone(u.role)].text }}>
-                          {getInitials(u.full_name, u.mobile_number)}
-                        </Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
-                            {u.full_name || '—'}{isSelf ? ' (You)' : ''}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {u.mobile_number || '—'}
-                          </Typography>
-                        </Box>
-                      </Stack>
+                <ListRow
+                  key={u.id}
+                  divider={idx < pagedUsers.length - 1}
+                  leading={
+                    <Avatar
+                      sx={{
+                        width: 38,
+                        height: 38,
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        backgroundColor: ERP_TONES[roleTone(u.role)].chipBg,
+                        color: ERP_TONES[roleTone(u.role)].text,
+                      }}
+                    >
+                      {getInitials(u.full_name, u.mobile_number)}
+                    </Avatar>
+                  }
+                  title={`${u.full_name || '—'}${isSelf ? ' (You)' : ''}`}
+                  subtitle={u.mobile_number || '—'}
+                  meta={
+                    <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.4 }}>
+                      <StatusPill label={getRoleLabel(u.role)} tone={roleTone(u.role)} />
                       <StatusPill
                         label={u.is_active ? 'Active' : 'Inactive'}
                         tone={u.is_active ? 'green' : 'amber'}
+                        variant="outlined"
                       />
                     </Stack>
-
-                    <Stack direction="row" spacing={0.75} sx={{ mt: 1.25, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <StatusPill label={getRoleLabel(u.role)} tone={roleTone(u.role)} variant="outlined" />
-                      <Stack direction="row" spacing={0.75}>
-                        <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small" />} onClick={() => handleOpenEdit(u)}>
-                          Edit
-                        </Button>
+                  }
+                  trailing={
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${u.full_name || 'user'}`}
+                        onClick={() => handleOpenEdit(u)}
+                        sx={{ border: '1px solid #d2d6dc', width: 32, height: 32 }}
+                      >
+                        <EditOutlinedIcon sx={{ fontSize: 15 }} />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        aria-label={`Reset password for ${u.full_name || 'user'}`}
+                        onClick={() => {
+                          setResetTarget(u);
+                          setNewPassword('');
+                          setResetReason('');
+                          setResetErr('');
+                          setResetFieldErrs({});
+                          setShowResetPwd(false);
+                        }}
+                        sx={{ border: '1px solid #c7d2fe', backgroundColor: '#eef2ff', width: 32, height: 32 }}
+                      >
+                        <LockResetOutlinedIcon sx={{ fontSize: 15 }} />
+                      </IconButton>
+                      {!isSelf && (
                         <Button
                           size="small"
                           variant="outlined"
-                          color="secondary"
+                          color={u.is_active ? 'error' : 'success'}
                           onClick={() => {
-                            setResetTarget(u);
-                            setNewPassword('');
-                            setResetReason('');
-                            setResetErr('');
-                            setResetFieldErrs({});
-                            setShowResetPwd(false);
+                            setToggleTarget(u);
+                            setToggleErr('');
                           }}
+                          sx={{ minHeight: 32, px: 0.9, fontSize: '0.7rem' }}
                         >
-                          <LockResetOutlinedIcon fontSize="small" />
+                          {u.is_active ? 'Off' : 'On'}
                         </Button>
-                        {!isSelf && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color={u.is_active ? 'error' : 'success'}
-                            onClick={() => {
-                              setToggleTarget(u);
-                              setToggleErr('');
-                            }}
-                          >
-                            {u.is_active ? 'Deactivate' : 'Activate'}
-                          </Button>
-                        )}
-                      </Stack>
+                      )}
                     </Stack>
-                  </CardContent>
-                </Card>
+                  }
+                />
               );
             })}
             <CompactPagination
@@ -521,7 +530,7 @@ export default function UserManagementPage({
               pageSize={PAGE_SIZE}
               onPageChange={setPage}
             />
-          </Stack>
+          </GroupedSheet>
 
           {/* Desktop Table */}
           <Card sx={{ display: { xs: 'none', md: 'block' }, overflow: 'hidden' }}>

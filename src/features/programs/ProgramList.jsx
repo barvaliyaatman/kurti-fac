@@ -36,10 +36,12 @@ import {
   CompactPagination,
   ERP_TONES,
   EmptyState,
+  GroupedSheet,
+  ListRow,
   LoadingState,
-  MetricTile,
   PageHeader,
   SectionCard,
+  StatBand,
   StatusPill,
   friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
@@ -409,26 +411,22 @@ function availabilityTone(color) {
         </Alert>
       )}
 
-      {/* Compact Summary Strip */}
-      <Grid container spacing={1} sx={{ mb: 1.5 }}>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Total Designs" value={registerStats.totalDesigns} tone="blue" />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Total Colors" value={registerStats.totalColors} tone="lavender" />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile label="Fabric Received" value={registerStats.fabricReady} tone="green" />
-        </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
-          <MetricTile
-            label="Sent to Cutting"
-            value={registerStats.sentCutting}
-            tone="amber"
-            onClick={() => setCuttingFilter((prev) => (prev === 'SENT' ? 'ALL' : 'SENT'))}
-          />
-        </Grid>
-      </Grid>
+      {/* Unified Flat StatBand */}
+      <StatBand
+        sx={{ mb: 1.75 }}
+        items={[
+          { label: 'Designs', value: registerStats.totalDesigns },
+          { label: 'Colors', value: registerStats.totalColors },
+          { label: 'Fabric Ready', value: registerStats.fabricReady, tone: registerStats.fabricReady > 0 ? 'green' : 'neutral' },
+          {
+            label: 'Sent Cutting',
+            value: registerStats.sentCutting,
+            tone: cuttingFilter === 'SENT' ? 'blue' : 'neutral',
+            active: cuttingFilter === 'SENT',
+            onClick: () => setCuttingFilter((prev) => (prev === 'SENT' ? 'ALL' : 'SENT')),
+          },
+        ]}
+      />
 
       {/* Search & Filter Bar */}
       <SectionCard sx={{ mb: 1.5 }} contentSx={{ p: { xs: 1.15, sm: 1.35 }, '&:last-child': { pb: { xs: 1.15, sm: 1.35 } } }}>
@@ -564,100 +562,90 @@ function availabilityTone(color) {
         />
       ) : filtered.length > 0 ? (
         <>
-          {/* Compact Mobile Design Rows (xs only — fits 5–6 Designs per screen) */}
-          <Stack spacing={0.75} sx={{ display: { xs: 'flex', sm: 'none' } }}>
-            {pagedDesigns.map((p) => {
+          {/* Native Android Grouped List (xs only — zero boxed-card soup!) */}
+          <GroupedSheet sx={{ display: { xs: 'block', sm: 'none' } }}>
+            {pagedDesigns.map((p, idx) => {
               const avail = getFabricAvailabilityStatus(p);
               const tone = availabilityTone(avail.color);
               const isSent = Boolean(cuttingByProgramId.get(p.id));
               const fts = fabricTypesByProgram.get(p.id) || [];
               return (
-                <Card
+                <ListRow
                   key={p.id}
+                  divider={idx < pagedDesigns.length - 1}
                   onClick={() => onSelectProgram?.(p.id)}
-                  sx={{
-                    cursor: 'pointer',
-                    borderLeft: `3px solid ${ERP_TONES[tone].accent}`,
-                  }}
-                >
-                  <CardContent sx={{ px: 1.2, py: 0.9, '&:last-child': { pb: 0.9 } }}>
-                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 0.75 }}>
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                          {p.program_code}
-                          <Box component="span" sx={{ fontWeight: 500, color: '#64748b', ml: 0.65, fontSize: '0.78rem' }}>
-                            {p.party_name || 'No Party'}
-                          </Box>
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25, mt: 0.2 }}>
-                          {p.program_date || '—'} · {p.total_colors}C ·{' '}
-                          <Box component="span" sx={{ fontWeight: 700, color: '#1d4ed8', fontVariantNumeric: 'tabular-nums' }}>
-                            {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs} PCS` : '—'}
-                          </Box>
-                          {p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}
-                          {fts.length > 0 ? ` · ${fts.slice(0, 2).join(', ')}${fts.length > 2 ? ` +${fts.length - 2}` : ''}` : ''}
-                        </Typography>
-                      </Box>
-                      <Stack spacing={0.35} sx={{ alignItems: 'flex-end', flexShrink: 0 }}>
-                        <StatusPill label={avail.label} tone={tone} />
-                      </Stack>
-                    </Stack>
-
-                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 0.65, gap: 0.5 }}>
+                  leading={
+                    <Box
+                      sx={{
+                        minWidth: 46,
+                        height: 40,
+                        px: 0.75,
+                        borderRadius: '10px',
+                        backgroundColor: tone === 'green' ? ERP_TONES.green.bg : tone === 'amber' ? ERP_TONES.amber.bg : '#f1f5f9',
+                        color: tone === 'green' ? ERP_TONES.green.text : tone === 'amber' ? ERP_TONES.amber.text : '#334155',
+                        fontWeight: 800,
+                        fontSize: '0.76rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {p.program_code}
+                    </Box>
+                  }
+                  title={p.party_name || `Design ${p.program_code}`}
+                  subtitle={`${p.program_date || '—'} · ${p.total_colors}C · ${p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs} PCS` : '—'}${p.length_type ? ` · ${p.length_type === 'SHORT' ? 'Short' : 'Long'}` : ''}${fts.length > 0 ? ` · ${fts.slice(0, 2).join(', ')}` : ''}`}
+                  meta={
+                    <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                      <StatusPill label={avail.label} tone={tone} />
                       <StatusPill
                         icon={<ContentCutOutlinedIcon sx={{ fontSize: 12 }} />}
                         label={isSent ? 'Sent' : 'Not Sent'}
                         tone={isSent ? 'green' : 'neutral'}
                         variant={isSent ? 'soft' : 'outlined'}
                       />
-                      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                        <Button
-                          size="small"
-                          variant="text"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectProgram?.(p.id);
-                          }}
-                          sx={{ minHeight: 28, px: 0.9, fontSize: '0.75rem', fontWeight: 700 }}
-                        >
-                          Details
-                        </Button>
-                        {canManagePrograms && typeof onEditProgram === 'function' && (
+                    </Stack>
+                  }
+                  trailing={
+                    canManagePrograms ? (
+                      <Stack direction="row" spacing={0.4} sx={{ alignItems: 'center' }}>
+                        {typeof onEditProgram === 'function' && (
                           <Button
                             size="small"
                             variant="outlined"
+                            color="inherit"
                             aria-label={`Edit Design ${p.program_code}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               onEditProgram(p.id);
                             }}
-                            sx={{ minWidth: 30, minHeight: 28, px: 0.6 }}
+                            sx={{ minWidth: 32, minHeight: 32, px: 0.6 }}
                           >
                             <EditOutlinedIcon sx={{ fontSize: 15 }} />
                           </Button>
                         )}
-                        {canManagePrograms && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="error"
-                            aria-label={`Delete Design ${p.program_code}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget(p);
-                            }}
-                            sx={{ minWidth: 30, minHeight: 28, px: 0.6 }}
-                          >
-                            <DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />
-                          </Button>
-                        )}
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="error"
+                          aria-label={`Delete Design ${p.program_code}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(p);
+                          }}
+                          sx={{ minWidth: 32, minHeight: 32, px: 0.6 }}
+                        >
+                          <DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />
+                        </Button>
                       </Stack>
-                    </Stack>
-                  </CardContent>
-                </Card>
+                    ) : null
+                  }
+                  showChevron={!canManagePrograms}
+                />
               );
             })}
-          </Stack>
+          </GroupedSheet>
 
           {/* Tablet/Desktop Card Grid (sm+; hidden on desktop table view) */}
           <Grid

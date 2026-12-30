@@ -1,27 +1,31 @@
 :root {
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-light: #eff6ff;
-  --color-lavender: #7c3aed;
-  --color-lavender-light: #f5f3ff;
-  --color-background: #f4f6fa;
+  --color-primary: #1e40af;
+  --color-primary-hover: #1e3a8a;
+  --color-primary-light: #eef2ff;
+  --color-teal: #0f766e;
+  --color-teal-light: #f0fdfa;
+  --color-background: #f5f6f8;
   --color-surface: #ffffff;
-  --color-surface-muted: #f8fafc;
-  --color-border: #e2e8f0;
-  --color-border-focus: #2563eb;
+  --color-surface-muted: #f8f9fb;
+  --color-border: #e6e8ec;
+  --color-border-strong: #d2d6dc;
+  --color-border-focus: #1e40af;
   --color-text-main: #0f172a;
+  --color-text-body: #334155;
   --color-text-muted: #64748b;
-  --color-success: #16a34a;
-  --color-success-light: #f0fdf4;
-  --color-warning: #d97706;
+  --color-text-subtle: #94a3b8;
+  --color-success: #047857;
+  --color-success-light: #ecfdf5;
+  --color-warning: #b45309;
   --color-warning-light: #fffbeb;
-  --color-error: #dc2626;
+  --color-error: #b91c1c;
   --color-error-light: #fef2f2;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.1);
 }
 
 *,
@@ -42,15 +46,16 @@ body,
   max-width: 100%;
   overflow-x: hidden;
   scroll-padding-top: 72px;
-  scroll-padding-bottom: 144px;
+  scroll-padding-bottom: 148px;
 }
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--color-background);
   color: var(--color-text-main);
-  line-height: 1.48;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
   font-size: 14px;
@@ -66,29 +71,13 @@ textarea,
   touch-action: manipulation;
 }
 
-/* Subtle native-like view transition */
-@keyframes kfViewEnter {
-  from {
-    opacity: 0.72;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.kf-view-enter {
-  animation: kfViewEnter 140ms ease-out;
-}
-
-/* Smooth focus ring for keyboard accessibility */
+/* Crisp subtle focus ring for keyboard navigation */
 :focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.35);
+  outline: 2px solid rgba(30, 64, 175, 0.35);
   outline-offset: 2px;
 }
 
-/* Scoped legacy helper classes (do not interfere with MUI components) */
+/* Never clash with MUI inputs */
 .MuiInputBase-input,
 .MuiInputBase-input:focus {
   border: none;
@@ -96,7 +85,6 @@ textarea,
   background: transparent;
 }
 
-/* Base button styles for plain HTML controls */
 button {
   font-family: inherit;
   cursor: pointer;
@@ -106,11 +94,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Slim modern scrollbars on desktop */
+/* Subtle native-like view transition */
+@keyframes kfViewEnter {
+  from {
+    opacity: 0.78;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kf-view-enter {
+  animation: kfViewEnter 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Slim desktop scrollbars */
 @media (min-width: 900px) {
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
