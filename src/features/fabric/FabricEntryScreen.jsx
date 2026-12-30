@@ -53,21 +53,14 @@ import DeleteFabricReceiptDialog from './DeleteFabricReceiptDialog.jsx';
 import EditFabricReceiptDialog from './EditFabricReceiptDialog.jsx';
 
 const FIELD_SX = {
-  '& .MuiInputLabel-root': {
-    textTransform: 'none',
-    letterSpacing: 'normal',
-    marginBottom: 0,
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-  },
   '& .MuiOutlinedInput-root': {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#FFFFFF',
   },
   '& .MuiOutlinedInput-input, & .MuiOutlinedInput-input:focus': {
     border: 'none',
     boxShadow: 'none',
     backgroundColor: 'transparent',
-    padding: '6px 10px',
+    padding: '10px 13px',
   },
 };
 
@@ -683,107 +676,116 @@ export default function FabricEntryScreen({
           </Alert>
         )}
 
-        {/* Bill Header */}
+        {/* 1. BILL INFORMATION SECTION */}
         <SectionCard
-          title="1. Bill Details"
-          subtitle="Enter Supplier, Bill Number, and dates (* required)."
+          title="1. Bill Information"
+          subtitle="Supplier, Bill Number, and dates (* required)."
           headerTone="blue"
-          sx={{ mb: 1.5 }}
+          sx={{ mb: 2 }}
+          contentSx={{ p: { xs: 1.6, sm: 2.25 }, '&:last-child': { pb: { xs: 1.6, sm: 2.25 } } }}
         >
-            <Grid container spacing={1.5}>
-              <Grid size={{ xs: 12, sm: 3 }}>
-                <TextField
-                  id="fabric-supplier-name"
-                  label="Supplier Name"
-                  fullWidth
-                  required
-                  value={supplierName}
-                  onChange={(e) => {
-                    setSupplierName(e.target.value);
-                    if (headerErrors.supplierName) setHeaderErrors((p) => ({ ...p, supplierName: '' }));
-                  }}
-                  error={Boolean(headerErrors.supplierName)}
-                  helperText={headerErrors.supplierName || ''}
-                  disabled={submitting || Boolean(addingToBillKey)}
-                  sx={FIELD_SX}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 3 }}>
-                <TextField
-                  id="fabric-bill-number"
-                  label="Bill Number"
-                  fullWidth
-                  required
-                  value={billNumber}
-                  onChange={(e) => {
-                    setBillNumber(e.target.value);
-                    if (headerErrors.billNumber) setHeaderErrors((p) => ({ ...p, billNumber: '' }));
-                  }}
-                  error={Boolean(headerErrors.billNumber)}
-                  helperText={headerErrors.billNumber || ''}
-                  disabled={submitting || Boolean(addingToBillKey)}
-                  sx={FIELD_SX}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <TextField
-                  id="fabric-bill-date"
-                  label="Bill Date"
-                  type="date"
-                  fullWidth
-                  value={billDate}
-                  onChange={(e) => {
-                    setBillDate(e.target.value);
-                    if (headerErrors.billDate) setHeaderErrors((p) => ({ ...p, billDate: '' }));
-                  }}
-                  error={Boolean(headerErrors.billDate)}
-                  helperText={headerErrors.billDate || ''}
-                  disabled={submitting || Boolean(addingToBillKey)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  sx={FIELD_SX}
-                />
-              </Grid>
-
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <TextField
-                  id="fabric-receipt-date"
-                  label="Received Date"
-                  type="date"
-                  fullWidth
-                  required
-                  value={receiptDate}
-                  onChange={(e) => {
-                    setReceiptDate(e.target.value);
-                    if (headerErrors.receiptDate) setHeaderErrors((p) => ({ ...p, receiptDate: '' }));
-                  }}
-                  error={Boolean(headerErrors.receiptDate)}
-                  helperText={headerErrors.receiptDate || ''}
-                  disabled={submitting || Boolean(addingToBillKey)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  sx={FIELD_SX}
-                />
-              </Grid>
+          <Grid container spacing={1.75}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                id="fabric-supplier-name"
+                label="Supplier Name"
+                placeholder="Enter supplier name"
+                fullWidth
+                required
+                value={supplierName}
+                onChange={(e) => {
+                  setSupplierName(e.target.value);
+                  if (headerErrors.supplierName) setHeaderErrors((p) => ({ ...p, supplierName: '' }));
+                }}
+                error={Boolean(headerErrors.supplierName)}
+                helperText={headerErrors.supplierName || ''}
+                disabled={submitting || Boolean(addingToBillKey)}
+                sx={FIELD_SX}
+              />
             </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                id="fabric-bill-number"
+                label="Bill Number"
+                placeholder="e.g., 520 or Z-520"
+                fullWidth
+                required
+                value={billNumber}
+                onChange={(e) => {
+                  setBillNumber(e.target.value);
+                  if (headerErrors.billNumber) setHeaderErrors((p) => ({ ...p, billNumber: '' }));
+                }}
+                error={Boolean(headerErrors.billNumber)}
+                helperText={headerErrors.billNumber || ''}
+                disabled={submitting || Boolean(addingToBillKey)}
+                sx={FIELD_SX}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                id="fabric-bill-date"
+                label="Bill Date"
+                type="date"
+                fullWidth
+                value={billDate}
+                onChange={(e) => {
+                  setBillDate(e.target.value);
+                  if (headerErrors.billDate) setHeaderErrors((p) => ({ ...p, billDate: '' }));
+                }}
+                error={Boolean(headerErrors.billDate)}
+                helperText={headerErrors.billDate || ''}
+                disabled={submitting || Boolean(addingToBillKey)}
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={FIELD_SX}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                id="fabric-receipt-date"
+                label="Received Date"
+                type="date"
+                fullWidth
+                required
+                value={receiptDate}
+                onChange={(e) => {
+                  setReceiptDate(e.target.value);
+                  if (headerErrors.receiptDate) setHeaderErrors((p) => ({ ...p, receiptDate: '' }));
+                }}
+                error={Boolean(headerErrors.receiptDate)}
+                helperText={headerErrors.receiptDate || ''}
+                disabled={submitting || Boolean(addingToBillKey)}
+                slotProps={{ inputLabel: { shrink: true } }}
+                sx={FIELD_SX}
+              />
+            </Grid>
+          </Grid>
         </SectionCard>
 
-        {/* Independent Receipt Lines */}
-        <Stack spacing={2} sx={{ mb: 3 }}>
+        {/* 2. FABRIC ENTRIES SECTION */}
+        <Stack spacing={1.75} sx={{ mb: 2 }}>
           <Stack
             direction="row"
-            sx={{ justifyContent: 'space-between', alignItems: 'center' }}
+            sx={{ justifyContent: 'space-between', alignItems: 'center', px: 0.25, gap: 1 }}
           >
-            <Typography variant="body1" sx={{ fontWeight: 700 }}>
-              2. Fabric Colors &amp; Roll Meters
-            </Typography>
+            <Box>
+              <Typography variant="h4" component="h2" sx={{ fontWeight: 800, color: '#172033', fontSize: '1rem' }}>
+                2. Fabric Entries ({lines.length})
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Add one entry per Design, Color &amp; Fabric Type.
+              </Typography>
+            </Box>
             <Button
               type="button"
               size="small"
               variant="outlined"
+              color="primary"
               onClick={() => handleOpenQuickProgram(null)}
               disabled={submitting}
-              sx={{ minHeight: 34 }}
+              sx={{ minHeight: 34, whiteSpace: 'nowrap', backgroundColor: '#FFFFFF' }}
             >
               + New Design
             </Button>
@@ -801,48 +803,68 @@ export default function FabricEntryScreen({
               <Card
                 key={line.key}
                 sx={{
-                  borderLeft: `4px solid ${isPending ? ERP_TONES.amber.accent : ERP_TONES.blue.accent}`,
+                  overflow: 'clip',
+                  borderLeft: `4px solid ${isPending ? '#D99024' : '#168C83'}`,
                 }}
               >
-                <CardContent sx={{ p: { xs: 1.25, sm: 1.75 }, '&:last-child': { pb: { xs: 1.25, sm: 1.75 } } }}>
-                  <Stack
-                    direction="row"
-                    sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}
-                  >
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                        Line {idx + 1}
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={isPending ? 'Pending Stock' : 'Assigned'}
-                        color={isPending ? 'warning' : 'success'}
-                        variant="outlined"
-                      />
-                      <Chip
-                        size="small"
-                        label={`Total: ${lineTotal.toFixed(2)} m (${validRollCount} roll${validRollCount === 1 ? '' : 's'})`}
-                        color="primary"
-                        variant="outlined"
-                      />
-                    </Stack>
-
-                    {lines.length > 1 && (
-                      <IconButton
-                        size="small"
-                        color="error"
-                        aria-label={`Remove line ${idx + 1}`}
-                        onClick={() => handleRemoveLine(idx)}
-                        disabled={submitting}
-                        sx={{ minWidth: 36, minHeight: 36 }}
-                      >
-                        <DeleteOutlineOutlinedIcon fontSize="small" />
-                      </IconButton>
-                    )}
+                {/* Entry Header */}
+                <Box
+                  sx={{
+                    px: { xs: 1.6, sm: 2.25 },
+                    py: 1.1,
+                    backgroundColor: isPending ? '#FDF6E9' : '#F8F9FC',
+                    borderBottom: '1px solid',
+                    borderColor: isPending ? '#F0CC88' : '#E4E8F0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 1,
+                  }}
+                >
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Box
+                      sx={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: '8px',
+                        backgroundColor: isPending ? '#D99024' : '#3346A8',
+                        color: '#FFFFFF',
+                        fontWeight: 800,
+                        fontSize: '0.78rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {idx + 1}
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
+                      Entry {idx + 1}
+                    </Typography>
+                    <StatusPill
+                      label={isPending ? 'Pending Stock' : 'Assigned'}
+                      tone={isPending ? 'amber' : 'lavender'}
+                    />
                   </Stack>
 
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  {lines.length > 1 && (
+                    <Button
+                      size="small"
+                      color="error"
+                      startIcon={<DeleteOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
+                      onClick={() => handleRemoveLine(idx)}
+                      disabled={submitting}
+                      sx={{ minHeight: 30, px: 1, fontSize: '0.74rem' }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </Box>
+
+                <CardContent sx={{ p: { xs: 1.6, sm: 2.25 }, '&:last-child': { pb: { xs: 1.6, sm: 2.25 } } }}>
+                  <Grid container spacing={1.75}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
                       <TextField
                         label="Design Number"
                         select
@@ -852,7 +874,7 @@ export default function FabricEntryScreen({
                         disabled={submitting || programsLoading}
                         helperText={
                           isPending
-                            ? 'Goes to Pending Stock — assign to a Design later'
+                            ? 'Saved to Pending Stock (assign later)'
                             : 'Saved directly under this Design'
                         }
                         sx={FIELD_SX}
@@ -868,15 +890,15 @@ export default function FabricEntryScreen({
                         ))}
                         <Divider />
                         <MenuItem value="__NEW__">
-                          + Create New Program Code...
+                          + Create New Design...
                         </MenuItem>
                       </TextField>
                     </Grid>
 
                     {!isPending ? (
-                      <Grid size={{ xs: 12, sm: 6, md: 5 }}>
+                      <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField
-                          label="Program Color"
+                          label="Color"
                           select
                           fullWidth
                           required
@@ -885,7 +907,7 @@ export default function FabricEntryScreen({
                           error={Boolean(err.colorName)}
                           helperText={
                             err.colorName ||
-                            'Pick a Color or choose "+ Add New Color"'
+                            'Choose a Color or "+ Add New Color"'
                           }
                           disabled={submitting}
                           sx={FIELD_SX}
@@ -900,16 +922,16 @@ export default function FabricEntryScreen({
                           ))}
                           <Divider />
                           <MenuItem value="__NEW_COLOR__">
-                            + Add New Color to Program...
+                            + Add New Color to Design...
                           </MenuItem>
                         </TextField>
                       </Grid>
                     ) : (
                       <>
-                        <Grid size={{ xs: 5, sm: 3, md: 2 }}>
+                        <Grid size={{ xs: 12, sm: 3 }}>
                           <TextField
-                            label="Color No."
-                            placeholder="Optional"
+                            label="Color Number (Optional)"
+                            placeholder="e.g., 101"
                             fullWidth
                             value={line.colorNo}
                             onChange={(e) => updateLine(idx, 'colorNo', e.target.value)}
@@ -918,15 +940,16 @@ export default function FabricEntryScreen({
                           />
                         </Grid>
 
-                        <Grid size={{ xs: 7, sm: 3, md: 3 }}>
+                        <Grid size={{ xs: 12, sm: 3 }}>
                           <TextField
                             label="Color Name"
+                            placeholder="e.g., Rani, Navy"
                             fullWidth
                             required
                             value={line.colorName}
                             onChange={(e) => updateLine(idx, 'colorName', e.target.value)}
                             error={Boolean(err.colorName)}
-                            helperText={err.colorName || 'Saved until assigned to a Design'}
+                            helperText={err.colorName || ''}
                             disabled={submitting}
                             sx={FIELD_SX}
                           />
@@ -934,10 +957,10 @@ export default function FabricEntryScreen({
                       </>
                     )}
 
-                    <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
                       <TextField
                         label="Fabric Type"
-                        placeholder="e.g., Coral, Roman"
+                        placeholder="e.g., Roman, Coral, Rayon"
                         fullWidth
                         required
                         value={line.fabricType}
@@ -950,12 +973,12 @@ export default function FabricEntryScreen({
                       />
                     </Grid>
 
-                    {/* Single Compact Individual Roll Meters Input (NO Roll Number!) */}
+                    {/* Roll Meters Input + Prominent Live Calculation Strip */}
                     <Grid size={{ xs: 12 }}>
                       <TextField
                         id={`fabric-roll-meters-${idx}`}
                         label="Roll Meters (space or comma separated)"
-                        placeholder="e.g., 90 42 100 10 or 75.50, 100.50, 80"
+                        placeholder="90 42 100 10"
                         fullWidth
                         required
                         value={line.rollMetersText}
@@ -963,9 +986,7 @@ export default function FabricEntryScreen({
                         error={Boolean(rollInputError)}
                         helperText={
                           rollInputError ||
-                          (parsedLine.valid
-                            ? `${parsedLine.rollCount} roll(s): ${formatRollMetersExpression(parsedLine.meters)}`
-                            : 'Enter each roll meter separated by spaces or commas (no roll number needed).')
+                          (!parsedLine.valid ? 'Example: 90 42 100 10 or 75.5, 100.5, 80' : '')
                         }
                         disabled={submitting}
                         slotProps={{
@@ -973,11 +994,54 @@ export default function FabricEntryScreen({
                         }}
                         sx={FIELD_SX}
                       />
+
+                      {parsedLine.valid && validRollCount > 0 && (
+                        <Box
+                          sx={{
+                            mt: 1,
+                            px: 1.4,
+                            py: 1,
+                            borderRadius: '12px',
+                            backgroundColor: '#EDF8F7',
+                            border: '1px solid #A5E1DB',
+                          }}
+                        >
+                          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap', rowGap: 0.5 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#117069' }}>
+                              {validRollCount} {validRollCount === 1 ? 'Roll' : 'Rolls'} entered
+                            </Typography>
+                            <Typography variant="body1" sx={{ fontWeight: 800, color: '#117069', fontVariantNumeric: 'tabular-nums' }}>
+                              Total: {lineTotal.toFixed(2)} m
+                            </Typography>
+                          </Stack>
+                          <Stack direction="row" spacing={0.6} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 0.75 }}>
+                            {parsedLine.meters.map((m, mi) => (
+                              <Box
+                                key={`${line.key}-r-${mi}`}
+                                sx={{
+                                  px: 0.9,
+                                  py: 0.2,
+                                  borderRadius: '6px',
+                                  backgroundColor: '#FFFFFF',
+                                  border: '1px solid #A5E1DB',
+                                  fontSize: '0.73rem',
+                                  fontWeight: 700,
+                                  color: '#172033',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                {m} m
+                              </Box>
+                            ))}
+                          </Stack>
+                        </Box>
+                      )}
                     </Grid>
 
                     <Grid size={{ xs: 12 }}>
                       <TextField
                         label="Remarks (Optional)"
+                        placeholder="Optional note for this fabric entry..."
                         fullWidth
                         value={line.remarks}
                         onChange={(e) => updateLine(idx, 'remarks', e.target.value)}
@@ -990,8 +1054,66 @@ export default function FabricEntryScreen({
               </Card>
             );
           })}
+
+          {/* Clear Easy-to-Find Add Another Entry Button */}
+          <Button
+            type="button"
+            variant="outlined"
+            color="primary"
+            fullWidth
+            startIcon={<AddOutlinedIcon />}
+            onClick={handleAddLine}
+            disabled={submitting}
+            sx={{
+              minHeight: 46,
+              borderRadius: '14px',
+              borderStyle: 'dashed',
+              borderWidth: '1.5px',
+              backgroundColor: '#FFFFFF',
+              fontWeight: 700,
+              fontSize: '0.86rem',
+            }}
+          >
+            Add Another Entry
+          </Button>
         </Stack>
 
+        {/* Clear Bill Total Summary Card */}
+        <Box
+          sx={{
+            mb: 2,
+            p: { xs: 1.5, sm: 2 },
+            borderRadius: '16px',
+            backgroundColor: '#EEF1FB',
+            border: '1px solid #C5CEED',
+          }}
+        >
+          <Typography variant="caption" sx={{ fontWeight: 700, color: '#27378B', textTransform: 'uppercase', letterSpacing: '0.045em', display: 'block', mb: 1 }}>
+            Bill Summary
+          </Typography>
+          <Grid container spacing={1}>
+            <Grid size={{ xs: 4 }}>
+              <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>Entries</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: '#172033', fontVariantNumeric: 'tabular-nums' }}>
+                {lines.length}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 4 }}>
+              <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>Total Rolls</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: '#168C83', fontVariantNumeric: 'tabular-nums' }}>
+                {totalRolls}
+              </Typography>
+            </Grid>
+            <Grid size={{ xs: 4 }}>
+              <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>Total Meters</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, color: '#3346A8', fontVariantNumeric: 'tabular-nums' }}>
+                {totalMeters.toFixed(2)} m
+              </Typography>
+            </Grid>
+          </Grid>
+        </Box>
+
+        {/* Sticky Mobile Save Bill Bar (stays cleanly above bottom nav) */}
         <Box
           sx={{
             position: { xs: 'sticky', md: 'static' },
@@ -999,27 +1121,26 @@ export default function FabricEntryScreen({
             zIndex: 10,
             mx: { xs: -1.25, md: 0 },
             px: { xs: 1.25, md: 0 },
-            py: { xs: 1, md: 0 },
-            backgroundColor: { xs: 'rgba(244, 246, 250, 0.96)', md: 'transparent' },
-            backdropFilter: { xs: 'blur(8px)', md: 'none' },
-            borderTop: { xs: '1px solid #E4E8F0', md: 'none' },
+            py: { xs: 1.1, md: 0 },
+            backgroundColor: { xs: 'rgba(255, 255, 255, 0.97)', md: 'transparent' },
+            backdropFilter: { xs: 'blur(12px)', md: 'none' },
+            borderTop: { xs: '1px solid #C5CEED', md: 'none' },
+            boxShadow: { xs: '0 -4px 14px rgba(23, 32, 51, 0.06)', md: 'none' },
           }}
         >
           <Stack
             direction="row"
-            spacing={1}
+            spacing={1.25}
             sx={{ justifyContent: 'space-between', alignItems: 'center' }}
           >
-            <Button
-              type="button"
-              variant="outlined"
-              startIcon={<AddOutlinedIcon fontSize="small" />}
-              onClick={handleAddLine}
-              disabled={submitting}
-              sx={{ minHeight: 42, flexShrink: 0, backgroundColor: '#ffffff' }}
-            >
-              Add Line
-            </Button>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
+                {totalMeters.toFixed(2)} m
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                {totalRolls} {totalRolls === 1 ? 'roll' : 'rolls'} · {lines.length} {lines.length === 1 ? 'entry' : 'entries'}
+              </Typography>
+            </Box>
 
             <Button
               type="submit"
@@ -1027,11 +1148,9 @@ export default function FabricEntryScreen({
               startIcon={<SaveOutlinedIcon fontSize="small" />}
               disabled={submitting}
               aria-busy={submitting}
-              sx={{ minHeight: 42, flex: { xs: 1, sm: 'initial' }, px: { xs: 2, sm: 4 }, whiteSpace: 'nowrap' }}
+              sx={{ minHeight: 44, px: { xs: 2.5, sm: 4 }, whiteSpace: 'nowrap', flexShrink: 0 }}
             >
-              {submitting
-                ? 'Saving...'
-                : `Save Bill (${totalMeters.toFixed(2)} m)`}
+              {submitting ? 'Saving...' : 'Save Bill'}
             </Button>
           </Stack>
         </Box>
