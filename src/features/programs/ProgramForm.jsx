@@ -48,7 +48,31 @@ import defaultProgramService, {
 import defaultSizeCombinationService from '../../services/sizeCombinationService.js';
 import SizeCombinationDialog from '../settings/SizeCombinationDialog.jsx';
 
-const COLOR_CARD_ACCENTS = ['#3346A8', '#168C83', '#15966A', '#db2777', '#D99024'];
+const COLOR_CARD_ACCENTS = ['#3346A8', '#168C83', '#15966A', '#D99024', '#27378B'];
+
+function FieldLabel({ htmlFor, required = false, error = false, children }) {
+  return (
+    <Typography
+      component="label"
+      htmlFor={htmlFor}
+      variant="body2"
+      sx={{
+        display: 'block',
+        mb: 0.65,
+        fontWeight: 700,
+        fontSize: '0.8rem',
+        color: error ? 'error.main' : '#172033',
+      }}
+    >
+      {children}
+      {required && (
+        <Box component="span" sx={{ color: '#DC5353', ml: 0.35 }}>
+          *
+        </Box>
+      )}
+    </Typography>
+  );
+}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -496,9 +520,10 @@ export default function ProgramForm({
       {/* STEP 1 — BASIC DESIGN INFORMATION */}
       {activeStep === 0 && (
         <SectionCard
-          title="Basic Design Information"
-          subtitle="Required fields are marked *. Your inputs are saved when you move to Step 2."
-          headerTone="white"
+          title="Basic Design Details"
+          subtitle="Enter the Design details below to continue to Colors & PCS."
+          headerTone="blue"
+          contentSx={{ p: { xs: 1.75, sm: 2.25 }, '&:last-child': { pb: { xs: 1.75, sm: 2.25 } } }}
         >
           {schemaNotice && (
             <Alert severity="warning" role="status" sx={{ mb: 2 }}>{schemaNotice}</Alert>
@@ -508,11 +533,13 @@ export default function ProgramForm({
           )}
 
           <Box component="form" onSubmit={handleStep1Submit} noValidate>
-            <Grid container spacing={1.5}>
-              <Grid size={{ xs: 12, sm: 6 }}>
+            <Stack spacing={2}>
+              <Box>
+                <FieldLabel htmlFor="design-form-code" required error={Boolean(fieldErrors.programCode)}>
+                  Design Number
+                </FieldLabel>
                 <TextField
                   id="design-form-code"
-                  label="Design Number"
                   placeholder="e.g., 2005 or 2005-2"
                   fullWidth
                   required
@@ -522,38 +549,42 @@ export default function ProgramForm({
                   helperText={
                     fieldErrors.programCode ||
                     (isEdit
-                      ? 'Existing Design Number is preserved on edit.'
-                      : 'Duplicates auto-assign next suffix (-2, -3...).')
+                      ? 'Existing Design Number is preserved when editing.'
+                      : 'If the number already exists, a suffix (-2, -3) is added automatically.')
                   }
                   disabled={submitting}
                 />
                 {suffixPreview?.autoSuffixed && (
                   <Alert severity="info" sx={{ mt: 1 }}>
-                    <strong>{suffixPreview.original}</strong> already exists. This new Design will save as{' '}
-                    <strong>{suffixPreview.resolved}</strong> without modifying existing records.
+                    <strong>{suffixPreview.original}</strong> already exists — this new Design will save as{' '}
+                    <strong>{suffixPreview.resolved}</strong> without changing existing records.
                   </Alert>
                 )}
-              </Grid>
+              </Box>
 
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Box>
+                <FieldLabel htmlFor="design-form-party" required error={Boolean(fieldErrors.partyName)}>
+                  Party Name
+                </FieldLabel>
                 <TextField
                   id="design-form-party"
-                  label="Party Name"
-                  placeholder="Enter buyer / party name"
+                  placeholder="Enter buyer or party name"
                   fullWidth
                   required
                   value={partyName}
                   onChange={(e) => { setPartyName(e.target.value); clearStep1Err('partyName'); }}
                   error={Boolean(fieldErrors.partyName)}
-                  helperText={fieldErrors.partyName || 'Buyer or order party name.'}
+                  helperText={fieldErrors.partyName || ''}
                   disabled={submitting}
                 />
-              </Grid>
+              </Box>
 
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Box>
+                <FieldLabel htmlFor="design-form-date" required error={Boolean(fieldErrors.programDate)}>
+                  Design Date
+                </FieldLabel>
                 <TextField
                   id="design-form-date"
-                  label="Design Date"
                   type="date"
                   fullWidth
                   required
@@ -561,19 +592,16 @@ export default function ProgramForm({
                   onChange={(e) => { setProgramDate(e.target.value); clearStep1Err('programDate'); }}
                   error={Boolean(fieldErrors.programDate)}
                   helperText={fieldErrors.programDate || ''}
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{ htmlInput: { style: { minHeight: 24 } } }}
                   disabled={submitting}
                 />
-              </Grid>
+              </Box>
 
-              <Grid size={{ xs: 12, sm: isEdit ? 4 : 8 }}>
-                <Typography
-                  variant="caption"
-                  sx={{ display: 'block', mb: 0.75, fontWeight: 700, color: fieldErrors.lengthType ? 'error.main' : '#475569' }}
-                >
-                  Length Type *
-                </Typography>
-                <Grid container spacing={1.25} sx={{ maxWidth: 320 }}>
+              <Box>
+                <FieldLabel required error={Boolean(fieldErrors.lengthType)}>
+                  Length Type
+                </FieldLabel>
+                <Grid container spacing={1.25}>
                   {[
                     { value: 'LONG', label: 'Long', sub: 'Full kurti length' },
                     { value: 'SHORT', label: 'Short', sub: 'Short top / kurti' },
@@ -598,39 +626,61 @@ export default function ProgramForm({
                           }}
                           sx={{
                             px: 1.5,
-                            py: 1,
-                            borderRadius: '10px',
+                            py: 1.35,
+                            borderRadius: '12px',
                             border: '1.5px solid',
-                            borderColor: active ? ERP_TONES.lavender.accent : '#cbd5e1',
-                            backgroundColor: active ? ERP_TONES.lavender.bg : '#ffffff',
+                            borderColor: active ? '#168C83' : '#CDD4E2',
+                            backgroundColor: active ? '#EDF8F7' : '#FFFFFF',
+                            boxShadow: active ? '0 2px 8px rgba(22, 140, 131, 0.14)' : 'none',
                             cursor: submitting ? 'not-allowed' : 'pointer',
-                            textAlign: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
                             transition: 'all 130ms ease',
                           }}
                         >
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: active ? ERP_TONES.lavender.text : '#172033' }}>
-                            {opt.label}
-                          </Typography>
-                          <Typography variant="caption" sx={{ fontSize: '0.67rem', color: '#64748b' }}>
-                            {opt.sub}
-                          </Typography>
+                          <Box>
+                            <Typography variant="body1" sx={{ fontWeight: 800, color: active ? '#117069' : '#172033', lineHeight: 1.2 }}>
+                              {opt.label}
+                            </Typography>
+                            <Typography variant="caption" sx={{ fontSize: '0.7rem', color: active ? '#168C83' : '#64748B' }}>
+                              {opt.sub}
+                            </Typography>
+                          </Box>
+                          <Box
+                            sx={{
+                              width: 18,
+                              height: 18,
+                              borderRadius: '9999px',
+                              border: '2px solid',
+                              borderColor: active ? '#168C83' : '#CBD5E1',
+                              backgroundColor: active ? '#168C83' : 'transparent',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {active && <Box sx={{ width: 6, height: 6, borderRadius: '9999px', backgroundColor: '#FFFFFF' }} />}
+                          </Box>
                         </Box>
                       </Grid>
                     );
                   })}
                 </Grid>
                 {fieldErrors.lengthType && (
-                  <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5 }}>
+                  <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}>
                     {fieldErrors.lengthType}
                   </Typography>
                 )}
-              </Grid>
+              </Box>
 
               {isEdit && (
-                <Grid size={{ xs: 12, sm: 4 }}>
+                <Box>
+                  <FieldLabel htmlFor="design-form-status">Status</FieldLabel>
                   <TextField
                     id="design-form-status"
-                    label="Status"
                     select
                     fullWidth
                     value={status}
@@ -643,14 +693,14 @@ export default function ProgramForm({
                       </MenuItem>
                     ))}
                   </TextField>
-                </Grid>
+                </Box>
               )}
 
-              <Grid size={{ xs: 12 }}>
+              <Box>
+                <FieldLabel htmlFor="design-form-notes">Remarks (Optional)</FieldLabel>
                 <TextField
                   id="design-form-notes"
-                  label="Remarks (Optional)"
-                  placeholder="Any special stitching, fabric, or packing notes..."
+                  placeholder="Special stitching, fabric, or packing notes..."
                   multiline
                   minRows={2}
                   fullWidth
@@ -658,8 +708,8 @@ export default function ProgramForm({
                   onChange={(e) => setNotes(e.target.value)}
                   disabled={submitting}
                 />
-              </Grid>
-            </Grid>
+              </Box>
+            </Stack>
 
             <Divider sx={{ my: { xs: 2, sm: 3 } }} />
 
@@ -705,79 +755,62 @@ export default function ProgramForm({
             {step2Error && <Alert severity="error" role="alert">{step2Error}</Alert>}
 
             {/* Live Design Summary */}
-            <Grid container spacing={1}>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <MetricTile
-                  icon={<ColorLensOutlinedIcon sx={{ fontSize: 14 }} />}
-                  label="Total Colors"
-                  value={colors.length}
-                  tone="lavender"
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 3 }}>
-                <MetricTile
-                  icon={<Inventory2OutlinedIcon sx={{ fontSize: 14 }} />}
-                  label="Auto Total PCS"
-                  value={derivedTotalPcs !== null ? `${derivedTotalPcs}` : '—'}
-                  tone="blue"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Box
-                  sx={{
-                    p: { xs: 1.5, sm: 1.75 },
-                    borderRadius: '12px',
-                    backgroundColor: '#F8F9FC',
-                    border: '1px solid #E4E8F0',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: 0.75,
-                  }}
-                >
-                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: '#475569' }}>
-                    <StraightenOutlinedIcon sx={{ fontSize: 15 }} />
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: '#475569' }}>
-                      Selected Size Combinations
-                    </Typography>
-                  </Stack>
-                  <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
-                    {selectedComboLabels.length > 0 ? (
-                      selectedComboLabels.map((lbl) => (
+            <Box
+              sx={{
+                p: { xs: 1.5, sm: 1.85 },
+                borderRadius: '16px',
+                backgroundColor: '#EEF1FB',
+                border: '1px solid #C5CEED',
+              }}
+            >
+              <Grid container spacing={1.25} sx={{ alignItems: 'center' }}>
+                <Grid size={{ xs: 4 }}>
+                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, display: 'block' }}>
+                    Colors
+                  </Typography>
+                  <Typography variant="h3" sx={{ fontWeight: 800, color: '#168C83', fontVariantNumeric: 'tabular-nums' }}>
+                    {colors.length}
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 4 }}>
+                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, display: 'block' }}>
+                    Total PCS
+                  </Typography>
+                  <Typography variant="h3" sx={{ fontWeight: 800, color: '#3346A8', fontVariantNumeric: 'tabular-nums' }}>
+                    {derivedTotalPcs !== null ? derivedTotalPcs : '—'}
+                  </Typography>
+                </Grid>
+                <Grid size={{ xs: 4 }}>
+                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, display: 'block' }}>
+                    Design No.
+                  </Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 800, color: '#172033', fontVariantNumeric: 'tabular-nums' }}>
+                    {displayCode}
+                  </Typography>
+                </Grid>
+                {selectedComboLabels.length > 0 && (
+                  <Grid size={{ xs: 12 }}>
+                    <Stack direction="row" spacing={0.6} sx={{ flexWrap: 'wrap', rowGap: 0.5, pt: 0.25 }}>
+                      {selectedComboLabels.map((lbl) => (
                         <StatusPill key={lbl} label={lbl} tone="green" />
-                      ))
-                    ) : (
-                      <Typography variant="caption" color="text.secondary">None selected yet</Typography>
-                    )}
-                  </Stack>
-                </Box>
+                      ))}
+                    </Stack>
+                  </Grid>
+                )}
               </Grid>
-            </Grid>
+            </Box>
 
             {/* Individual Color Cards */}
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-              <Box>
-                <Typography variant="body1" sx={{ fontWeight: 800, color: '#172033' }}>
-                  Colors ({colors.length})
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  PCS is optional. Never split by size — just pick each Color&apos;s Size Combination.
-                </Typography>
-              </Box>
-              <Button
-                type="button"
-                size="small"
-                variant="outlined"
-                startIcon={<AddOutlinedIcon fontSize="small" />}
-                onClick={() => setColors((prev) => [...prev, createEmptyColor()])}
-                disabled={submitting}
-              >
-                Add Color
-              </Button>
-            </Stack>
+            <Box>
+              <Typography variant="h4" component="h2" sx={{ fontWeight: 800, color: '#172033', fontSize: '1rem' }}>
+                Color Entries ({colors.length})
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                PCS is optional. Pick each Color&apos;s Size Combination — no size-wise split needed.
+              </Typography>
+            </Box>
 
-            <Grid container spacing={1.25}>
+            <Grid container spacing={1.5}>
               {colors.map((c, idx) => {
                 const err = colorErrors[idx] || {};
                 const barColor = COLOR_CARD_ACCENTS[idx % COLOR_CARD_ACCENTS.length];
@@ -792,56 +825,66 @@ export default function ProgramForm({
                     <Card
                       sx={{
                         height: '100%',
+                        overflow: 'clip',
                         borderLeft: `4px solid ${barColor}`,
-                        backgroundColor: '#ffffff',
+                        backgroundColor: '#FFFFFF',
                       }}
                     >
-                      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                            <Box
-                              sx={{
-                                width: 24,
-                                height: 24,
-                                borderRadius: '9999px',
-                                backgroundColor: barColor,
-                                color: '#ffffff',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              {idx + 1}
-                            </Box>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
-                              {(c.colorName || '').trim() || `Color ${idx + 1}`}
-                            </Typography>
-                            {c.id && <StatusPill label="Saved" tone="green" variant="outlined" />}
-                          </Stack>
-
-                          {colors.length > 1 && !c.id && (
-                            <Tooltip title="Remove unsaved color">
-                              <IconButton
-                                size="small"
-                                color="error"
-                                aria-label={`Remove color ${idx + 1}`}
-                                onClick={() => handleRemoveColor(idx)}
-                                disabled={submitting}
-                              >
-                                <DeleteOutlineOutlinedIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
+                      <Box
+                        sx={{
+                          px: { xs: 1.5, sm: 2 },
+                          py: 1,
+                          backgroundColor: '#F8F9FC',
+                          borderBottom: '1px solid #EAEEF5',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 1,
+                        }}
+                      >
+                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                          <Box
+                            sx={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: '8px',
+                              backgroundColor: barColor,
+                              color: '#FFFFFF',
+                              fontSize: '0.76rem',
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {idx + 1}
+                          </Box>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
+                            {(c.colorName || '').trim() || `Color ${idx + 1}`}
+                          </Typography>
+                          {c.id && <StatusPill label="Saved" tone="green" variant="outlined" />}
                         </Stack>
 
+                        {colors.length > 1 && !c.id && (
+                          <Button
+                            size="small"
+                            color="error"
+                            startIcon={<DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />}
+                            onClick={() => handleRemoveColor(idx)}
+                            disabled={submitting}
+                            sx={{ minHeight: 28, px: 0.9, fontSize: '0.73rem' }}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </Box>
+
+                      <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
                         <Grid container spacing={1.5}>
-                          <Grid size={{ xs: 5 }}>
+                          <Grid size={{ xs: 12, sm: 5 }}>
+                            <FieldLabel>Color Number (Optional)</FieldLabel>
                             <TextField
-                              label="Color No."
-                              placeholder="Optional"
-                              size="small"
+                              placeholder="e.g., 101"
                               fullWidth
                               value={c.colorNo}
                               onChange={(e) => updateColorField(idx, 'colorNo', e.target.value)}
@@ -850,11 +893,10 @@ export default function ProgramForm({
                               disabled={submitting}
                             />
                           </Grid>
-                          <Grid size={{ xs: 7 }}>
+                          <Grid size={{ xs: 12, sm: 7 }}>
+                            <FieldLabel required error={Boolean(err.colorName)}>Color Name</FieldLabel>
                             <TextField
-                              label="Color Name"
                               placeholder="e.g., Rani, Navy Blue"
-                              size="small"
                               fullWidth
                               required
                               value={c.colorName}
@@ -864,27 +906,25 @@ export default function ProgramForm({
                               disabled={submitting}
                             />
                           </Grid>
-                          <Grid size={{ xs: 5 }}>
+                          <Grid size={{ xs: 12, sm: 5 }}>
+                            <FieldLabel error={Boolean(err.colorPcs)}>PCS (Optional)</FieldLabel>
                             <TextField
-                              label="PCS"
                               type="number"
-                              size="small"
                               fullWidth
-                              placeholder="Optional"
+                              placeholder="Whole number"
                               value={c.colorPcs}
                               onChange={(e) => updateColorField(idx, 'colorPcs', e.target.value)}
                               error={Boolean(err.colorPcs)}
-                              helperText={err.colorPcs || 'Whole number'}
+                              helperText={err.colorPcs || ''}
                               slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric', pattern: '[0-9]*' } }}
                               disabled={submitting}
                             />
                           </Grid>
-                          <Grid size={{ xs: 7 }}>
-                            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start' }}>
+                          <Grid size={{ xs: 12, sm: 7 }}>
+                            <FieldLabel>Size Combination</FieldLabel>
+                            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
                               <TextField
-                                label="Size Combination"
                                 select
-                                size="small"
                                 fullWidth
                                 value={c.sizeCombinationId}
                                 onChange={(e) => updateColorField(idx, 'sizeCombinationId', e.target.value)}
@@ -905,10 +945,11 @@ export default function ProgramForm({
                                   onClick={() => handleOpenQuickCombo(idx)}
                                   disabled={submitting}
                                   sx={{
-                                    border: '1px solid #cbd5e1',
+                                    border: '1px solid #C5CEED',
+                                    backgroundColor: '#EEF1FB',
                                     borderRadius: '10px',
-                                    height: 38,
-                                    width: 38,
+                                    height: 42,
+                                    width: 42,
                                     flexShrink: 0,
                                   }}
                                 >
@@ -924,6 +965,28 @@ export default function ProgramForm({
                 );
               })}
             </Grid>
+
+            {/* Full-width Dashed Add Color Button */}
+            <Button
+              type="button"
+              variant="outlined"
+              color="primary"
+              fullWidth
+              startIcon={<AddOutlinedIcon />}
+              onClick={() => setColors((prev) => [...prev, createEmptyColor()])}
+              disabled={submitting}
+              sx={{
+                minHeight: 46,
+                borderRadius: '14px',
+                borderStyle: 'dashed',
+                borderWidth: '1.5px',
+                backgroundColor: '#FFFFFF',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+              }}
+            >
+              Add Another Color
+            </Button>
 
             {/* Final Review Card */}
             <SectionCard
