@@ -24,9 +24,11 @@ import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import {
   ERP_TONES,
+  NextStepBanner,
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -102,6 +104,7 @@ export default function FabricEntryScreen({
   programsVersion = 0,
   onProgramsChanged,
   onSaved,
+  onNavigate,
 }) {
   const isAdmin = role === 'ADMIN';
 
@@ -501,7 +504,7 @@ export default function FabricEntryScreen({
       if (!res.success) {
         setHeaderErrors(res.headerErrors || {});
         setLineErrors(res.lineErrors || []);
-        setSubmitError(res.error || 'Unable to save fabric bill.');
+        setSubmitError(friendlyErrorMessage(res.error, 'Could not save this fabric bill. Please check the highlighted fields.'));
         return;
       }
 
@@ -543,7 +546,7 @@ export default function FabricEntryScreen({
       <PageHeader
         icon={<Inventory2OutlinedIcon fontSize="small" />}
         title="Fabric Entry"
-        subtitle="Record bill-wise fabric receipts with individual roll meters or browse Bill History."
+        subtitle="Add incoming fabric bills with roll meters, or check Bill History."
         tone="blue"
         badges={
           activeTab === 'NEW' ? (
@@ -572,13 +575,32 @@ export default function FabricEntryScreen({
       )}
 
       {successMsg && (
-        <Alert
-          severity="success"
+        <NextStepBanner
+          title="Fabric Bill Saved"
+          description={successMsg}
           onClose={() => setSuccessMsg('')}
-          sx={{ mb: 1.25, fontSize: '0.8125rem' }}
-        >
-          {successMsg}
-        </Alert>
+          actions={[
+            {
+              label: 'View Bill History',
+              onClick: () => {
+                setActiveTab('HISTORY');
+                loadBillHistory();
+              },
+            },
+            ...(typeof onNavigate === 'function'
+              ? [
+                {
+                  label: 'Check Godown',
+                  onClick: () => onNavigate('godown'),
+                },
+                {
+                  label: 'Issue Material',
+                  onClick: () => onNavigate('issue-material'),
+                },
+              ]
+              : []),
+          ]}
+        />
       )}
 
       {submitError && (
@@ -663,8 +685,8 @@ export default function FabricEntryScreen({
 
         {/* Bill Header */}
         <SectionCard
-          title="Bill Details"
-          subtitle="Supplier, Bill Number, Bill Date, and Received Date."
+          title="1. Bill Details"
+          subtitle="Enter Supplier, Bill Number, and dates (* required)."
           headerTone="blue"
           sx={{ mb: 1.5 }}
         >
@@ -753,7 +775,7 @@ export default function FabricEntryScreen({
             sx={{ justifyContent: 'space-between', alignItems: 'center' }}
           >
             <Typography variant="body1" sx={{ fontWeight: 700 }}>
-              Received Colors / Meter Lines
+              2. Fabric Colors &amp; Roll Meters
             </Typography>
             <Button
               type="button"
@@ -830,8 +852,8 @@ export default function FabricEntryScreen({
                         disabled={submitting || programsLoading}
                         helperText={
                           isPending
-                            ? 'Saved to Pending Stock (assign later)'
-                            : 'Strictly isolated to selected Program'
+                            ? 'Goes to Pending Stock — assign to a Design later'
+                            : 'Saved directly under this Design'
                         }
                         sx={FIELD_SX}
                       >
@@ -863,7 +885,7 @@ export default function FabricEntryScreen({
                           error={Boolean(err.colorName)}
                           helperText={
                             err.colorName ||
-                            'Select an existing Color or add a new Color for this Program'
+                            'Pick a Color or choose "+ Add New Color"'
                           }
                           disabled={submitting}
                           sx={FIELD_SX}
@@ -904,7 +926,7 @@ export default function FabricEntryScreen({
                             value={line.colorName}
                             onChange={(e) => updateLine(idx, 'colorName', e.target.value)}
                             error={Boolean(err.colorName)}
-                            helperText={err.colorName || 'Preserved until assigned'}
+                            helperText={err.colorName || 'Saved until assigned to a Design'}
                             disabled={submitting}
                             sx={FIELD_SX}
                           />

@@ -46,6 +46,7 @@ import { buildDesignColorIssueLogs } from '../../services/workflowSummaryService
 import ComponentIssueDialog from '../neck-dupatta/ComponentIssueDialog.jsx';
 import DeleteDesignDialog from './DeleteDesignDialog.jsx';
 import ProgramColorManager from './ProgramColorManager.jsx';
+import { NextStepBanner, friendlyErrorMessage } from '../../components/ErpUi.jsx';
 
 function formatMeters(val) {
   const num = Number(val || 0);
@@ -385,7 +386,7 @@ export default function ProgramDetail({
         <Card>
           <CardContent sx={{ p: 4, textAlign: 'center' }}>
             <Alert severity="error" role="alert" sx={{ mb: 3 }}>
-              {error || 'Design not found.'}
+              {friendlyErrorMessage(error, 'Design not found.')}
             </Alert>
             <Button
               variant="outlined"
@@ -525,13 +526,20 @@ export default function ProgramDetail({
       </Stack>
 
       {feedback && (
-        <Alert severity="success" onClose={() => setFeedback('')} sx={{ mb: 2, borderRadius: '10px' }}>
-          {feedback}
-        </Alert>
+        <NextStepBanner
+          title="Done"
+          description={feedback}
+          onClose={() => setFeedback('')}
+          actions={
+            canManagePrograms && typeof onAddFabric === 'function'
+              ? [{ label: 'Add Fabric', onClick: () => onAddFabric(program.id) }]
+              : []
+          }
+        />
       )}
       {actionError && (
-        <Alert severity="error" role="alert" onClose={() => setActionError('')} sx={{ mb: 2, borderRadius: '10px' }}>
-          {actionError}
+        <Alert severity="error" role="alert" onClose={() => setActionError('')} sx={{ mb: 1.5, borderRadius: '10px' }}>
+          {friendlyErrorMessage(actionError, 'Could not complete this action. Please try again.')}
         </Alert>
       )}
 

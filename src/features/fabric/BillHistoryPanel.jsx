@@ -41,6 +41,7 @@ import {
   LoadingState,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import { filterBills, hasIssuedStockForReceipt } from '../../services/fabricService.js';
 import { formatDisplayDate } from '../../services/godownService.js';
@@ -462,7 +463,9 @@ export default function BillHistoryPanel({
       </SectionCard>
 
       {error && (
-        <Alert severity="error" role="alert">{error}</Alert>
+        <Alert severity="error" role="alert">
+          {friendlyErrorMessage(error, 'Could not load Bill History. Please tap Refresh.')}
+        </Alert>
       )}
 
       {loading ? (

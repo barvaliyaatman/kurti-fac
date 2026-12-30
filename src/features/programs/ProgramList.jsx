@@ -41,6 +41,7 @@ import {
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultCuttingService from '../../services/cuttingService.js';
 import { getSavedDesignRegisterView } from '../settings/SettingsPage.jsx';
@@ -286,7 +287,7 @@ function availabilityTone(color) {
       <PageHeader
         icon={<ListAltOutlinedIcon fontSize="small" />}
         title="Design Register"
-        subtitle="Browse, search, and open complete Fabric Diary details for every Design."
+        subtitle="Tap any Design to open its Fabric Diary, roll meters, and issue details."
         tone="blue"
         badges={<StatusPill label={`${filtered.length} design(s)`} tone="neutral" />}
         actions={
@@ -402,9 +403,9 @@ function availabilityTone(color) {
           severity="error"
           role="alert"
           action={<Button color="inherit" size="small" onClick={loadPrograms}>Retry</Button>}
-          sx={{ mb: 3, fontSize: '0.8125rem' }}
+          sx={{ mb: 1.5, fontSize: '0.8125rem' }}
         >
-          {error}
+          {friendlyErrorMessage(error, 'Could not load Designs. Please tap Retry.')}
         </Alert>
       )}
 

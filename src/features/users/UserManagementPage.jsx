@@ -44,6 +44,7 @@ import {
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultUserManagementService, {
   CREATABLE_ROLES,
@@ -53,6 +54,13 @@ import defaultUserManagementService, {
   validateCreateUserInput,
   validateResetPasswordInput,
 } from '../../services/userManagementService.js';
+
+function getRoleHelpText(role) {
+  if (role === 'ADMIN') return 'Full factory access — manage Designs, stock, issues, returns & users.';
+  if (role === 'OWNER') return 'Read-only access to Designs, Godown stock, issues & returns.';
+  if (role === 'CUTTING_MASTER') return 'Can view Designs and details only.';
+  return '';
+}
 
 function roleTone(role) {
   if (role === 'ADMIN') return 'blue';
@@ -359,8 +367,8 @@ export default function UserManagementPage({
         </Alert>
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {error}
+        <Alert severity="error" role="alert" sx={{ mb: 1.5 }}>
+          {friendlyErrorMessage(error, 'Could not load users. Please refresh and try again.')}
         </Alert>
       )}
 
@@ -654,7 +662,7 @@ export default function UserManagementPage({
                 value={createForm.role}
                 onChange={(e) => setCreateForm((p) => ({ ...p, role: e.target.value }))}
                 error={Boolean(createErrors.role)}
-                helperText={createErrors.role || 'Admin accounts can only be bootstrapped server-side.'}
+                helperText={createErrors.role || getRoleHelpText(createForm.role) || 'Admin accounts can only be created server-side.'}
                 disabled={creating}
               >
                 {CREATABLE_ROLES.map((r) => (
@@ -729,7 +737,7 @@ export default function UserManagementPage({
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value)}
                 disabled={savingEdit}
-                helperText="Protected by DB security trigger; requires server RPC if changed."
+                helperText={getRoleHelpText(editRole) || 'Changing a role updates what this user can access.'}
               >
                 {MANAGEABLE_ROLES.map((r) => (
                   <MenuItem key={r} value={r}>{getRoleLabel(r)}</MenuItem>

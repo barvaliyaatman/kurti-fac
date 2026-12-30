@@ -39,6 +39,7 @@ import {
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
@@ -450,6 +451,7 @@ export default function GodownScreen({
   onStockChanged,
   onOpenIssueMaterial,
   onSelectDesign,
+  onNavigate,
   showLegacyGodownUi = false,
 }) {
   const isAdmin = role === 'ADMIN';
@@ -726,11 +728,21 @@ export default function GodownScreen({
       <PageHeader
         icon={<WarehouseOutlinedIcon fontSize="small" />}
         title="Godown"
-        subtitle="Design-wise stock, Main Fabric badges, roll counts, received & available meters."
+        subtitle="Check available fabric rolls and meters by Design. Tap a Design to see full details."
         tone="green"
         actions={
           <>
-            {showLegacyGodownUi && isAdmin && typeof onOpenIssueMaterial === 'function' && (
+            {isAdmin && typeof onNavigate === 'function' && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="primary"
+                onClick={() => onNavigate('fabric-entry')}
+              >
+                Add Fabric
+              </Button>
+            )}
+            {isAdmin && typeof onOpenIssueMaterial === 'function' && (
               <Button
                 size="small"
                 variant="contained"
@@ -764,9 +776,9 @@ export default function GodownScreen({
           severity="error"
           role="alert"
           action={<Button color="inherit" size="small" onClick={loadAll}>Retry</Button>}
-          sx={{ mb: 2, fontSize: '0.8125rem' }}
+          sx={{ mb: 1.5, fontSize: '0.8125rem' }}
         >
-          {error}
+          {friendlyErrorMessage(error, 'Could not load Godown stock. Please tap Retry.')}
         </Alert>
       )}
       {partialNotice && (

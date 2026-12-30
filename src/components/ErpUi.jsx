@@ -11,6 +11,8 @@ import {
 } from '@mui/material';
 import ChevronLeftOutlinedIcon from '@mui/icons-material/ChevronLeftOutlined';
 import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
+import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
+import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 
 /**
  * Shared compact Textile ERP design system tokens matching Design Detail (f707c07).
@@ -425,5 +427,120 @@ export function CompactPagination({
         </Button>
       </Stack>
     </Stack>
+  );
+}
+
+/**
+ * Converts technical Supabase / PostgREST / PostgreSQL / network errors into
+ * simple, calm, plain-language guidance for factory staff.
+ */
+export function friendlyErrorMessage(rawError, fallback = 'Something went wrong. Please try again.') {
+  const msg = typeof rawError === 'string'
+    ? rawError.trim()
+    : (rawError?.message || '').trim();
+  if (!msg) return fallback;
+
+  const lower = msg.toLowerCase();
+
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
+    return 'Unable to connect to the server. Please check your internet connection and tap Retry.';
+  }
+  if (lower.includes('jwt expired') || lower.includes('invalid jwt') || lower.includes('not authenticated') || lower.includes('auth session missing')) {
+    return 'Your login session has expired. Please sign out and sign in again.';
+  }
+  if (lower.includes('permission denied') || lower.includes('row-level security') || lower.includes('42501') || lower.includes('unauthorized')) {
+    return 'You do not have permission to perform this action. Please contact your Admin.';
+  }
+  if (lower.includes('pgrst202') || lower.includes('pgrst204') || lower.includes('schema cache') || lower.includes('could not find the function')) {
+    return 'This feature is temporarily unavailable on the server. Please refresh or contact your Admin.';
+  }
+  if (lower.includes('duplicate key') || lower.includes('23505') || lower.includes('already exists')) {
+    return 'This record already exists. Please check your entry and try again.';
+  }
+  if (lower.includes('foreign key') || lower.includes('23503') || lower.includes('still referenced')) {
+    return 'This item is linked to other records and cannot be changed right now.';
+  }
+  if (lower.includes('insufficient') || lower.includes('non-negative') || lower.includes('exceeds available')) {
+    return 'Not enough stock is available for this quantity. Please check the available meters and try again.';
+  }
+  if (lower.includes('timeout') || lower.includes('timed out')) {
+    return 'The request took too long. Please check your internet connection and try again.';
+  }
+  // Hide raw PostgreSQL SQL details if present
+  if (/relation "public\.|syntax error at or near|column ".*" does not exist|pgrst\d+/i.test(msg)) {
+    return fallback;
+  }
+  return msg;
+}
+
+/**
+ * Compact, actionable confirmation banner shown after completing a key task.
+ * Tells staff what succeeded and offers 1–2 obvious next-step buttons.
+ */
+export function NextStepBanner({
+  title = 'Saved successfully',
+  description = '',
+  actions = [],
+  onClose = null,
+}) {
+  return (
+    <Box
+      role="status"
+      sx={{
+        mb: 1.5,
+        px: 1.35,
+        py: 1.1,
+        borderRadius: '10px',
+        backgroundColor: ERP_TONES.green.bg,
+        border: `1px solid ${ERP_TONES.green.strongBorder}`,
+      }}
+    >
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' } }}
+      >
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', minWidth: 0, flex: 1 }}>
+          <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 19, color: ERP_TONES.green.accent, mt: 0.15, flexShrink: 0 }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: ERP_TONES.green.text, lineHeight: 1.25 }}>
+              {title}
+            </Typography>
+            {description && (
+              <Typography variant="caption" sx={{ color: '#166534', display: 'block', lineHeight: 1.3, mt: 0.2 }}>
+                {description}
+              </Typography>
+            )}
+          </Box>
+        </Stack>
+
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5, flexShrink: 0 }}>
+          {actions.map((act, idx) => (
+            <Button
+              key={act.label || idx}
+              size="small"
+              variant={idx === 0 ? 'contained' : 'outlined'}
+              color={idx === 0 ? 'success' : 'inherit'}
+              startIcon={act.icon || undefined}
+              onClick={act.onClick}
+              sx={{ minHeight: 30, px: 1.25, whiteSpace: 'nowrap', backgroundColor: idx === 0 ? undefined : '#ffffff' }}
+            >
+              {act.label}
+            </Button>
+          ))}
+          {onClose && (
+            <Button
+              size="small"
+              color="inherit"
+              aria-label="Dismiss confirmation"
+              onClick={onClose}
+              sx={{ minWidth: 28, minHeight: 28, px: 0.4, color: ERP_TONES.green.text }}
+            >
+              <CloseOutlinedIcon sx={{ fontSize: 16 }} />
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    </Box>
   );
 }

@@ -31,6 +31,7 @@ import {
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultColorService from '../../services/colorService.js';
 import defaultCuttingService from '../../services/cuttingService.js';
@@ -84,7 +85,7 @@ export default function DashboardPage({
     ]);
 
     if (progRes.error) {
-      setError(progRes.error.message || 'Unable to load Designs for Dashboard.');
+      setError(friendlyErrorMessage(progRes.error, 'Unable to load Designs right now. Please tap Retry.'));
       setPrograms([]);
     } else {
       setPrograms(progRes.data || []);
@@ -131,12 +132,56 @@ export default function DashboardPage({
       .slice(0, 5);
   }, [canViewStock, issues]);
 
+  const pendingTasks = useMemo(() => {
+    const tasks = [];
+    if (canViewStock && designsPendingFabricCount > 0) {
+      tasks.push({
+        id: 'need-fabric',
+        tone: 'amber',
+        title: `${designsPendingFabricCount} ${designsPendingFabricCount === 1 ? 'Design needs' : 'Designs need'} fabric`,
+        subtitle: isAdmin ? 'Record incoming rolls and bill details.' : 'Waiting for fabric entry.',
+        actionLabel: isAdmin ? 'Add Fabric' : 'View Godown',
+        target: isAdmin ? 'fabric-entry' : 'godown',
+        icon: <Inventory2OutlinedIcon sx={{ fontSize: 16 }} />,
+      });
+    }
+    if (canViewStock && (summary.pendingNeckIssue > 0 || summary.pendingDupattaIssue > 0)) {
+      tasks.push({
+        id: 'issue-material',
+        tone: 'blue',
+        title: `${summary.pendingNeckIssue} Neck · ${summary.pendingDupattaIssue} Dupatta to issue`,
+        subtitle: 'Ready to send for Embroidery or Khatli work.',
+        actionLabel: isAdmin ? 'Issue Material' : 'View Pending',
+        target: 'issue-material',
+        icon: <OutboundOutlinedIcon sx={{ fontSize: 16 }} />,
+      });
+    }
+    if (canViewStock && (summary.pendingNeckReturn > 0 || summary.pendingDupattaReturn > 0)) {
+      tasks.push({
+        id: 'return-material',
+        tone: 'lavender',
+        title: `${summary.pendingNeckReturn} Neck · ${summary.pendingDupattaReturn} Dupatta pending return`,
+        subtitle: 'Record material received back at Godown.',
+        actionLabel: isAdmin ? 'Receive Material' : 'View Returns',
+        target: 'return-material',
+        icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 16 }} />,
+      });
+    }
+    return tasks;
+  }, [canViewStock, isAdmin, designsPendingFabricCount, summary.pendingNeckIssue, summary.pendingDupattaIssue, summary.pendingNeckReturn, summary.pendingDupattaReturn]);
+
   return (
     <Box sx={{ maxWidth: 1120, mx: 'auto' }}>
       <PageHeader
         icon={<DashboardOutlinedIcon fontSize="small" />}
         title="Dashboard"
-        subtitle="Live overview of Designs, Colors, Godown availability, Neck/Dupatta work, and Cutting status."
+        subtitle={
+          isAdmin
+            ? 'See what work is pending and jump straight into the next step.'
+            : role === 'OWNER'
+              ? 'Live factory overview of Designs, stock availability, and pending work.'
+              : 'View your Designs and open details with one tap.'
+        }
         tone="blue"
         actions={
           <Button
@@ -211,48 +256,70 @@ export default function DashboardPage({
             </Grid>
           </Grid>
 
-          {/* 2. Pending Work (Neck & Dupatta strictly separate) */}
+          {/* 2. Task-Based Next Steps — tells users immediately what to do next */}
           {canViewStock && (
             <SectionCard
-              title="Pending Work"
-              icon={<OutboundOutlinedIcon sx={{ fontSize: 16 }} />}
-              headerTone="white"
+              title={pendingTasks.length > 0 ? `What Needs Attention (${pendingTasks.length})` : 'Pending Work'}
+              subtitle={pendingTasks.length > 0 ? 'Tap an action to go straight to that task.' : ''}
+              icon={pendingTasks.length > 0 ? <HourglassEmptyOutlinedIcon sx={{ fontSize: 16 }} /> : <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
+              headerTone={pendingTasks.length > 0 ? 'amber' : 'green'}
               contentSx={{ p: { xs: 1, sm: 1.25 }, '&:last-child': { pb: { xs: 1, sm: 1.25 } } }}
             >
-              <Grid container spacing={1}>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <MetricTile
-                    label="Neck Issue"
-                    value={summary.pendingNeckIssue}
-                    tone="blue"
-                    onClick={() => onNavigate?.('issue-material')}
-                  />
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <MetricTile
-                    label="Dupatta Issue"
-                    value={summary.pendingDupattaIssue}
-                    tone="lavender"
-                    onClick={() => onNavigate?.('issue-material')}
-                  />
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <MetricTile
-                    label="Neck Return"
-                    value={summary.pendingNeckReturn}
-                    tone="amber"
-                    onClick={() => onNavigate?.('return-material')}
-                  />
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <MetricTile
-                    label="Dupatta Return"
-                    value={summary.pendingDupattaReturn}
-                    tone="amber"
-                    onClick={() => onNavigate?.('return-material')}
-                  />
-                </Grid>
-              </Grid>
+              {pendingTasks.length === 0 ? (
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', py: 0.4 }}>
+                  <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 18, color: ERP_TONES.green.accent }} />
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: ERP_TONES.green.text }}>
+                    All clear! No pending fabric entries, issues, or returns right now.
+                  </Typography>
+                </Stack>
+              ) : (
+                <Stack spacing={0.75}>
+                  {pendingTasks.map((t) => {
+                    const p = ERP_TONES[t.tone] || ERP_TONES.blue;
+                    return (
+                      <Stack
+                        key={t.id}
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={0.85}
+                        sx={{
+                          px: 1.25,
+                          py: 0.9,
+                          borderRadius: '8px',
+                          backgroundColor: p.bg,
+                          border: `1px solid ${p.border}`,
+                          borderLeft: `3px solid ${p.accent}`,
+                          justifyContent: 'space-between',
+                          alignItems: { xs: 'stretch', sm: 'center' },
+                        }}
+                      >
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: p.text, lineHeight: 1.2 }}>
+                            {t.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#475569', display: 'block', lineHeight: 1.2, mt: 0.2 }}>
+                            {t.subtitle}
+                          </Typography>
+                        </Box>
+                        <Button
+                          size="small"
+                          variant={isAdmin ? 'contained' : 'outlined'}
+                          startIcon={t.icon}
+                          onClick={() => onNavigate?.(t.target)}
+                          sx={{
+                            minHeight: 32,
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                            alignSelf: { xs: 'flex-start', sm: 'center' },
+                            backgroundColor: isAdmin ? undefined : '#ffffff',
+                          }}
+                        >
+                          {t.actionLabel}
+                        </Button>
+                      </Stack>
+                    );
+                  })}
+                </Stack>
+              )}
             </SectionCard>
           )}
 
@@ -264,12 +331,12 @@ export default function DashboardPage({
                   New Design
                 </Button>
                 <Button size="small" variant="outlined" color="inherit" startIcon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('fabric-entry')}>
-                  Fabric Entry
+                  Add Fabric
                 </Button>
               </>
             )}
             <Button size="small" variant="outlined" color="inherit" startIcon={<ListAltOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('list')}>
-              Designs
+              View Designs
             </Button>
             {canViewStock && (
               <>
@@ -277,10 +344,10 @@ export default function DashboardPage({
                   Godown
                 </Button>
                 <Button size="small" variant="outlined" color="inherit" startIcon={<OutboundOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('issue-material')}>
-                  Issue
+                  Issue Material
                 </Button>
                 <Button size="small" variant="outlined" color="inherit" startIcon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 15 }} />} onClick={() => onNavigate?.('return-material')}>
-                  Return
+                  Receive Material
                 </Button>
               </>
             )}
@@ -349,7 +416,7 @@ export default function DashboardPage({
                             </Typography>
                           </Box>
                           <StatusPill
-                            label={d.has_stock ? 'Ready' : 'Pending'}
+                            label={d.has_stock ? 'Ready' : 'Need Fabric'}
                             tone={d.has_stock ? 'green' : 'amber'}
                           />
                         </Stack>
@@ -407,7 +474,7 @@ export default function DashboardPage({
                                 {item.program_code} · {item.color_name || '—'}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.67rem' }}>
-                                {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Emb'} · {formatDisplayDate(item.issue_date)}
+                                {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · {formatDisplayDate(item.issue_date)}
                               </Typography>
                             </Box>
                             <Typography

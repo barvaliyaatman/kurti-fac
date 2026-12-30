@@ -32,9 +32,11 @@ import {
   EmptyState,
   LoadingState,
   MetricTile,
+  NextStepBanner,
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import { formatDisplayDate } from '../../services/godownService.js';
 import defaultHandworkService from '../../services/handworkService.js';
@@ -98,6 +100,7 @@ export default function ReturnMaterialPage({
   cutoffService = defaultWorkflowCutoffService,
   refreshKey = 0,
   onReturned,
+  onNavigate,
 }) {
   const isAdmin = role === 'ADMIN';
   const canView = role === 'ADMIN' || role === 'OWNER';
@@ -240,7 +243,7 @@ export default function ReturnMaterialPage({
       <PageHeader
         icon={<AssignmentReturnOutlinedIcon fontSize="small" />}
         title="Return Material"
-        subtitle="Record partial or full Neck and Dupatta returns back to Godown. Independent of Cutting status."
+        subtitle="Tap Return on any pending item to record partial or full material received back at Godown."
         tone="amber"
         actions={
           <Button
@@ -257,13 +260,33 @@ export default function ReturnMaterialPage({
       />
 
       {successMsg && (
-        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2 }}>
-          {successMsg}
-        </Alert>
+        <NextStepBanner
+          title="Return Recorded"
+          description={successMsg}
+          onClose={() => setSuccessMsg('')}
+          actions={[
+            {
+              label: 'View Completed',
+              onClick: () => setTab('COMPLETED'),
+            },
+            ...(typeof onNavigate === 'function'
+              ? [
+                {
+                  label: 'Check Godown',
+                  onClick: () => onNavigate('godown'),
+                },
+                {
+                  label: 'Issue Material',
+                  onClick: () => onNavigate('issue-material'),
+                },
+              ]
+              : []),
+          ]}
+        />
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {error}
+        <Alert severity="error" role="alert" sx={{ mb: 1.5 }}>
+          {friendlyErrorMessage(error, 'Could not load return records. Please refresh and try again.')}
         </Alert>
       )}
 

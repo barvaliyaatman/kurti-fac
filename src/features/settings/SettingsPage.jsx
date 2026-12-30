@@ -40,6 +40,7 @@ import {
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultSizeCombinationService from '../../services/sizeCombinationService.js';
 import defaultUserManagementService, { getRoleLabel } from '../../services/userManagementService.js';
@@ -226,8 +227,8 @@ export default function SettingsPage({
         </Alert>
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {error}
+        <Alert severity="error" role="alert" sx={{ mb: 1.5 }}>
+          {friendlyErrorMessage(error, 'Could not load settings. Please refresh and try again.')}
         </Alert>
       )}
 

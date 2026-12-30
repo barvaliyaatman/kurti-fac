@@ -33,9 +33,11 @@ import {
   EmptyState,
   LoadingState,
   MetricTile,
+  NextStepBanner,
   PageHeader,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultProgramService from '../../services/programService.js';
 import defaultColorService from '../../services/colorService.js';
@@ -104,6 +106,7 @@ export default function IssueMaterialPage({
   cutoffService = defaultWorkflowCutoffService,
   refreshKey = 0,
   onIssued,
+  onNavigate,
 }) {
   const isAdmin = role === 'ADMIN';
   const canView = role === 'ADMIN' || role === 'OWNER';
@@ -364,7 +367,7 @@ export default function IssueMaterialPage({
       });
       if (!res.success) {
         setFieldErrors(res.fieldErrors || {});
-        setSubmitError(res.error || 'Unable to issue material.');
+        setSubmitError(friendlyErrorMessage(res.error, 'Could not issue material. Please check the quantity and try again.'));
         return;
       }
 
@@ -388,7 +391,7 @@ export default function IssueMaterialPage({
       <PageHeader
         icon={<OutboundOutlinedIcon fontSize="small" />}
         title="Issue Material"
-        subtitle="Issue Neck (Embroidery / Khatli) and Dupatta (Embroidery only) directly from Godown Main Fabric stock."
+        subtitle="1. Pick a Design & Color  →  2. Choose Neck or Dupatta  →  3. Enter meters & tap Issue Material."
         tone="lavender"
         actions={
           <Button
@@ -405,13 +408,33 @@ export default function IssueMaterialPage({
       />
 
       {successMsg && (
-        <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2 }}>
-          {successMsg}
-        </Alert>
+        <NextStepBanner
+          title="Material Issued"
+          description={successMsg}
+          onClose={() => setSuccessMsg('')}
+          actions={[
+            {
+              label: 'View Issue History',
+              onClick: () => setTab('HISTORY'),
+            },
+            ...(typeof onNavigate === 'function'
+              ? [
+                {
+                  label: 'Receive Returns',
+                  onClick: () => onNavigate('return-material'),
+                },
+                {
+                  label: 'Check Godown',
+                  onClick: () => onNavigate('godown'),
+                },
+              ]
+              : []),
+          ]}
+        />
       )}
       {error && (
-        <Alert severity="error" role="alert" sx={{ mb: 2 }}>
-          {error}
+        <Alert severity="error" role="alert" sx={{ mb: 1.5 }}>
+          {friendlyErrorMessage(error, 'Could not load stock for issuing. Please refresh and try again.')}
         </Alert>
       )}
 
@@ -481,7 +504,7 @@ export default function IssueMaterialPage({
           {isAdmin && (
             <SectionCard
               title="Issue Entry"
-              subtitle="Select Design & Color; Main Fabric Type is filled automatically."
+              subtitle="Pick a ready row below (or choose Design & Color). Main Fabric Type fills in automatically."
               icon={<OutboundOutlinedIcon fontSize="small" />}
               headerTone="blue"
             >

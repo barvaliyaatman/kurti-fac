@@ -651,6 +651,7 @@ export default function App({ user, profile, role, onSignOut }) {
               programsVersion={programsVersion}
               onProgramsChanged={bumpProgramsVersion}
               onSaved={bumpStockVersion}
+              onNavigate={handleDashboardNavigate}
             />
           )}
 
@@ -661,6 +662,7 @@ export default function App({ user, profile, role, onSignOut }) {
               onStockChanged={bumpStockVersion}
               onOpenIssueMaterial={navigateToIssueMaterial}
               onSelectDesign={navigateToDetail}
+              onNavigate={handleDashboardNavigate}
               showLegacyGodownUi={false}
             />
           )}
@@ -671,6 +673,7 @@ export default function App({ user, profile, role, onSignOut }) {
               preselected={issuePreselect}
               refreshKey={stockVersion + programsVersion}
               onIssued={bumpStockVersion}
+              onNavigate={handleDashboardNavigate}
             />
           )}
 
@@ -679,6 +682,7 @@ export default function App({ user, profile, role, onSignOut }) {
               role={role}
               refreshKey={stockVersion + programsVersion}
               onReturned={bumpStockVersion}
+              onNavigate={handleDashboardNavigate}
             />
           )}
 

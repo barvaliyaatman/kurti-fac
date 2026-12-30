@@ -36,6 +36,7 @@ import {
   MetricTile,
   SectionCard,
   StatusPill,
+  friendlyErrorMessage,
 } from '../../components/ErpUi.jsx';
 import defaultProgramService, {
   PROGRAM_STATUS_OPTIONS,
@@ -277,7 +278,7 @@ export default function ProgramForm({
 
       if (!res.success) {
         setFieldErrors(res.fieldErrors || {});
-        setError(res.error || 'Unable to save Design details.');
+        setError(friendlyErrorMessage(res.error, 'Could not save Design details. Please check your entries.'));
         return;
       }
 
@@ -350,7 +351,7 @@ export default function ProgramForm({
       const res = await service.saveProgramColorsAndSizes(targetDesignId, colors);
       if (!res.success) {
         setColorErrors(res.colorErrors || []);
-        setStep2Error(res.formError || 'Unable to save Colors.');
+        setStep2Error(friendlyErrorMessage(res.formError, 'Could not save Colors. Please check your entries.'));
         return;
       }
       onSuccess?.({
@@ -418,7 +419,7 @@ export default function ProgramForm({
                   {isEdit ? `Edit Design ${displayCode}` : 'Create Design / Job Card'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Two-step setup. Duplicate Design Numbers automatically get the next suffix (e.g., 2005-2).
+                  Fill Step 1 details, then add Colors &amp; optional PCS in Step 2. Duplicate numbers automatically get a suffix (like 2005-2).
                 </Typography>
               </Box>
             </Stack>
@@ -496,7 +497,7 @@ export default function ProgramForm({
       {activeStep === 0 && (
         <SectionCard
           title="Basic Design Information"
-          subtitle="All entered values stay preserved if you return from Step 2."
+          subtitle="Required fields are marked *. Your inputs are saved when you move to Step 2."
           headerTone="white"
         >
           {schemaNotice && (
