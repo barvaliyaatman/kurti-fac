@@ -36,6 +36,7 @@ import defaultProgramService, { buildDesignDetailColorHierarchy } from '../../se
 import { buildDesignColorIssueLogs } from '../../services/workflowSummaryService.js';
 import ComponentIssueDialog from '../neck-dupatta/ComponentIssueDialog.jsx';
 import DeleteDesignDialog from './DeleteDesignDialog.jsx';
+import FabricPendingNotesSection from './FabricPendingNotesSection.jsx';
 import ProgramColorManager from './ProgramColorManager.jsx';
 import { NextStepBanner, friendlyErrorMessage } from '../../components/ErpUi.jsx';
 
@@ -981,7 +982,19 @@ export default function ProgramDetail({
         </Box>
       )}
 
-      {/* 4. COLOR-WISE FABRIC DIARY */}
+      {/* 4. FABRIC PENDING NOTES (ADMIN: manage, OWNER: view, CUTTING_MASTER: hidden) */}
+      {canViewGodown && (
+        <FabricPendingNotesSection
+          role={role}
+          program={program}
+          programColors={programColors}
+          fabricGroups={hierarchy.colors.flatMap((c) => c.fabric_groups || [])}
+          refreshKey={refreshKey}
+          onNotesChanged={onDataChanged}
+        />
+      )}
+
+      {/* 5. COLOR-WISE FABRIC DIARY */}
       <Stack
         direction="row"
         sx={{

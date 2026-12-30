@@ -28,6 +28,7 @@ import {
 } from '../../components/ErpUi.jsx';
 import defaultColorService from '../../services/colorService.js';
 import defaultCuttingService from '../../services/cuttingService.js';
+import defaultFabricPendingNoteService from '../../services/fabricPendingNoteService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
 import defaultNeckDupattaService from '../../services/neckDupattaService.js';
 import defaultProgramService from '../../services/programService.js';
@@ -199,6 +200,7 @@ export default function DashboardPage({
   godownService = defaultGodownService,
   neckDupattaService = defaultNeckDupattaService,
   cuttingService = defaultCuttingService,
+  pendingNoteService = defaultFabricPendingNoteService,
   refreshKey = 0,
 }) {
   const isAdmin = role === 'ADMIN';
@@ -209,18 +211,21 @@ export default function DashboardPage({
   const [godownRows, setGodownRows] = useState([]);
   const [issues, setIssues] = useState([]);
   const [cuttingStatuses, setCuttingStatuses] = useState([]);
+  const [pendingNotes, setPendingNotes] = useState([]);
+  const [notesMigrationPending, setNotesMigrationPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [progRes, colRes, stockRes, issueRes, cutRes] = await Promise.all([
+    const [progRes, colRes, stockRes, issueRes, cutRes, noteRes] = await Promise.all([
       programService.listPrograms(),
       colorService.listAllProgramColors(),
       canViewStock ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
       canViewStock ? neckDupattaService.listIssues() : Promise.resolve({ data: [], error: null }),
       cuttingService.listCuttingStatuses(),
+      canViewStock ? pendingNoteService.listNotes({ status: 'PENDING' }) : Promise.resolve({ data: [], error: null, migrationPending: false }),
     ]);
 
     if (progRes.error) {
@@ -234,8 +239,10 @@ export default function DashboardPage({
     setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
     setIssues(issueRes?.error ? [] : (issueRes?.data || []));
     setCuttingStatuses(cutRes?.error ? [] : (cutRes?.data || []));
+    setNotesMigrationPending(Boolean(noteRes?.migrationPending));
+    setPendingNotes(noteRes?.error ? [] : (noteRes?.data || []));
     setLoading(false);
-  }, [canViewStock, programService, colorService, godownService, neckDupattaService, cuttingService]);
+  }, [canViewStock, programService, colorService, godownService, neckDupattaService, cuttingService, pendingNoteService]);
 
   useEffect(() => {
     loadDashboard();
@@ -689,6 +696,127 @@ export default function DashboardPage({
                         </Button>
                       </Box>
                     ))}
+                  </Stack>
+                )}
+              </Box>
+            )}
+
+            {/* 3B. FABRIC PENDING NOTES — Active Reminders Across Designs (ADMIN / OWNER only) */}
+            {canViewStock && (notesMigrationPending || pendingNotes.length > 0) && (
+              <Box>
+                <DashboardSectionLabel
+                  title="Fabric Pending Notes"
+                  count={pendingNotes.length}
+                />
+                {notesMigrationPending ? (
+                  <Box
+                    sx={{
+                      p: 1.5,
+                      borderRadius: '14px',
+                      backgroundColor: '#FEF9EE',
+                      border: '1px solid #EBD09B',
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ color: '#8C5E0F', fontWeight: 700, display: 'block', fontSize: '0.78rem' }}>
+                      Migration pending approval
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#64748B', fontSize: '0.72rem' }}>
+                      Apply the draft Fabric Pending Notes migration on Supabase to enable reminders here.
+                    </Typography>
+                  </Box>
+                ) : (
+                  <Stack spacing={0.9}>
+                    {pendingNotes.map((note) => {
+                      const colorLabel = note.color_name
+                        ? `${note.color_no ? `#${note.color_no} · ` : ''}${note.color_name}`
+                        : '';
+                      return (
+                        <Box
+                          key={note.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => onSelectDesign?.(note.program_id)}
+                          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(note.program_id)}
+                          sx={{
+                            p: { xs: 1.3, sm: 1.5 },
+                            borderRadius: '14px',
+                            backgroundColor: '#FFFDF8',
+                            border: '1px solid #EBD09B',
+                            borderLeft: '4px solid #D99A28',
+                            boxShadow: '0 2px 8px rgba(217, 154, 40, 0.08)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.2,
+                            cursor: 'pointer',
+                            transition: 'transform 100ms ease, box-shadow 130ms ease',
+                            '&:hover': { boxShadow: '0 5px 14px rgba(217, 154, 40, 0.14)' },
+                            '&:active': { transform: 'scale(0.99)' },
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              minWidth: 50,
+                              height: 44,
+                              px: 0.85,
+                              borderRadius: '11px',
+                              backgroundColor: '#F9EBD0',
+                              color: '#8C5E0F',
+                              fontWeight: 800,
+                              fontSize: '0.82rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontVariantNumeric: 'tabular-nums',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {note.program_code || '—'}
+                          </Box>
+
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Stack direction="row" spacing={0.65} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.25 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', fontSize: '0.86rem', lineHeight: 1.2 }}>
+                                {note.fabric_type}
+                              </Typography>
+                              {colorLabel && (
+                                <Box
+                                  component="span"
+                                  sx={{
+                                    px: 0.75,
+                                    py: 0.1,
+                                    borderRadius: '6px',
+                                    backgroundColor: '#EAE3FA',
+                                    color: '#5A3BA3',
+                                    fontSize: '0.67rem',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {colorLabel}
+                                </Box>
+                              )}
+                            </Stack>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: '#475569',
+                                display: 'block',
+                                mt: 0.28,
+                                fontSize: '0.75rem',
+                                lineHeight: 1.3,
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {note.pending_details}
+                            </Typography>
+                          </Box>
+
+                          <Stack direction="row" spacing={0.4} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                            <StatusPill label="Pending" tone="amber" />
+                            <ChevronRightOutlinedIcon sx={{ fontSize: 18, color: '#94A3B8' }} />
+                          </Stack>
+                        </Box>
+                      );
+                    })}
                   </Stack>
                 )}
               </Box>
