@@ -124,7 +124,7 @@ export default function ComponentIssueDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose?.()} fullWidth maxWidth="xs">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ backgroundColor: '#f5f3ff', color: '#5b21b6', borderBottom: '1px solid #ddd6fe' }}>
+        <DialogTitle sx={{ backgroundColor: '#EDF8F7', color: '#117069', borderBottom: '1px solid #A5E1DB' }}>
           Issue {comp === 'DUPATTA' ? 'Dupatta' : 'Neck'}
         </DialogTitle>
         <DialogContent>

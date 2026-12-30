@@ -1002,7 +1002,7 @@ export default function FabricEntryScreen({
             py: { xs: 1, md: 0 },
             backgroundColor: { xs: 'rgba(244, 246, 250, 0.96)', md: 'transparent' },
             backdropFilter: { xs: 'blur(8px)', md: 'none' },
-            borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+            borderTop: { xs: '1px solid #E4E8F0', md: 'none' },
           }}
         >
           <Stack
@@ -1125,7 +1125,7 @@ export default function FabricEntryScreen({
         maxWidth="xs"
       >
         <Box component="form" onSubmit={handleCreateColorSubmit} noValidate>
-          <DialogTitle sx={{ backgroundColor: '#eff6ff', color: '#1e40af', borderBottom: '1px solid #bfdbfe' }}>
+          <DialogTitle sx={{ backgroundColor: '#EEF1FB', color: '#27378B', borderBottom: '1px solid #C5CEED' }}>
             Add Color to Design
           </DialogTitle>
           <DialogContent>

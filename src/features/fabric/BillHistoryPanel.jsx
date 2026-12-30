@@ -229,7 +229,7 @@ export default function BillHistoryPanel({
             <Stack spacing={1.25} divider={<Divider flexItem />}>
               {d.colors.map((c) => (
                 <Box key={c.key}>
-                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', mb: 0.75 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', mb: 0.75 }}>
                     {c.color_no ? `#${c.color_no} ` : ''}{c.color_name || '—'}
                   </Typography>
 
@@ -244,7 +244,7 @@ export default function BillHistoryPanel({
                               p: 1.15,
                               borderRadius: '10px',
                               border: '1px solid',
-                              borderColor: fg.is_main_fabric ? ERP_TONES.green.strongBorder : '#e2e8f0',
+                              borderColor: fg.is_main_fabric ? ERP_TONES.green.strongBorder : '#E4E8F0',
                               backgroundColor: '#ffffff',
                               display: 'flex',
                               flexDirection: 'column',
@@ -253,7 +253,7 @@ export default function BillHistoryPanel({
                             }}
                           >
                             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
                                 {fg.fabric_type}
                               </Typography>
                               <StatusPill
@@ -264,7 +264,7 @@ export default function BillHistoryPanel({
                               <Chip
                                 size="small"
                                 label={`${fg.roll_count} ${fg.roll_count === 1 ? 'Roll' : 'Rolls'}`}
-                                sx={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', height: 22 }}
+                                sx={{ backgroundColor: '#F8F9FC', border: '1px solid #E4E8F0', color: '#334155', height: 22 }}
                               />
                             </Stack>
 
@@ -285,8 +285,8 @@ export default function BillHistoryPanel({
                                     px: 1,
                                     py: 0.7,
                                     borderRadius: '8px',
-                                    backgroundColor: fg.available_meters > 0 ? ERP_TONES.green.bg : '#f8fafc',
-                                    border: `1px solid ${fg.available_meters > 0 ? ERP_TONES.green.border : '#e2e8f0'}`,
+                                    backgroundColor: fg.available_meters > 0 ? ERP_TONES.green.bg : '#F8F9FC',
+                                    border: `1px solid ${fg.available_meters > 0 ? ERP_TONES.green.border : '#E4E8F0'}`,
                                   }}
                                 >
                                   <Typography
@@ -314,13 +314,13 @@ export default function BillHistoryPanel({
                                 endIcon={rollsOpen ? <ExpandLessOutlinedIcon fontSize="small" /> : <ExpandMoreOutlinedIcon fontSize="small" />}
                                 onClick={() => toggleRolls(rollKey)}
                                 aria-expanded={rollsOpen}
-                                sx={{ justifyContent: 'space-between', backgroundColor: '#f8fafc', borderColor: '#e2e8f0', minHeight: 32 }}
+                                sx={{ justifyContent: 'space-between', backgroundColor: '#F8F9FC', borderColor: '#E4E8F0', minHeight: 32 }}
                               >
                                 {rollsOpen ? `Hide Roll Details (${fg.roll_count})` : `View Roll Details (${fg.roll_count})`}
                               </Button>
 
                               <Collapse in={rollsOpen} timeout="auto" unmountOnExit>
-                                <Stack spacing={0.5} sx={{ mt: 1, p: 1.25, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                                <Stack spacing={0.5} sx={{ mt: 1, p: 1.25, borderRadius: '8px', backgroundColor: '#F8F9FC', border: '1px solid #E4E8F0' }}>
                                   {fg.rolls.map((r, ri) => (
                                     <Stack
                                       key={r.id || `${rollKey}-${ri}`}
@@ -330,14 +330,14 @@ export default function BillHistoryPanel({
                                         py: 0.4,
                                         borderRadius: '6px',
                                         backgroundColor: '#ffffff',
-                                        border: '1px solid #f1f5f9',
+                                        border: '1px solid #EAEEF5',
                                         justifyContent: 'space-between',
                                       }}
                                     >
                                       <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
                                         Roll {ri + 1}
                                       </Typography>
-                                      <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                      <Typography variant="caption" sx={{ color: '#172033', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                                         {formatMeters(r.meter_qty)}
                                       </Typography>
                                     </Stack>
@@ -350,7 +350,7 @@ export default function BillHistoryPanel({
                               <Box
                                 sx={{
                                   pt: 1,
-                                  borderTop: '1px solid #f1f5f9',
+                                  borderTop: '1px solid #EAEEF5',
                                 }}
                               >
                                 <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.75 }}>
@@ -371,14 +371,14 @@ export default function BillHistoryPanel({
                                           px: 1.25,
                                           py: 0.75,
                                           borderRadius: '8px',
-                                          backgroundColor: '#f8fafc',
-                                          border: '1px solid #e2e8f0',
+                                          backgroundColor: '#F8F9FC',
+                                          border: '1px solid #E4E8F0',
                                           justifyContent: 'space-between',
                                           alignItems: { xs: 'stretch', sm: 'center' },
                                         }}
                                       >
                                         <Box sx={{ minWidth: 0 }}>
-                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#0f172a', display: 'block' }}>
+                                          <Typography variant="caption" sx={{ fontWeight: 700, color: '#172033', display: 'block' }}>
                                             Entry {ei + 1}: {formatMeters(entry.meter_qty)} ({entryRolls} {entryRolls === 1 ? 'roll' : 'rolls'})
                                           </Typography>
                                           <Typography variant="caption" color="text.secondary">
@@ -512,7 +512,7 @@ export default function BillHistoryPanel({
                 trailing={
                   <Typography
                     variant="body2"
-                    sx={{ fontWeight: 800, color: '#1e40af', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+                    sx={{ fontWeight: 800, color: '#27378B', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
                   >
                     {formatMeters(b.total_meters)}
                   </Typography>
@@ -551,16 +551,16 @@ export default function BillHistoryPanel({
                       key={b.key}
                       hover
                       onClick={() => onSelectBill?.(b.key)}
-                      sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#f8fafc' } }}
+                      sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#F8F9FC' } }}
                     >
-                      <TableCell sx={{ fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>{b.bill_number}</TableCell>
+                      <TableCell sx={{ fontWeight: 800, color: '#172033', whiteSpace: 'nowrap' }}>{b.bill_number}</TableCell>
                       <TableCell>{b.supplier_name}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(b.bill_date)}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap', color: '#475569' }}>{formatDisplayDate(b.receipt_date)}</TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 700, color: '#5b21b6' }}>{b.design_count}</TableCell>
+                      <TableCell align="center" sx={{ fontWeight: 700, color: '#117069' }}>{b.design_count}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 600 }}>{b.entry_count}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 600 }}>{b.total_rolls}</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 800, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      <TableCell align="right" sx={{ fontWeight: 800, color: '#27378B', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                         {formatMeters(b.total_meters)}
                       </TableCell>
                       <TableCell align="right">

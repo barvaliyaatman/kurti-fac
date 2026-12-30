@@ -135,7 +135,7 @@ export default function ReturnEntryDialog({
       maxWidth="sm"
     >
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ backgroundColor: '#fffbeb', color: '#92400e', borderBottom: '1px solid #fde68a' }}>
+        <DialogTitle sx={{ backgroundColor: '#FDF6E9', color: '#9B6512', borderBottom: '1px solid #F0CC88' }}>
           Record Material Return
         </DialogTitle>
         <DialogContent>
@@ -145,8 +145,8 @@ export default function ReturnEntryDialog({
               sx={{
                 p: 2,
                 borderRadius: '12px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#F8F9FC',
+                border: '1px solid #E4E8F0',
               }}
             >
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1, flexWrap: 'wrap', gap: 1 }}>

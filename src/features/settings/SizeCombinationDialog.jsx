@@ -162,7 +162,7 @@ export default function SizeCombinationDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose?.()} fullWidth maxWidth="xs">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ backgroundColor: '#eff6ff', color: '#1e40af', borderBottom: '1px solid #bfdbfe' }}>
+        <DialogTitle sx={{ backgroundColor: '#EEF1FB', color: '#27378B', borderBottom: '1px solid #C5CEED' }}>
           {isEdit ? 'Edit Size Combination' : 'New Size Combination'}
         </DialogTitle>
         <DialogContent sx={{ pt: 1.5 }}>

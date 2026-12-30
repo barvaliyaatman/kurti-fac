@@ -114,7 +114,7 @@ export default function NeckPcsReceiptDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose && onClose()} fullWidth maxWidth="sm">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ backgroundColor: '#f0fdf4', color: '#166534', borderBottom: '1px solid #bbf7d0' }}>
+        <DialogTitle sx={{ backgroundColor: '#ECF8F3', color: '#0F6E4E', borderBottom: '1px solid #A8E3CD' }}>
           Record Returned Neck PCS
         </DialogTitle>
         <DialogContent>

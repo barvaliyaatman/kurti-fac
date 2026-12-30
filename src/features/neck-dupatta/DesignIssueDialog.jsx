@@ -317,7 +317,7 @@ export default function DesignIssueDialog({
       >
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h4" component="div" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+            <Typography variant="h4" component="div" sx={{ fontWeight: 800, color: '#172033', lineHeight: 1.2 }}>
               {step === 'REVIEW' ? `Review Issue — Design ${design.program_code}` : `Design ${design.program_code}`}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
@@ -418,7 +418,7 @@ export default function DesignIssueDialog({
 
                         <Box sx={{ minWidth: 0, flex: 1 }}>
                           <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.25 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: c.available ? '#0f172a' : '#64748b' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: c.available ? '#172033' : '#64748b' }}>
                               {formatColorText(c)}
                             </Typography>
                             <StatusPill
@@ -756,8 +756,8 @@ export default function DesignIssueDialog({
                 </>
               )}
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>Total Issue Quantity</Typography>
-                <Typography variant="h3" sx={{ fontWeight: 800, color: '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033' }}>Total Issue Quantity</Typography>
+                <Typography variant="h3" sx={{ fontWeight: 800, color: '#3346A8', fontVariantNumeric: 'tabular-nums' }}>
                   {formatMeters(live.totalMeters)}
                 </Typography>
               </Stack>

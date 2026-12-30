@@ -559,7 +559,7 @@ export default function IssueMaterialPage({
                         </Stack>
                       }
                       trailing={
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', fontVariantNumeric: 'tabular-nums' }}>
                           {formatMeters(i.meter_qty)}
                         </Typography>
                       }

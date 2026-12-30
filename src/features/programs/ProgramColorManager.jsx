@@ -210,8 +210,8 @@ export default function ProgramColorManager({
         sx={{
           px: { xs: 2, sm: 2.5 },
           py: 1.5,
-          backgroundColor: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          backgroundColor: '#F8F9FC',
+          borderBottom: '1px solid #E4E8F0',
         }}
       >
         <Stack
@@ -219,7 +219,7 @@ export default function ProgramColorManager({
           sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}
         >
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <Typography variant="body1" sx={{ fontWeight: 700, color: '#0f172a' }}>
+            <Typography variant="body1" sx={{ fontWeight: 700, color: '#172033' }}>
               Colors — Design {program?.program_code}
             </Typography>
             <Chip size="small" label={`${enrichedColors.length}`} variant="outlined" />
@@ -276,15 +276,15 @@ export default function ProgramColorManager({
           >
             {enrichedColors.map((c, idx) => {
               const isSelected = c.id === selectedColorId;
-              const accents = ['#2563eb', '#7c3aed', '#16a34a', '#db2777', '#d97706'];
+              const accents = ['#3346A8', '#168C83', '#15966A', '#db2777', '#D99024'];
               const barColor = accents[idx % accents.length];
               return (
                 <Card
                   key={c.id}
                   sx={{
-                    borderLeft: `4px solid ${isSelected ? '#2563eb' : barColor}`,
-                    backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
-                    borderColor: isSelected ? '#93c5fd' : '#e2e8f0',
+                    borderLeft: `4px solid ${isSelected ? '#3346A8' : barColor}`,
+                    backgroundColor: isSelected ? '#EEF1FB' : '#ffffff',
+                    borderColor: isSelected ? '#93c5fd' : '#E4E8F0',
                     transition: 'border-color 140ms ease, box-shadow 140ms ease',
                     '&:hover': { boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)' },
                   }}
@@ -292,14 +292,14 @@ export default function ProgramColorManager({
                   <CardContent sx={{ p: 1.25, '&:last-child': { pb: 1.25 } }}>
                     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
                           {formatColorLabel(c)}
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.2 }}>
                           {c.receipt_count} receipt(s) · {formatDate(c.created_at)}
                         </Typography>
                       </Box>
-                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#27378B', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                         {c.total_meters.toFixed(2)} m
                       </Typography>
                     </Stack>
@@ -504,7 +504,7 @@ export default function ProgramColorManager({
       {/* Add / Edit Color Dialog (ADMIN only) */}
       <Dialog open={dialogOpen} onClose={() => !submitting && setDialogOpen(false)} fullWidth maxWidth="xs">
         <Box component="form" onSubmit={handleSaveColor} noValidate>
-          <DialogTitle sx={{ backgroundColor: '#f5f3ff', color: '#5b21b6', borderBottom: '1px solid #ddd6fe' }}>
+          <DialogTitle sx={{ backgroundColor: '#EDF8F7', color: '#117069', borderBottom: '1px solid #A5E1DB' }}>
             {editingColor ? 'Edit Design Color' : `Add Color to Design ${program?.program_code}`}
           </DialogTitle>
           <DialogContent>

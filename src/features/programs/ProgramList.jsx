@@ -581,7 +581,7 @@ function availabilityTone(color) {
                         height: 40,
                         px: 0.75,
                         borderRadius: '10px',
-                        backgroundColor: tone === 'green' ? ERP_TONES.green.bg : tone === 'amber' ? ERP_TONES.amber.bg : '#f1f5f9',
+                        backgroundColor: tone === 'green' ? ERP_TONES.green.bg : tone === 'amber' ? ERP_TONES.amber.bg : '#EAEEF5',
                         color: tone === 'green' ? ERP_TONES.green.text : tone === 'amber' ? ERP_TONES.amber.text : '#334155',
                         fontWeight: 800,
                         fontSize: '0.76rem',
@@ -680,7 +680,7 @@ function availabilityTone(color) {
                     <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, display: 'flex', flexDirection: 'column', gap: 1, flex: 1 }}>
                       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a', fontSize: '0.95rem', lineHeight: 1.2 }}>
+                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#172033', fontSize: '0.95rem', lineHeight: 1.2 }}>
                             Design {p.program_code}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
@@ -692,23 +692,23 @@ function availabilityTone(color) {
 
                       <Grid container spacing={0.75}>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', textAlign: 'center' }}>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#1e40af', fontWeight: 600, fontSize: '0.65rem' }}>Total PCS</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#1d4ed8', fontVariantNumeric: 'tabular-nums' }}>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#EEF1FB', border: '1px solid #C5CEED', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#27378B', fontWeight: 600, fontSize: '0.65rem' }}>Total PCS</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#27378B', fontVariantNumeric: 'tabular-nums' }}>
                               {p.total_pcs !== null && p.total_pcs !== undefined ? p.total_pcs : '—'}
                             </Typography>
                           </Box>
                         </Grid>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', textAlign: 'center' }}>
-                            <Typography variant="caption" sx={{ display: 'block', color: '#5b21b6', fontWeight: 600, fontSize: '0.65rem' }}>Colors</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#6d28d9' }}>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#EDF8F7', border: '1px solid #A5E1DB', textAlign: 'center' }}>
+                            <Typography variant="caption" sx={{ display: 'block', color: '#117069', fontWeight: 600, fontSize: '0.65rem' }}>Colors</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#117069' }}>
                               {p.total_colors}
                             </Typography>
                           </Box>
                         </Grid>
                         <Grid size={{ xs: 4 }}>
-                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                          <Box sx={{ p: 0.7, borderRadius: '8px', backgroundColor: '#F8F9FC', border: '1px solid #E4E8F0', textAlign: 'center' }}>
                             <Typography variant="caption" sx={{ display: 'block', color: '#475569', fontWeight: 600, fontSize: '0.65rem' }}>Length</Typography>
                             <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155' }}>
                               {p.length_type ? (p.length_type === 'SHORT' ? 'Short' : 'Long') : '—'}
@@ -729,7 +729,7 @@ function availabilityTone(color) {
                             key={ft}
                             size="small"
                             label={ft}
-                            sx={{ height: 20, fontSize: '0.68rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155' }}
+                            sx={{ height: 20, fontSize: '0.68rem', backgroundColor: '#F8F9FC', border: '1px solid #E4E8F0', color: '#334155' }}
                           />
                         ))}
                       </Stack>
@@ -809,9 +809,9 @@ function availabilityTone(color) {
                         key={p.id}
                         hover
                         onClick={() => onSelectProgram?.(p.id)}
-                        sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#f8fafc' } }}
+                        sx={{ cursor: 'pointer', '&:hover': { backgroundColor: '#F8F9FC' } }}
                       >
-                        <TableCell sx={{ fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                        <TableCell sx={{ fontWeight: 800, color: '#172033', whiteSpace: 'nowrap' }}>
                           {p.program_code}
                         </TableCell>
                         <TableCell>{p.party_name || '—'}</TableCell>
@@ -821,8 +821,8 @@ function availabilityTone(color) {
                             <StatusPill label={p.length_type === 'SHORT' ? 'Short' : 'Long'} tone="lavender" />
                           ) : '—'}
                         </TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 700, color: '#5b21b6' }}>{p.total_colors}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700, color: '#1d4ed8', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                        <TableCell align="center" sx={{ fontWeight: 700, color: '#117069' }}>{p.total_colors}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: '#27378B', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                           {p.total_pcs !== null && p.total_pcs !== undefined ? `${p.total_pcs}` : '—'}
                         </TableCell>
                         <TableCell>

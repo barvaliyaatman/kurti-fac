@@ -94,8 +94,8 @@ export default function DeleteFabricReceiptDialog({
               sx={{
                 p: 1.5,
                 borderRadius: '12px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#F8F9FC',
+                border: '1px solid #E4E8F0',
               }}
             >
               <Grid container spacing={1.25}>

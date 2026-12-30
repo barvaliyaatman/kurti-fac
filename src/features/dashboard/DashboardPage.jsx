@@ -152,7 +152,7 @@ function DashboardSectionLabel({ title, count = null, action = null }) {
   return (
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1, px: 0.25 }}>
       <Stack direction="row" spacing={0.85} sx={{ alignItems: 'center' }}>
-        <Typography variant="h4" component="h2" sx={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.015em' }}>
+        <Typography variant="h4" component="h2" sx={{ fontSize: '0.94rem', fontWeight: 800, color: '#172033', letterSpacing: '-0.015em' }}>
           {title}
         </Typography>
         {count !== null && count !== undefined && (
@@ -658,7 +658,7 @@ export default function DashboardPage({
                           {t.icon}
                         </Box>
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a', lineHeight: 1.25, fontSize: '0.84rem' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', lineHeight: 1.25, fontSize: '0.84rem' }}>
                             {t.title}
                           </Typography>
                           <Typography variant="caption" sx={{ color: '#475569', display: 'block', lineHeight: 1.28, mt: 0.2 }}>
@@ -766,7 +766,7 @@ export default function DashboardPage({
                         </Box>
 
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.25, fontSize: '0.86rem' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', lineHeight: 1.25, fontSize: '0.86rem' }}>
                             {d.party_name || `Design ${d.program_code}`}
                           </Typography>
                           <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.35, mt: 0.35 }}>
@@ -780,7 +780,7 @@ export default function DashboardPage({
                                   px: 0.75,
                                   py: 0.1,
                                   borderRadius: '6px',
-                                  backgroundColor: '#f1f5f9',
+                                  backgroundColor: '#EAEEF5',
                                   color: '#334155',
                                   fontSize: '0.66rem',
                                   fontWeight: 600,
@@ -858,7 +858,7 @@ export default function DashboardPage({
                               px: 1.4,
                               py: 1.15,
                               alignItems: 'center',
-                              borderBottom: idx < recentActivities.length - 1 ? '1px solid #f1f5f9' : 'none',
+                              borderBottom: idx < recentActivities.length - 1 ? '1px solid #EAEEF5' : 'none',
                             }}
                           >
                             <Box
@@ -879,7 +879,7 @@ export default function DashboardPage({
                               {isDup ? 'D' : 'N'}
                             </Box>
                             <Box sx={{ minWidth: 0, flex: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', lineHeight: 1.25, fontSize: '0.82rem' }}>
+                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', lineHeight: 1.25, fontSize: '0.82rem' }}>
                                 {item.program_code} · {item.color_name || '—'}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.69rem' }}>

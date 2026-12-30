@@ -48,7 +48,7 @@ import defaultProgramService, {
 import defaultSizeCombinationService from '../../services/sizeCombinationService.js';
 import SizeCombinationDialog from '../settings/SizeCombinationDialog.jsx';
 
-const COLOR_CARD_ACCENTS = ['#2563eb', '#7c3aed', '#16a34a', '#db2777', '#d97706'];
+const COLOR_CARD_ACCENTS = ['#3346A8', '#168C83', '#15966A', '#db2777', '#D99024'];
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -383,13 +383,13 @@ export default function ProgramForm({
       </Button>
 
       {/* Compact Wizard Header & Progress */}
-      <Card sx={{ mb: 1.5, overflow: 'hidden' }}>
+      <Card sx={{ mb: 1.5, overflow: 'clip' }}>
         <Box
           sx={{
             px: { xs: 1.5, sm: 2.25 },
             py: { xs: 1.25, sm: 1.5 },
-            background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
-            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#EEF1FB',
+            borderBottom: '1px solid #C5CEED',
           }}
         >
           <Stack
@@ -403,13 +403,13 @@ export default function ProgramForm({
                   width: 44,
                   height: 44,
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
-                  color: '#ffffff',
+                  backgroundColor: '#3346A8',
+                  color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
-                  boxShadow: '0 4px 12px rgba(37, 99, 235, 0.22)',
+                  boxShadow: '0 4px 12px rgba(51, 70, 168, 0.22)',
                 }}
               >
                 {isEdit ? <EditOutlinedIcon fontSize="small" /> : <AddBoxOutlinedIcon fontSize="small" />}
@@ -435,9 +435,9 @@ export default function ProgramForm({
           value={activeStep === 0 ? 50 : 100}
           sx={{
             height: 4,
-            backgroundColor: '#e2e8f0',
+            backgroundColor: '#E4E8F0',
             '& .MuiLinearProgress-bar': {
-              background: 'linear-gradient(90deg, #2563eb 0%, #7c3aed 100%)',
+              background: 'linear-gradient(90deg, #3346A8 0%, #168C83 100%)',
             },
           }}
         />
@@ -460,8 +460,8 @@ export default function ProgramForm({
                       p: { xs: 1.1, sm: 1.5 },
                       borderRadius: '10px',
                       border: '1px solid',
-                      borderColor: isCurrent ? ERP_TONES.blue.accent : isCompleted ? ERP_TONES.green.strongBorder : '#e2e8f0',
-                      backgroundColor: isCurrent ? ERP_TONES.blue.bg : isCompleted ? ERP_TONES.green.bg : '#f8fafc',
+                      borderColor: isCurrent ? ERP_TONES.blue.accent : isCompleted ? ERP_TONES.green.strongBorder : '#E4E8F0',
+                      backgroundColor: isCurrent ? ERP_TONES.blue.bg : isCompleted ? ERP_TONES.green.bg : '#F8F9FC',
                       cursor: targetDesignId ? 'pointer' : 'default',
                       display: 'flex',
                       alignItems: 'center',
@@ -608,7 +608,7 @@ export default function ProgramForm({
                             transition: 'all 130ms ease',
                           }}
                         >
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: active ? ERP_TONES.lavender.text : '#0f172a' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: active ? ERP_TONES.lavender.text : '#172033' }}>
                             {opt.label}
                           </Typography>
                           <Typography variant="caption" sx={{ fontSize: '0.67rem', color: '#64748b' }}>
@@ -673,7 +673,7 @@ export default function ProgramForm({
                 py: { xs: 1, md: 0 },
                 backgroundColor: { xs: 'rgba(255, 255, 255, 0.96)', md: 'transparent' },
                 backdropFilter: { xs: 'blur(8px)', md: 'none' },
-                borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+                borderTop: { xs: '1px solid #E4E8F0', md: 'none' },
               }}
             >
               <Stack direction="row" spacing={1.25} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -727,8 +727,8 @@ export default function ProgramForm({
                   sx={{
                     p: { xs: 1.5, sm: 1.75 },
                     borderRadius: '12px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    backgroundColor: '#F8F9FC',
+                    border: '1px solid #E4E8F0',
                     height: '100%',
                     display: 'flex',
                     flexDirection: 'column',
@@ -758,7 +758,7 @@ export default function ProgramForm({
             {/* Individual Color Cards */}
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               <Box>
-                <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                <Typography variant="body1" sx={{ fontWeight: 800, color: '#172033' }}>
                   Colors ({colors.length})
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -815,7 +815,7 @@ export default function ProgramForm({
                             >
                               {idx + 1}
                             </Box>
-                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                            <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
                               {(c.colorName || '').trim() || `Color ${idx + 1}`}
                             </Typography>
                             {c.id && <StatusPill label="Saved" tone="green" variant="outlined" />}
@@ -938,21 +938,21 @@ export default function ProgramForm({
                     <Inventory2OutlinedIcon sx={{ fontSize: 13 }} />
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>Design No.</Typography>
                   </Stack>
-                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>{displayCode}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>{displayCode}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6, sm: 3 }}>
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: '#64748b' }}>
                     <PersonOutlineOutlinedIcon sx={{ fontSize: 13 }} />
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>Party Name</Typography>
                   </Stack>
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{partyName || '—'}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033' }}>{partyName || '—'}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6, sm: 3 }}>
                   <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: '#64748b' }}>
                     <CalendarTodayOutlinedIcon sx={{ fontSize: 13 }} />
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>Design Date</Typography>
                   </Stack>
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{programDate || '—'}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033' }}>{programDate || '—'}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6, sm: 3 }}>
                   <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', display: 'block' }}>Length / Total PCS</Typography>
@@ -995,7 +995,7 @@ export default function ProgramForm({
                 py: { xs: 1, md: 0 },
                 backgroundColor: { xs: 'rgba(244, 246, 250, 0.96)', md: 'transparent' },
                 backdropFilter: { xs: 'blur(8px)', md: 'none' },
-                borderTop: { xs: '1px solid #e2e8f0', md: 'none' },
+                borderTop: { xs: '1px solid #E4E8F0', md: 'none' },
               }}
             >
               <Stack

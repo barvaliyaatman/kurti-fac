@@ -272,7 +272,7 @@ export default function SettingsPage({
                     >
                       <CardContent sx={{ p: 1.35, '&:last-child': { pb: 1.35 }, display: 'flex', flexDirection: 'column', gap: 1, height: '100%' }}>
                         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                          <Typography variant="body1" sx={{ fontWeight: 800, color: '#172033' }}>
                             {sc.label}
                           </Typography>
                           <StatusPill
@@ -430,7 +430,7 @@ export default function SettingsPage({
                 sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
               >
                 <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>{item.label}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033' }}>{item.label}</Typography>
                   <Typography variant="caption" color="text.secondary">{item.desc}</Typography>
                 </Box>
                 <StatusPill label={item.badge} tone={item.tone} />
@@ -454,7 +454,7 @@ export default function SettingsPage({
             sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}
           >
             <Box>
-              <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a' }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033' }}>
                 Default Design Register View (Desktop)
               </Typography>
               <Typography variant="caption" color="text.secondary">

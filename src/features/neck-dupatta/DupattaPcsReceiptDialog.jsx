@@ -104,7 +104,7 @@ export default function DupattaPcsReceiptDialog({
   return (
     <Dialog open={open} onClose={() => !submitting && onClose && onClose()} fullWidth maxWidth="sm">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ backgroundColor: '#fffbeb', color: '#92400e', borderBottom: '1px solid #fde68a' }}>
+        <DialogTitle sx={{ backgroundColor: '#FDF6E9', color: '#9B6512', borderBottom: '1px solid #F0CC88' }}>
           Record Returned Dupatta PCS
         </DialogTitle>
         <DialogContent>

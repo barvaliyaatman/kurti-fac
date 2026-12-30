@@ -55,11 +55,11 @@ function formatMeters(val) {
 
 // Low-saturation textile ERP accents cycled subtly per Color card header.
 const COLOR_HEADER_ACCENTS = [
-  { bg: '#eff6ff', border: '#bfdbfe', bar: '#2563eb', text: '#1e40af' }, // soft blue
-  { bg: '#f5f3ff', border: '#ddd6fe', bar: '#7c3aed', text: '#5b21b6' }, // soft lavender
-  { bg: '#f0fdf4', border: '#bbf7d0', bar: '#16a34a', text: '#166534' }, // soft green
+  { bg: '#EEF1FB', border: '#C5CEED', bar: '#3346A8', text: '#27378B' }, // soft blue
+  { bg: '#EDF8F7', border: '#A5E1DB', bar: '#168C83', text: '#117069' }, // soft lavender
+  { bg: '#ECF8F3', border: '#A8E3CD', bar: '#15966A', text: '#0F6E4E' }, // soft green
   { bg: '#fdf2f8', border: '#fbcfe8', bar: '#db2777', text: '#9d174d' }, // soft rose
-  { bg: '#fffbeb', border: '#fde68a', bar: '#d97706', text: '#92400e' }, // soft amber
+  { bg: '#FDF6E9', border: '#F0CC88', bar: '#D99024', text: '#9B6512' }, // soft amber
 ];
 
 function getColorAccent(colorName = '', index = 0) {
@@ -82,7 +82,7 @@ function getColorAccent(colorName = '', index = 0) {
   return COLOR_HEADER_ACCENTS[index % COLOR_HEADER_ACCENTS.length];
 }
 
-function HeaderMetaItem({ icon, label, value, valueColor = '#0f172a' }) {
+function HeaderMetaItem({ icon, label, value, valueColor = '#172033' }) {
   return (
     <Box>
       <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', color: '#64748b', mb: 0.35 }}>
@@ -124,7 +124,7 @@ function SmartMetricCard({ icon, label, value, bg, border, accentColor }) {
         sx={{
           fontSize: { xs: '1.05rem', sm: '1.25rem' },
           fontWeight: 800,
-          color: '#0f172a',
+          color: '#172033',
           lineHeight: 1.15,
           fontVariantNumeric: 'tabular-nums',
         }}
@@ -475,10 +475,10 @@ export default function ProgramDetail({
                   onClick={() => setConfirmCuttingOpen(true)}
                   sx={{
                     minHeight: 38,
-                    backgroundColor: isSentToCutting ? '#16a34a' : '#2563eb',
-                    '&:hover': { backgroundColor: isSentToCutting ? '#15803d' : '#1d4ed8' },
+                    backgroundColor: isSentToCutting ? '#15966A' : '#3346A8',
+                    '&:hover': { backgroundColor: isSentToCutting ? '#15966A' : '#27378B' },
                     '&.Mui-disabled': isSentToCutting
-                      ? { backgroundColor: '#dcfce7', color: '#166534' }
+                      ? { backgroundColor: '#D2F0E4', color: '#0F6E4E' }
                       : undefined,
                   }}
                 >
@@ -505,7 +505,7 @@ export default function ProgramDetail({
                 variant="outlined"
                 startIcon={<EditOutlinedIcon fontSize="small" />}
                 onClick={() => onEdit(program.id)}
-                sx={{ minHeight: 38, backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a' }}
+                sx={{ minHeight: 38, backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#172033' }}
               >
                 Edit Design
               </Button>
@@ -548,7 +548,7 @@ export default function ProgramDetail({
         sx={{
           mb: 1.5,
           overflow: 'hidden',
-          borderColor: '#e2e8f0',
+          borderColor: '#E4E8F0',
           boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
         }}
       >
@@ -556,8 +556,8 @@ export default function ProgramDetail({
           sx={{
             px: { xs: 1.5, sm: 2.25 },
             py: { xs: 1.25, sm: 1.5 },
-            backgroundColor: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#F8F9FC',
+            borderBottom: '1px solid #E4E8F0',
           }}
         >
           <Stack
@@ -585,14 +585,14 @@ export default function ProgramDetail({
                   sx={{
                     width: 44,
                     height: 44,
-                    borderRadius: '11px',
-                    backgroundColor: '#eff6ff',
-                    border: '1px solid #bfdbfe',
-                    color: '#2563eb',
+                    borderRadius: '12px',
+                    backgroundColor: '#3346A8',
+                    color: '#FFFFFF',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
+                    boxShadow: '0 3px 10px rgba(51, 70, 168, 0.22)',
                   }}
                 >
                   <CheckroomOutlinedIcon fontSize="small" />
@@ -608,7 +608,7 @@ export default function ProgramDetail({
                 <Typography
                   variant="h2"
                   component="h1"
-                  sx={{ fontSize: { xs: '1.35rem', sm: '1.65rem' }, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}
+                  sx={{ fontSize: { xs: '1.35rem', sm: '1.65rem' }, fontWeight: 800, color: '#172033', lineHeight: 1.2 }}
                 >
                   Design {program.program_code}
                 </Typography>
@@ -621,10 +621,10 @@ export default function ProgramDetail({
                 icon={isSentToCutting ? <CheckCircleOutlineOutlinedIcon /> : <ContentCutOutlinedIcon />}
                 label={cuttingLabel}
                 sx={{
-                  backgroundColor: isSentToCutting ? '#dcfce7' : '#ffffff',
-                  color: isSentToCutting ? '#166534' : '#475569',
+                  backgroundColor: isSentToCutting ? '#D2F0E4' : '#ffffff',
+                  color: isSentToCutting ? '#0F6E4E' : '#475569',
                   border: '1px solid',
-                  borderColor: isSentToCutting ? '#86efac' : '#cbd5e1',
+                  borderColor: isSentToCutting ? '#72D1AE' : '#cbd5e1',
                   fontWeight: 700,
                 }}
               />
@@ -633,9 +633,9 @@ export default function ProgramDetail({
                   size="small"
                   label={lengthLabel}
                   sx={{
-                    backgroundColor: '#f5f3ff',
-                    color: '#5b21b6',
-                    border: '1px solid #ddd6fe',
+                    backgroundColor: '#EDF8F7',
+                    color: '#117069',
+                    border: '1px solid #A5E1DB',
                     fontWeight: 700,
                   }}
                 />
@@ -647,11 +647,11 @@ export default function ProgramDetail({
                     icon={<StarOutlinedIcon sx={{ fontSize: 14 }} />}
                     label={`Main Fabric: ${designMainFabric}`}
                     sx={{
-                      backgroundColor: '#dcfce7',
-                      color: '#166534',
-                      border: '1px solid #86efac',
+                      backgroundColor: '#D2F0E4',
+                      color: '#0F6E4E',
+                      border: '1px solid #72D1AE',
                       fontWeight: 700,
-                      '& .MuiChip-icon': { color: '#16a34a' },
+                      '& .MuiChip-icon': { color: '#15966A' },
                     }}
                   />
                 </Tooltip>
@@ -688,7 +688,7 @@ export default function ProgramDetail({
                 icon={<Inventory2OutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Total PCS"
                 value={displayTotalPcs}
-                valueColor="#1d4ed8"
+                valueColor="#27378B"
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
@@ -696,7 +696,7 @@ export default function ProgramDetail({
                 icon={<ColorLensOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Total Colors"
                 value={`${hierarchy.total_colors}`}
-                valueColor="#5b21b6"
+                valueColor="#117069"
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
@@ -704,7 +704,7 @@ export default function ProgramDetail({
                 icon={<ContentCutOutlinedIcon sx={{ fontSize: 15 }} />}
                 label="Cutting Status"
                 value={cuttingLabel}
-                valueColor={isSentToCutting ? '#15803d' : '#0f172a'}
+                valueColor={isSentToCutting ? '#15966A' : '#172033'}
               />
             </Grid>
           </Grid>
@@ -714,7 +714,7 @@ export default function ProgramDetail({
               sx={{
                 mt: 2.25,
                 pt: 1.75,
-                borderTop: '1px solid #f1f5f9',
+                borderTop: '1px solid #EAEEF5',
               }}
             >
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748b', display: 'block', mb: 0.25 }}>
@@ -736,9 +736,9 @@ export default function ProgramDetail({
               icon={<WarehouseOutlinedIcon sx={{ fontSize: 16 }} />}
               label="Total Received"
               value={formatMeters(smartSummary.totalReceivedMeters)}
-              bg="#eff6ff"
-              border="#bfdbfe"
-              accentColor="#1e40af"
+              bg="#EEF1FB"
+              border="#C5CEED"
+              accentColor="#27378B"
             />
           </Grid>
           <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
@@ -746,9 +746,9 @@ export default function ProgramDetail({
               icon={<CheckCircleOutlineOutlinedIcon sx={{ fontSize: 16 }} />}
               label="Current Available"
               value={formatMeters(smartSummary.totalAvailableMeters)}
-              bg="#f0fdf4"
-              border="#bbf7d0"
-              accentColor="#166534"
+              bg="#ECF8F3"
+              border="#A8E3CD"
+              accentColor="#0F6E4E"
             />
           </Grid>
           <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
@@ -756,9 +756,9 @@ export default function ProgramDetail({
               icon={<LocalShippingOutlinedIcon sx={{ fontSize: 16 }} />}
               label="Total Issued"
               value={formatMeters(smartSummary.totalIssuedMeters)}
-              bg="#f5f3ff"
-              border="#ddd6fe"
-              accentColor="#5b21b6"
+              bg="#EDF8F7"
+              border="#A5E1DB"
+              accentColor="#117069"
             />
           </Grid>
           <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
@@ -766,8 +766,8 @@ export default function ProgramDetail({
               icon={<ColorLensOutlinedIcon sx={{ fontSize: 16 }} />}
               label="Total Colors"
               value={`${smartSummary.totalColors}`}
-              bg="#f8fafc"
-              border="#e2e8f0"
+              bg="#F8F9FC"
+              border="#E4E8F0"
               accentColor="#334155"
             />
           </Grid>
@@ -776,9 +776,9 @@ export default function ProgramDetail({
               icon={<LayersOutlinedIcon sx={{ fontSize: 16 }} />}
               label="Fabric Types"
               value={`${smartSummary.totalFabricTypes}`}
-              bg="#fffbeb"
-              border="#fde68a"
-              accentColor="#92400e"
+              bg="#FDF6E9"
+              border="#F0CC88"
+              accentColor="#9B6512"
             />
           </Grid>
         </Grid>
@@ -790,7 +790,7 @@ export default function ProgramDetail({
         sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1.5 }}
       >
         <Box>
-          <Typography variant="h4" component="h2" sx={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+          <Typography variant="h4" component="h2" sx={{ fontSize: '1.05rem', fontWeight: 700, color: '#172033' }}>
             Color-wise Fabric Diary ({hierarchy.total_colors})
           </Typography>
           <Typography variant="caption" color="text.secondary">
@@ -858,7 +858,7 @@ export default function ProgramDetail({
                 key={c.id}
                 sx={{
                   overflow: 'hidden',
-                  borderColor: '#e2e8f0',
+                  borderColor: '#E4E8F0',
                   borderLeft: `4px solid ${accent.bar}`,
                   boxShadow: '0 1px 4px rgba(15, 23, 42, 0.04)',
                 }}
@@ -934,7 +934,7 @@ export default function ProgramDetail({
                       sx={{
                         p: 2.5,
                         borderRadius: '10px',
-                        backgroundColor: '#f8fafc',
+                        backgroundColor: '#F8F9FC',
                         border: '1px dashed #cbd5e1',
                         textAlign: 'center',
                         mb: canViewGodown ? 2.5 : 0,
@@ -966,7 +966,7 @@ export default function ProgramDetail({
                                 p: 2,
                                 borderRadius: '12px',
                                 border: '1px solid',
-                                borderColor: isMain ? '#86efac' : '#e2e8f0',
+                                borderColor: isMain ? '#72D1AE' : '#E4E8F0',
                                 backgroundColor: '#ffffff',
                                 height: '100%',
                                 display: 'flex',
@@ -981,7 +981,7 @@ export default function ProgramDetail({
                                 sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
                               >
                                 <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.4 }}>
-                                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#0f172a' }}>
+                                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033' }}>
                                     {fg.fabric_type}
                                   </Typography>
                                   <Chip
@@ -993,16 +993,16 @@ export default function ProgramDetail({
                                         ? {
                                             height: 21,
                                             fontSize: '0.68rem',
-                                            backgroundColor: '#dcfce7',
-                                            color: '#166534',
-                                            border: '1px solid #86efac',
+                                            backgroundColor: '#D2F0E4',
+                                            color: '#0F6E4E',
+                                            border: '1px solid #72D1AE',
                                             fontWeight: 700,
-                                            '& .MuiChip-icon': { color: '#16a34a' },
+                                            '& .MuiChip-icon': { color: '#15966A' },
                                           }
                                         : {
                                             height: 21,
                                             fontSize: '0.68rem',
-                                            backgroundColor: '#f1f5f9',
+                                            backgroundColor: '#EAEEF5',
                                             color: '#475569',
                                             border: '1px solid #cbd5e1',
                                             fontWeight: 600,
@@ -1015,9 +1015,9 @@ export default function ProgramDetail({
                                     sx={{
                                       height: 21,
                                       fontSize: '0.68rem',
-                                      backgroundColor: '#f8fafc',
+                                      backgroundColor: '#F8F9FC',
                                       color: '#334155',
-                                      border: '1px solid #e2e8f0',
+                                      border: '1px solid #E4E8F0',
                                       fontWeight: 600,
                                     }}
                                   />
@@ -1046,11 +1046,11 @@ export default function ProgramDetail({
                                       px: 1.1,
                                       py: 0.75,
                                       borderRadius: '8px',
-                                      backgroundColor: '#eff6ff',
-                                      border: '1px solid #bfdbfe',
+                                      backgroundColor: '#EEF1FB',
+                                      border: '1px solid #C5CEED',
                                     }}
                                   >
-                                    <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}>
+                                    <Typography variant="caption" sx={{ color: '#27378B', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}>
                                       Total Received
                                     </Typography>
                                     <Typography
@@ -1058,7 +1058,7 @@ export default function ProgramDetail({
                                       sx={{
                                         fontSize: { xs: '0.94rem', sm: '1rem' },
                                         fontWeight: 800,
-                                        color: '#1d4ed8',
+                                        color: '#27378B',
                                         mt: 0.15,
                                         lineHeight: 1.2,
                                         fontVariantNumeric: 'tabular-nums',
@@ -1075,14 +1075,14 @@ export default function ProgramDetail({
                                       px: 1.1,
                                       py: 0.75,
                                       borderRadius: '8px',
-                                      backgroundColor: availM > 0 ? '#f0fdf4' : '#f8fafc',
+                                      backgroundColor: availM > 0 ? '#ECF8F3' : '#F8F9FC',
                                       border: '1px solid',
-                                      borderColor: availM > 0 ? '#bbf7d0' : '#e2e8f0',
+                                      borderColor: availM > 0 ? '#A8E3CD' : '#E4E8F0',
                                     }}
                                   >
                                     <Typography
                                       variant="caption"
-                                      sx={{ color: availM > 0 ? '#166534' : '#64748b', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}
+                                      sx={{ color: availM > 0 ? '#0F6E4E' : '#64748b', fontWeight: 700, display: 'block', fontSize: '0.66rem', lineHeight: 1.15 }}
                                     >
                                       Current Available
                                     </Typography>
@@ -1091,7 +1091,7 @@ export default function ProgramDetail({
                                       sx={{
                                         fontSize: { xs: '0.94rem', sm: '1rem' },
                                         fontWeight: 800,
-                                        color: availM > 0 ? '#15803d' : '#64748b',
+                                        color: availM > 0 ? '#15966A' : '#64748b',
                                         mt: 0.15,
                                         lineHeight: 1.2,
                                         fontVariantNumeric: 'tabular-nums',
@@ -1113,8 +1113,8 @@ export default function ProgramDetail({
                                   onClick={() => toggleRolls(rollKey)}
                                   aria-expanded={rollsOpen}
                                   sx={{
-                                    borderColor: '#e2e8f0',
-                                    backgroundColor: '#f8fafc',
+                                    borderColor: '#E4E8F0',
+                                    backgroundColor: '#F8F9FC',
                                     color: '#334155',
                                     minHeight: 30,
                                     width: '100%',
@@ -1134,8 +1134,8 @@ export default function ProgramDetail({
                                       mt: 0.75,
                                       p: 1,
                                       borderRadius: '8px',
-                                      backgroundColor: '#f8fafc',
-                                      border: '1px solid #e2e8f0',
+                                      backgroundColor: '#F8F9FC',
+                                      border: '1px solid #E4E8F0',
                                     }}
                                   >
                                     <Stack spacing={0.35}>
@@ -1148,7 +1148,7 @@ export default function ProgramDetail({
                                             py: 0.4,
                                             borderRadius: '6px',
                                             backgroundColor: '#ffffff',
-                                            border: '1px solid #e2e8f0',
+                                            border: '1px solid #E4E8F0',
                                             justifyContent: 'space-between',
                                             alignItems: 'center',
                                           }}
@@ -1156,7 +1156,7 @@ export default function ProgramDetail({
                                           <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
                                             Roll {ri + 1}:
                                           </Typography>
-                                          <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                          <Typography variant="caption" sx={{ color: '#172033', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                                             {formatMeters(r.meter_qty)}
                                           </Typography>
                                         </Stack>
@@ -1164,7 +1164,7 @@ export default function ProgramDetail({
                                     </Stack>
 
                                     {fg.sources.length > 0 && (
-                                      <Stack spacing={0.2} sx={{ mt: 0.85, pt: 0.7, borderTop: '1px solid #e2e8f0' }}>
+                                      <Stack spacing={0.2} sx={{ mt: 0.85, pt: 0.7, borderTop: '1px solid #E4E8F0' }}>
                                         {fg.sources.map((src) => (
                                           <Typography key={src.key} variant="caption" color="text.secondary">
                                             Bill {src.bill_number} · {src.supplier_name} · {formatDisplayDate(src.receipt_date)}
@@ -1191,8 +1191,8 @@ export default function ProgramDetail({
                           sx={{
                             p: 1.25,
                             borderRadius: '10px',
-                            backgroundColor: '#f0f7ff',
-                            border: '1px solid #bfdbfe',
+                            backgroundColor: '#EEF1FB',
+                            border: '1px solid #C5CEED',
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
@@ -1203,7 +1203,7 @@ export default function ProgramDetail({
                           <Box>
                             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 0.75, mb: 0.5, flexWrap: 'wrap' }}>
                               <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#1e40af' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#27378B' }}>
                                   Neck
                                 </Typography>
                                 <Chip
@@ -1212,18 +1212,18 @@ export default function ProgramDetail({
                                   sx={{
                                     height: 20,
                                     fontSize: '0.68rem',
-                                    backgroundColor: issueLog.neck_total_issued_m > 0 ? '#dbeafe' : '#ffffff',
-                                    color: issueLog.neck_total_issued_m > 0 ? '#1e40af' : '#64748b',
-                                    border: '1px solid #bfdbfe',
+                                    backgroundColor: issueLog.neck_total_issued_m > 0 ? '#DFE4F7' : '#ffffff',
+                                    color: issueLog.neck_total_issued_m > 0 ? '#27378B' : '#64748b',
+                                    border: '1px solid #C5CEED',
                                   }}
                                 />
                               </Stack>
-                              <Typography variant="caption" sx={{ color: '#1e40af', fontWeight: 600 }}>
+                              <Typography variant="caption" sx={{ color: '#27378B', fontWeight: 600 }}>
                                 Embroidery / Khatli
                               </Typography>
                             </Stack>
 
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
                               Total Issued: {issueLog.neck_total_issued_m > 0 ? formatMeters(issueLog.neck_total_issued_m) : '0 / No Issue'}
                             </Typography>
 
@@ -1242,7 +1242,7 @@ export default function ProgramDetail({
                                       py: 0.55,
                                       borderRadius: '6px',
                                       backgroundColor: '#ffffff',
-                                      border: '1px solid #dbeafe',
+                                      border: '1px solid #DFE4F7',
                                       justifyContent: 'space-between',
                                       alignItems: 'center',
                                     }}
@@ -1250,7 +1250,7 @@ export default function ProgramDetail({
                                     <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
                                       {formatDisplayDate(ev.issue_date)}
                                     </Typography>
-                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                    <Typography variant="caption" sx={{ color: '#172033', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                                       {formatMeters(ev.meter_qty)}
                                     </Typography>
                                   </Stack>
@@ -1271,8 +1271,8 @@ export default function ProgramDetail({
                                   onClick={() => setIssueDialog({ color: c, component: 'NECK' })}
                                   sx={{
                                     minHeight: 32,
-                                    backgroundColor: '#2563eb',
-                                    '&:hover': { backgroundColor: '#1d4ed8' },
+                                    backgroundColor: '#3346A8',
+                                    '&:hover': { backgroundColor: '#27378B' },
                                   }}
                                 >
                                   Issue Neck
@@ -1289,8 +1289,8 @@ export default function ProgramDetail({
                           sx={{
                             p: 1.25,
                             borderRadius: '10px',
-                            backgroundColor: '#f5f3ff',
-                            border: '1px solid #ddd6fe',
+                            backgroundColor: '#EDF8F7',
+                            border: '1px solid #A5E1DB',
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
@@ -1301,7 +1301,7 @@ export default function ProgramDetail({
                           <Box>
                             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 0.75, mb: 0.5, flexWrap: 'wrap' }}>
                               <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#5b21b6' }}>
+                                <Typography variant="body2" sx={{ fontWeight: 800, color: '#117069' }}>
                                   Dupatta
                                 </Typography>
                                 <Chip
@@ -1310,18 +1310,18 @@ export default function ProgramDetail({
                                   sx={{
                                     height: 20,
                                     fontSize: '0.68rem',
-                                    backgroundColor: issueLog.dupatta_total_issued_m > 0 ? '#ede9fe' : '#ffffff',
-                                    color: issueLog.dupatta_total_issued_m > 0 ? '#5b21b6' : '#64748b',
-                                    border: '1px solid #ddd6fe',
+                                    backgroundColor: issueLog.dupatta_total_issued_m > 0 ? '#D2F0ED' : '#ffffff',
+                                    color: issueLog.dupatta_total_issued_m > 0 ? '#117069' : '#64748b',
+                                    border: '1px solid #A5E1DB',
                                   }}
                                 />
                               </Stack>
-                              <Typography variant="caption" sx={{ color: '#5b21b6', fontWeight: 600 }}>
+                              <Typography variant="caption" sx={{ color: '#117069', fontWeight: 600 }}>
                                 Embroidery Only
                               </Typography>
                             </Stack>
 
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', fontVariantNumeric: 'tabular-nums', mb: 0.75 }}>
                               Total Issued: {issueLog.dupatta_total_issued_m > 0 ? formatMeters(issueLog.dupatta_total_issued_m) : '0 / No Issue'}
                             </Typography>
 
@@ -1340,7 +1340,7 @@ export default function ProgramDetail({
                                       py: 0.55,
                                       borderRadius: '6px',
                                       backgroundColor: '#ffffff',
-                                      border: '1px solid #ede9fe',
+                                      border: '1px solid #D2F0ED',
                                       justifyContent: 'space-between',
                                       alignItems: 'center',
                                     }}
@@ -1348,7 +1348,7 @@ export default function ProgramDetail({
                                     <Typography variant="caption" sx={{ color: '#475569', fontWeight: 600 }}>
                                       {formatDisplayDate(ev.issue_date)}
                                     </Typography>
-                                    <Typography variant="caption" sx={{ color: '#0f172a', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                    <Typography variant="caption" sx={{ color: '#172033', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                                       {formatMeters(ev.meter_qty)}
                                     </Typography>
                                   </Stack>
@@ -1369,8 +1369,8 @@ export default function ProgramDetail({
                                   onClick={() => setIssueDialog({ color: c, component: 'DUPATTA' })}
                                   sx={{
                                     minHeight: 32,
-                                    backgroundColor: '#7c3aed',
-                                    '&:hover': { backgroundColor: '#6d28d9' },
+                                    backgroundColor: '#168C83',
+                                    '&:hover': { backgroundColor: '#117069' },
                                   }}
                                 >
                                   Issue Dupatta

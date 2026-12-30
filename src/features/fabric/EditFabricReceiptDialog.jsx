@@ -353,8 +353,8 @@ export default function EditFabricReceiptDialog({
               sx={{
                 p: 1.75,
                 borderRadius: '12px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#F8F9FC',
+                border: '1px solid #E4E8F0',
               }}
             >
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.25, flexWrap: 'wrap', gap: 1 }}>
@@ -412,7 +412,7 @@ export default function EditFabricReceiptDialog({
             {/* Old vs Updated Totals Comparison */}
             <Grid container spacing={1.25}>
               <Grid size={{ xs: 4 }}>
-                <Box sx={{ p: 1.25, borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <Box sx={{ p: 1.25, borderRadius: '10px', backgroundColor: '#F8F9FC', border: '1px solid #E4E8F0' }}>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>Old Total</Typography>
                   <Typography variant="body1" sx={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{formatMeters(oldTotal)}</Typography>
                 </Box>
@@ -428,8 +428,8 @@ export default function EditFabricReceiptDialog({
                   sx={{
                     p: 1.25,
                     borderRadius: '10px',
-                    backgroundColor: delta === 0 ? '#f8fafc' : delta > 0 ? ERP_TONES.green.bg : ERP_TONES.amber.bg,
-                    border: `1px solid ${delta === 0 ? '#e2e8f0' : delta > 0 ? ERP_TONES.green.border : ERP_TONES.amber.border}`,
+                    backgroundColor: delta === 0 ? '#F8F9FC' : delta > 0 ? ERP_TONES.green.bg : ERP_TONES.amber.bg,
+                    border: `1px solid ${delta === 0 ? '#E4E8F0' : delta > 0 ? ERP_TONES.green.border : ERP_TONES.amber.border}`,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'center',
