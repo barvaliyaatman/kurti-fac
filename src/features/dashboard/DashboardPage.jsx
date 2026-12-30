@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -15,8 +15,10 @@ import AssignmentReturnOutlinedIcon from '@mui/icons-material/AssignmentReturnOu
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
 import ChevronRightOutlinedIcon from '@mui/icons-material/ChevronRightOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
+import PendingActionsOutlinedIcon from '@mui/icons-material/PendingActionsOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import StyleOutlinedIcon from '@mui/icons-material/StyleOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
@@ -29,13 +31,16 @@ import {
 import defaultColorService from '../../services/colorService.js';
 import defaultCuttingService from '../../services/cuttingService.js';
 import defaultFabricPendingNoteService from '../../services/fabricPendingNoteService.js';
+import defaultFabricService from '../../services/fabricService.js';
 import defaultGodownService, { formatDisplayDate } from '../../services/godownService.js';
 import defaultNeckDupattaService from '../../services/neckDupattaService.js';
 import defaultProgramService from '../../services/programService.js';
+import { buildSmartDashboardMetrics } from '../../services/globalSearchService.js';
 import { buildDashboardOverview } from '../../services/workflowSummaryService.js';
 
 function formatMeters(val) {
-  return `${Number(val || 0).toFixed(2)} m`;
+  const num = Number(val || 0);
+  return `${Number.isInteger(num) ? num : num.toFixed(2)} m`;
 }
 
 function getTodayLabel() {
@@ -55,38 +60,29 @@ function getGreeting(profile) {
   const prefix = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const rawName = (profile?.full_name || '').trim();
   if (!rawName) return prefix;
-  const first = rawName.split(/\s+/)[0];
-  return `${prefix}, ${first}`;
+  return `${prefix}, ${rawName.split(/\s+/)[0]}`;
 }
 
 const ACTION_STYLES = {
   indigo: {
-    iconBg: '#3346A8',
-    softBg: '#EEF1FB',
-    border: '#C5CEED',
-    shadow: '0 3px 10px rgba(51, 70, 168, 0.22)',
-    text: '#27378B',
+    iconBg: '#3448B5',
+    border: '#C9D3F2',
+    shadow: '0 3px 10px rgba(52, 72, 181, 0.22)',
+  },
+  violet: {
+    iconBg: '#6244C0',
+    border: '#D1C3F0',
+    shadow: '0 3px 10px rgba(98, 68, 192, 0.22)',
   },
   teal: {
-    iconBg: '#168C83',
-    softBg: '#EDF8F7',
-    border: '#A5E1DB',
-    shadow: '0 3px 10px rgba(22, 140, 131, 0.22)',
-    text: '#117069',
-  },
-  royal: {
-    iconBg: '#27378B',
-    softBg: '#EEF1FB',
-    border: '#C5CEED',
-    shadow: '0 3px 10px rgba(39, 55, 139, 0.22)',
-    text: '#27378B',
+    iconBg: '#087F78',
+    border: '#A8DDD9',
+    shadow: '0 3px 10px rgba(8, 127, 120, 0.22)',
   },
   amber: {
-    iconBg: '#D99024',
-    softBg: '#FDF6E9',
-    border: '#F0CC88',
-    shadow: '0 3px 10px rgba(217, 144, 36, 0.22)',
-    text: '#9B6512',
+    iconBg: '#D99A28',
+    border: '#EBD09B',
+    shadow: '0 3px 10px rgba(217, 154, 40, 0.22)',
   },
 };
 
@@ -99,21 +95,21 @@ function QuickActionCard({ icon, label, subtitle = '', variant = 'indigo', onCli
       onClick={onClick}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick?.()}
       sx={{
-        p: { xs: 1.35, sm: 1.5 },
-        borderRadius: '16px',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e6e8ec',
-        boxShadow: '0 3px 12px rgba(15, 23, 42, 0.045)',
+        p: { xs: 1.25, sm: 1.45 },
+        borderRadius: '14px',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E4E8F0',
+        boxShadow: '0 2px 10px rgba(23, 32, 51, 0.04)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'flex-start',
-        gap: 1,
+        gap: 0.85,
         cursor: 'pointer',
         height: '100%',
         transition: 'transform 110ms ease, box-shadow 140ms ease, border-color 140ms ease',
         '&:hover': {
           borderColor: s.border,
-          boxShadow: '0 6px 16px rgba(15, 23, 42, 0.075)',
+          boxShadow: '0 5px 14px rgba(23, 32, 51, 0.075)',
         },
         '&:active': {
           transform: 'scale(0.975)',
@@ -122,9 +118,9 @@ function QuickActionCard({ icon, label, subtitle = '', variant = 'indigo', onCli
     >
       <Box
         sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '12px',
+          width: 38,
+          height: 38,
+          borderRadius: '11px',
           backgroundColor: s.iconBg,
           color: '#FFFFFF',
           display: 'flex',
@@ -151,8 +147,8 @@ function QuickActionCard({ icon, label, subtitle = '', variant = 'indigo', onCli
 
 function DashboardSectionLabel({ title, count = null, action = null }) {
   return (
-    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1, px: 0.25 }}>
-      <Stack direction="row" spacing={0.85} sx={{ alignItems: 'center' }}>
+    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 0.9, px: 0.25 }}>
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
         <Typography variant="h4" component="h2" sx={{ fontSize: '0.94rem', fontWeight: 800, color: '#172033', letterSpacing: '-0.015em' }}>
           {title}
         </Typography>
@@ -163,8 +159,8 @@ function DashboardSectionLabel({ title, count = null, action = null }) {
               height: 20,
               px: 0.75,
               borderRadius: '9999px',
-              backgroundColor: '#DFE4F7',
-              color: '#27378B',
+              backgroundColor: '#E6EBFA',
+              color: '#24358F',
               fontSize: '0.69rem',
               fontWeight: 800,
               display: 'inline-flex',
@@ -182,13 +178,66 @@ function DashboardSectionLabel({ title, count = null, action = null }) {
   );
 }
 
+function CompactMetricCell({ label, value, subtitle = '', accent = '#3448B5', tint = '#F6F8FE', onClick = null }) {
+  const clickable = typeof onClick === 'function';
+  return (
+    <Box
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? onClick : undefined}
+      onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
+      sx={{
+        p: { xs: 1.25, sm: 1.45 },
+        borderRadius: '13px',
+        backgroundColor: tint,
+        borderTop: `3px solid ${accent}`,
+        borderRight: '1px solid #E4E8F0',
+        borderBottom: '1px solid #E4E8F0',
+        borderLeft: '1px solid #E4E8F0',
+        height: '100%',
+        cursor: clickable ? 'pointer' : 'default',
+        transition: 'transform 110ms ease',
+        '&:active': clickable ? { transform: 'scale(0.985)' } : undefined,
+      }}
+    >
+      <Typography variant="caption" sx={{ display: 'block', color: '#475569', fontWeight: 700, fontSize: '0.68rem', lineHeight: 1.2 }}>
+        {label}
+      </Typography>
+      <Typography
+        sx={{
+          mt: 0.35,
+          fontSize: { xs: '1.05rem', sm: '1.22rem' },
+          fontWeight: 800,
+          color: accent,
+          lineHeight: 1.15,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {value}
+      </Typography>
+      {subtitle && (
+        <Typography variant="caption" sx={{ display: 'block', mt: 0.25, color: '#64748B', fontSize: '0.66rem', lineHeight: 1.2 }}>
+          {subtitle}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+const ACTIVITY_TONES = {
+  indigo: { bg: '#E6EBFA', color: '#24358F' },
+  violet: { bg: '#EAE3FA', color: '#5A3BA3' },
+  teal: { bg: '#DAF2F0', color: '#065F5A' },
+  amber: { bg: '#F9EBD0', color: '#8C5E0F' },
+};
+
 /**
- * Premium Mobile-First Android Factory Dashboard:
- *  - Rich Indigo -> Teal Hero Welcome & Live Factory Snapshot with stock readiness bar
- *  - Distinct color-coded Quick Action tiles (2x2 on phone, 4-across on tablet/desktop)
- *  - Standout Needs Attention action cards with bold icon badges & filled pill CTAs
- *  - Attractive compact Design cards & visual Recent Issues timeline
- *  - NO cross-design meter totals; NO Cutting Completed count.
+ * Smart Mobile-First Dashboard for Fabric Management:
+ *  - A. Overview: Total Designs, Total Colors, Fabric Received, Fabric Pending Notes, Available Godown Stock
+ *  - B. Pending Work: Active Fabric Pending Notes + Pending fabric/issue/return tasks
+ *  - C. Quick Actions: Role-aware (ADMIN, OWNER, CUTTING_MASTER)
+ *  - D. Recent Activity: Created/Updated Designs, Fabric Entries, Pending Notes & Material Issues
+ *  - E. Design Overview: Compact Recently Updated Designs list
  */
 export default function DashboardPage({
   role,
@@ -197,6 +246,7 @@ export default function DashboardPage({
   onSelectDesign,
   programService = defaultProgramService,
   colorService = defaultColorService,
+  fabricService = defaultFabricService,
   godownService = defaultGodownService,
   neckDupattaService = defaultNeckDupattaService,
   cuttingService = defaultCuttingService,
@@ -205,9 +255,11 @@ export default function DashboardPage({
 }) {
   const isAdmin = role === 'ADMIN';
   const canViewStock = role === 'ADMIN' || role === 'OWNER';
+  const pendingSectionRef = useRef(null);
 
   const [programs, setPrograms] = useState([]);
   const [programColors, setProgramColors] = useState([]);
+  const [fabricReceipts, setFabricReceipts] = useState([]);
   const [godownRows, setGodownRows] = useState([]);
   const [issues, setIssues] = useState([]);
   const [cuttingStatuses, setCuttingStatuses] = useState([]);
@@ -219,9 +271,10 @@ export default function DashboardPage({
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
-    const [progRes, colRes, stockRes, issueRes, cutRes, noteRes] = await Promise.all([
+    const [progRes, colRes, rcptRes, stockRes, issueRes, cutRes, noteRes] = await Promise.all([
       programService.listPrograms(),
       colorService.listAllProgramColors(),
+      canViewStock ? fabricService.listFabricReceipts({ status: 'ALL' }) : Promise.resolve({ data: [], error: null }),
       canViewStock ? godownService.listGodownStock() : Promise.resolve({ data: [], error: null }),
       canViewStock ? neckDupattaService.listIssues() : Promise.resolve({ data: [], error: null }),
       cuttingService.listCuttingStatuses(),
@@ -236,13 +289,14 @@ export default function DashboardPage({
     }
 
     setProgramColors(colRes?.error ? [] : (colRes?.data || []));
+    setFabricReceipts(rcptRes?.error ? [] : (rcptRes?.data || []));
     setGodownRows(stockRes?.error ? [] : (stockRes?.data || []));
     setIssues(issueRes?.error ? [] : (issueRes?.data || []));
     setCuttingStatuses(cutRes?.error ? [] : (cutRes?.data || []));
     setNotesMigrationPending(Boolean(noteRes?.migrationPending));
     setPendingNotes(noteRes?.error ? [] : (noteRes?.data || []));
     setLoading(false);
-  }, [canViewStock, programService, colorService, godownService, neckDupattaService, cuttingService, pendingNoteService]);
+  }, [canViewStock, programService, colorService, fabricService, godownService, neckDupattaService, cuttingService, pendingNoteService]);
 
   useEffect(() => {
     loadDashboard();
@@ -260,6 +314,20 @@ export default function DashboardPage({
     [programs, programColors, godownRows, issues, cuttingStatuses]
   );
 
+  const smart = useMemo(
+    () =>
+      buildSmartDashboardMetrics({
+        programs,
+        programColors,
+        fabricReceipts,
+        godownRows,
+        pendingNotes,
+        issues,
+        canViewFabric: canViewStock,
+      }),
+    [programs, programColors, fabricReceipts, godownRows, pendingNotes, issues, canViewStock]
+  );
+
   const designsWithStockCount = useMemo(
     () => designStockOverview.filter((d) => d.has_stock).length,
     [designStockOverview]
@@ -268,134 +336,126 @@ export default function DashboardPage({
     () => Math.max(designStockOverview.length - designsWithStockCount, 0),
     [designStockOverview.length, designsWithStockCount]
   );
-
   const readinessPct = summary.totalDesigns > 0
     ? Math.round((designsWithStockCount / summary.totalDesigns) * 100)
     : 0;
-
-  const recentActivities = useMemo(() => {
-    if (!canViewStock || !Array.isArray(issues) || issues.length === 0) return [];
-    return [...issues]
-      .sort((a, b) =>
-        (b.created_at || b.issue_date || '').localeCompare(a.created_at || a.issue_date || '')
-      )
-      .slice(0, 6);
-  }, [canViewStock, issues]);
 
   const pendingTasks = useMemo(() => {
     const tasks = [];
     if (canViewStock && designsPendingFabricCount > 0) {
       tasks.push({
         id: 'need-fabric',
-        variant: 'amber',
         title: `${designsPendingFabricCount} ${designsPendingFabricCount === 1 ? 'Design needs' : 'Designs need'} fabric`,
         subtitle: isAdmin ? 'Record incoming rolls & bill details' : 'Waiting for fabric entry',
         actionLabel: isAdmin ? 'Add Fabric' : 'View',
         target: isAdmin ? 'fabric-entry' : 'godown',
-        icon: <Inventory2OutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#FDF6E9',
-        border: '#F0CC88',
-        accent: '#D99024',
-        btnBg: '#D99024',
+        icon: <Inventory2OutlinedIcon sx={{ fontSize: 18 }} />,
+        bg: '#FEF9EE',
+        border: '#EBD09B',
+        accent: '#D99A28',
+      });
+    }
+    if (canViewStock && smart.pendingFabricReceiptCount > 0) {
+      tasks.push({
+        id: 'unassigned-fabric',
+        title: `${smart.pendingFabricReceiptCount} pending fabric ${smart.pendingFabricReceiptCount === 1 ? 'receipt' : 'receipts'}`,
+        subtitle: 'Unassigned stock waiting for a Design',
+        actionLabel: isAdmin ? 'Assign' : 'View',
+        target: isAdmin ? 'fabric-entry' : 'godown',
+        icon: <LayersOutlinedIcon sx={{ fontSize: 18 }} />,
+        bg: '#F7F4FD',
+        border: '#D1C3F0',
+        accent: '#6244C0',
       });
     }
     if (canViewStock && (summary.pendingNeckIssue > 0 || summary.pendingDupattaIssue > 0)) {
       tasks.push({
         id: 'issue-material',
-        variant: 'indigo',
-        title: `${summary.pendingNeckIssue} Neck · ${summary.pendingDupattaIssue} Dupatta to issue`,
-        subtitle: 'Ready to send for Embroidery or Khatli',
+        title: `${summary.pendingNeckIssue} Neck · ${summary.pendingDupattaIssue} Dupatta ready to issue`,
+        subtitle: 'Send from Godown Main Fabric to Embroidery / Khatli',
         actionLabel: isAdmin ? 'Issue' : 'View',
         target: 'issue-material',
-        icon: <OutboundOutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#EEF1FB',
-        border: '#C5CEED',
-        accent: '#3346A8',
-        btnBg: '#3346A8',
+        icon: <OutboundOutlinedIcon sx={{ fontSize: 18 }} />,
+        bg: '#F4F6FD',
+        border: '#C9D3F2',
+        accent: '#3448B5',
       });
     }
     if (canViewStock && (summary.pendingNeckReturn > 0 || summary.pendingDupattaReturn > 0)) {
       tasks.push({
         id: 'return-material',
-        variant: 'teal',
-        title: `${summary.pendingNeckReturn} Neck · ${summary.pendingDupattaReturn} Dupatta to return`,
+        title: `${summary.pendingNeckReturn} Neck · ${summary.pendingDupattaReturn} Dupatta pending return`,
         subtitle: 'Record meters received back at Godown',
         actionLabel: isAdmin ? 'Receive' : 'View',
         target: 'return-material',
-        icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 19 }} />,
-        bg: '#EDF8F7',
-        border: '#A5E1DB',
-        accent: '#168C83',
-        btnBg: '#168C83',
+        icon: <AssignmentReturnOutlinedIcon sx={{ fontSize: 18 }} />,
+        bg: '#F0F9F8',
+        border: '#A8DDD9',
+        accent: '#087F78',
       });
     }
     return tasks;
-  }, [canViewStock, isAdmin, designsPendingFabricCount, summary.pendingNeckIssue, summary.pendingDupattaIssue, summary.pendingNeckReturn, summary.pendingDupattaReturn]);
+  }, [canViewStock, isAdmin, designsPendingFabricCount, smart.pendingFabricReceiptCount, summary.pendingNeckIssue, summary.pendingDupattaIssue, summary.pendingNeckReturn, summary.pendingDupattaReturn]);
+
+  const scrollToPendingWork = () => {
+    pendingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const greeting = getGreeting(profile);
   const todayLabel = getTodayLabel();
+  const isWorkspaceEmpty = !loading && smart.totalDesigns === 0 && smart.fabricReceiptCount === 0;
 
   return (
-    <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
-      <Stack spacing={2.25}>
-        {/* 1. HERO WELCOME & LIVE FACTORY SNAPSHOT CARD */}
+    <Box sx={{ maxWidth: 1080, mx: 'auto', pb: { xs: 2, md: 4 } }}>
+      <Stack spacing={2}>
+        {/* HERO WELCOME BANNER */}
         <Box
           sx={{
             position: 'relative',
             overflow: 'clip',
-            borderRadius: '20px',
-            p: { xs: 2, sm: 2.5 },
+            borderRadius: '18px',
+            p: { xs: 1.85, sm: 2.35 },
             color: '#FFFFFF',
             background: 'linear-gradient(135deg, #3448B5 0%, #5B43B8 58%, #0F8B82 100%)',
-            boxShadow: '0 10px 26px rgba(51, 70, 168, 0.2)',
+            boxShadow: '0 8px 22px rgba(52, 72, 181, 0.2)',
           }}
         >
-          {/* Subtle decorative ambient glow */}
           <Box
             aria-hidden="true"
             sx={{
               position: 'absolute',
-              top: -40,
-              right: -30,
+              top: -42,
+              right: -32,
               width: 150,
               height: 150,
               borderRadius: '9999px',
-              background: 'radial-gradient(circle, rgba(94, 234, 212, 0.28) 0%, rgba(94, 234, 212, 0) 70%)',
+              background: 'radial-gradient(circle, rgba(94, 234, 212, 0.26) 0%, rgba(94, 234, 212, 0) 70%)',
               pointerEvents: 'none',
             }}
           />
 
-          <Stack spacing={1.75} sx={{ position: 'relative' }}>
-            {/* Greeting + Date + Refresh */}
+          <Stack spacing={1.35} sx={{ position: 'relative' }}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
               <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  sx={{
-                    fontSize: { xs: '1.18rem', sm: '1.35rem' },
-                    fontWeight: 800,
-                    lineHeight: 1.2,
-                    letterSpacing: '-0.02em',
-                    color: '#ffffff',
-                  }}
-                >
+                <Typography sx={{ fontSize: { xs: '1.15rem', sm: '1.3rem' }, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', color: '#FFFFFF' }}>
                   {greeting}
                 </Typography>
-                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.4, flexWrap: 'wrap' }}>
-                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.82)', fontWeight: 500 }}>
+                <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.35, flexWrap: 'wrap' }}>
+                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.84)', fontWeight: 500 }}>
                     {isAdmin
-                      ? 'Factory snapshot & pending work'
+                      ? 'Today’s fabric overview & pending work'
                       : role === 'OWNER'
-                        ? 'Live production & stock overview'
-                        : 'Your Designs & details'}
+                        ? 'Live production & stock summary'
+                        : 'Assigned Designs & details'}
                   </Typography>
                   {todayLabel && (
                     <Box
                       sx={{
-                        px: 0.85,
-                        py: 0.15,
+                        px: 0.8,
+                        py: 0.12,
                         borderRadius: '9999px',
-                        backgroundColor: 'rgba(255,255,255,0.16)',
-                        color: '#ffffff',
+                        backgroundColor: 'rgba(255,255,255,0.18)',
+                        color: '#FFFFFF',
                         fontSize: '0.66rem',
                         fontWeight: 700,
                       }}
@@ -412,98 +472,42 @@ export default function DashboardPage({
                 onClick={loadDashboard}
                 disabled={loading}
                 sx={{
-                  color: '#ffffff',
-                  backgroundColor: 'rgba(255,255,255,0.14)',
-                  border: '1px solid rgba(255,255,255,0.2)',
+                  color: '#FFFFFF',
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  border: '1px solid rgba(255,255,255,0.22)',
                   width: 36,
                   height: 36,
-                  '&:hover': { backgroundColor: 'rgba(255,255,255,0.24)' },
+                  '&:hover': { backgroundColor: 'rgba(255,255,255,0.26)' },
                 }}
               >
                 <RefreshOutlinedIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Stack>
 
-            {/* Primary Hero Snapshot + Readiness Progress */}
-            {!loading && (
-              <>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 1.5 }}>
-                  <Box>
-                    <Typography sx={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.75)', fontWeight: 600, letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                      Active Designs
-                    </Typography>
-                    <Typography sx={{ fontSize: { xs: '2rem', sm: '2.35rem' }, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}>
-                      {summary.totalDesigns}
-                    </Typography>
-                  </Box>
-
-                  {canViewStock && summary.totalDesigns > 0 && (
-                    <Box sx={{ flex: 1, maxWidth: 190, textAlign: 'right' }}>
-                      <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#ccfbf1', mb: 0.5, fontVariantNumeric: 'tabular-nums' }}>
-                        {readinessPct}% fabric ready
-                      </Typography>
-                      <LinearProgress
-                        variant="determinate"
-                        value={readinessPct}
-                        sx={{
-                          height: 7,
-                          borderRadius: '9999px',
-                          backgroundColor: 'rgba(255,255,255,0.2)',
-                          '& .MuiLinearProgress-bar': {
-                            borderRadius: '9999px',
-                            background: 'linear-gradient(90deg, #5eead4 0%, #34d399 100%)',
-                          },
-                        }}
-                      />
-                    </Box>
-                  )}
+            {!loading && canViewStock && smart.totalDesigns > 0 && (
+              <Box>
+                <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.45 }}>
+                  <Typography sx={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.85)', fontWeight: 600 }}>
+                    Fabric Readiness
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 800, color: '#CCFBF1', fontVariantNumeric: 'tabular-nums' }}>
+                    {designsWithStockCount}/{smart.totalDesigns} Designs ({readinessPct}%)
+                  </Typography>
                 </Stack>
-
-                {/* 4 Frosted Metric Pills */}
-                <Grid container spacing={0.85}>
-                  {[
-                    { label: 'Colors', value: summary.totalColors, onClick: () => onNavigate?.('list') },
-                    {
-                      label: 'In Stock',
-                      value: canViewStock ? designsWithStockCount : '—',
-                      onClick: canViewStock ? () => onNavigate?.('godown') : undefined,
+                <LinearProgress
+                  variant="determinate"
+                  value={readinessPct}
+                  sx={{
+                    height: 6,
+                    borderRadius: '9999px',
+                    backgroundColor: 'rgba(255,255,255,0.22)',
+                    '& .MuiLinearProgress-bar': {
+                      borderRadius: '9999px',
+                      background: 'linear-gradient(90deg, #5EEAD4 0%, #34D399 100%)',
                     },
-                    {
-                      label: 'Need Fabric',
-                      value: canViewStock ? designsPendingFabricCount : '—',
-                      onClick: canViewStock ? () => onNavigate?.('godown') : undefined,
-                    },
-                    { label: 'Sent Cutting', value: summary.sentToCutting, onClick: () => onNavigate?.('list') },
-                  ].map((m) => (
-                    <Grid key={m.label} size={{ xs: 3 }}>
-                      <Box
-                        role={m.onClick ? 'button' : undefined}
-                        tabIndex={m.onClick ? 0 : undefined}
-                        onClick={m.onClick}
-                        onKeyDown={m.onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && m.onClick() : undefined}
-                        sx={{
-                          px: { xs: 0.75, sm: 1.25 },
-                          py: { xs: 0.85, sm: 1 },
-                          borderRadius: '12px',
-                          backgroundColor: 'rgba(255,255,255,0.13)',
-                          border: '1px solid rgba(255,255,255,0.16)',
-                          textAlign: 'center',
-                          cursor: m.onClick ? 'pointer' : 'default',
-                          transition: 'background-color 120ms ease',
-                          '&:hover': m.onClick ? { backgroundColor: 'rgba(255,255,255,0.22)' } : undefined,
-                        }}
-                      >
-                        <Typography sx={{ fontSize: { xs: '1.08rem', sm: '1.22rem' }, fontWeight: 800, color: '#ffffff', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
-                          {m.value}
-                        </Typography>
-                        <Typography sx={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.82)', fontWeight: 600, mt: 0.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {m.label}
-                        </Typography>
-                      </Box>
-                    </Grid>
-                  ))}
-                </Grid>
-              </>
+                  }}
+                />
+              </Box>
             )}
           </Stack>
         </Box>
@@ -519,18 +523,89 @@ export default function DashboardPage({
         )}
 
         {loading ? (
-          <LoadingState label="Loading factory overview..." />
+          <LoadingState label="Loading Fabric Management..." />
         ) : (
           <>
-            {/* 2. QUICK ACTIONS — Distinct Color-Coded Icon Tiles */}
-            {isAdmin ? (
-              <Box>
-                <DashboardSectionLabel title="Quick Actions" />
-                <Grid container spacing={1.1}>
+            {/* A. OVERVIEW — Compact Live Database Metrics */}
+            <Box>
+              <DashboardSectionLabel title="Overview" />
+              {canViewStock ? (
+                <Grid container spacing={1}>
+                  <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+                    <CompactMetricCell
+                      label="Total Designs"
+                      value={smart.totalDesigns}
+                      subtitle={smart.totalDesigns === 0 ? 'No designs yet' : `${summary.sentToCutting} sent to cutting`}
+                      accent="#3448B5"
+                      tint="#F6F8FE"
+                      onClick={() => onNavigate?.('list')}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+                    <CompactMetricCell
+                      label="Total Colors"
+                      value={smart.totalColors}
+                      subtitle={smart.totalColors === 0 ? 'No colors yet' : 'Across active designs'}
+                      accent="#6244C0"
+                      tint="#F7F4FD"
+                      onClick={() => onNavigate?.('list')}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, sm: 4, md: 2.4 }}>
+                    <CompactMetricCell
+                      label="Fabric Received"
+                      value={smart.fabricReceiptCount === 0 ? '0 m' : formatMeters(smart.totalFabricReceivedMeters)}
+                      subtitle={smart.fabricReceiptCount === 0 ? 'No receipts yet' : `${smart.fabricReceiptCount} ${smart.fabricReceiptCount === 1 ? 'entry' : 'entries'}`}
+                      accent="#087F78"
+                      tint="#F0F9F8"
+                      onClick={() => onNavigate?.(isAdmin ? 'fabric-entry' : 'godown')}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, sm: 6, md: 2.4 }}>
+                    <CompactMetricCell
+                      label="Fabric Pending Notes"
+                      value={smart.activePendingNotesCount}
+                      subtitle={notesMigrationPending ? 'Migration pending' : smart.activePendingNotesCount === 0 ? 'All clear' : 'Active reminders'}
+                      accent="#D99A28"
+                      tint="#FEF9EE"
+                      onClick={scrollToPendingWork}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+                    <CompactMetricCell
+                      label="Available Godown Stock"
+                      value={smart.availableGodownMeters === 0 ? '0 m' : formatMeters(smart.availableGodownMeters)}
+                      subtitle={smart.availableGodownMeters === 0 ? 'Godown empty' : `${designsWithStockCount} ${designsWithStockCount === 1 ? 'design' : 'designs'} stocked`}
+                      accent="#16845B"
+                      tint="#F2FAF6"
+                      onClick={() => onNavigate?.('godown')}
+                    />
+                  </Grid>
+                </Grid>
+              ) : (
+                <Grid container spacing={1}>
+                  <Grid size={{ xs: 4 }}>
+                    <CompactMetricCell label="Total Designs" value={smart.totalDesigns} accent="#3448B5" tint="#F6F8FE" onClick={() => onNavigate?.('list')} />
+                  </Grid>
+                  <Grid size={{ xs: 4 }}>
+                    <CompactMetricCell label="Total Colors" value={smart.totalColors} accent="#6244C0" tint="#F7F4FD" onClick={() => onNavigate?.('list')} />
+                  </Grid>
+                  <Grid size={{ xs: 4 }}>
+                    <CompactMetricCell label="Sent Cutting" value={summary.sentToCutting} accent="#16845B" tint="#F2FAF6" onClick={() => onNavigate?.('list')} />
+                  </Grid>
+                </Grid>
+              )}
+            </Box>
+
+            {/* B. QUICK ACTIONS — Role-Aware */}
+            <Box>
+              <DashboardSectionLabel title="Quick Actions" />
+              {isAdmin ? (
+                <Grid container spacing={1}>
                   <Grid size={{ xs: 6, sm: 3 }}>
                     <QuickActionCard
-                      icon={<AddBoxOutlinedIcon sx={{ fontSize: 21 }} />}
-                      label="New Design"
+                      icon={<AddBoxOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="Create Design"
                       subtitle="Job card & colors"
                       variant="indigo"
                       onClick={() => onNavigate?.('new')}
@@ -538,64 +613,108 @@ export default function DashboardPage({
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
                     <QuickActionCard
-                      icon={<Inventory2OutlinedIcon sx={{ fontSize: 21 }} />}
-                      label="Add Fabric"
-                      subtitle="Bill & roll meters"
+                      icon={<Inventory2OutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="Fabric Entry"
+                      subtitle="Bills & roll meters"
                       variant="teal"
                       onClick={() => onNavigate?.('fabric-entry')}
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
                     <QuickActionCard
-                      icon={<OutboundOutlinedIcon sx={{ fontSize: 21 }} />}
-                      label="Issue Material"
-                      subtitle="Neck & Dupatta"
-                      variant="royal"
+                      icon={<LayersOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="Ready Neck & Dupatta"
+                      subtitle="Available Main Fabric"
+                      variant="violet"
                       onClick={() => onNavigate?.('issue-material')}
                     />
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
                     <QuickActionCard
-                      icon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 21 }} />}
-                      label="Receive Return"
-                      subtitle="Back to Godown"
+                      icon={<OutboundOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="Issue Material"
+                      subtitle="Embroidery / Khatli"
                       variant="amber"
-                      onClick={() => onNavigate?.('return-material')}
+                      onClick={() => onNavigate?.('issue-material')}
                     />
                   </Grid>
                 </Grid>
-              </Box>
-            ) : canViewStock ? (
-              <Box>
-                <DashboardSectionLabel title="Quick Access" />
-                <Grid container spacing={1.1}>
-                  <Grid size={{ xs: 6, sm: 3 }}>
-                    <QuickActionCard icon={<ListAltOutlinedIcon sx={{ fontSize: 21 }} />} label="Designs" subtitle="View register" variant="indigo" onClick={() => onNavigate?.('list')} />
+              ) : canViewStock ? (
+                <Grid container spacing={1}>
+                  <Grid size={{ xs: 4 }}>
+                    <QuickActionCard
+                      icon={<ListAltOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="View Designs"
+                      subtitle="Design register"
+                      variant="indigo"
+                      onClick={() => onNavigate?.('list')}
+                    />
                   </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
-                    <QuickActionCard icon={<WarehouseOutlinedIcon sx={{ fontSize: 21 }} />} label="Godown" subtitle="Stock & rolls" variant="teal" onClick={() => onNavigate?.('godown')} />
+                  <Grid size={{ xs: 4 }}>
+                    <QuickActionCard
+                      icon={<WarehouseOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="View Stock"
+                      subtitle="Godown balances"
+                      variant="teal"
+                      onClick={() => onNavigate?.('godown')}
+                    />
                   </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
-                    <QuickActionCard icon={<OutboundOutlinedIcon sx={{ fontSize: 21 }} />} label="Issues" subtitle="Given material" variant="royal" onClick={() => onNavigate?.('issue-material')} />
-                  </Grid>
-                  <Grid size={{ xs: 6, sm: 3 }}>
-                    <QuickActionCard icon={<AssignmentReturnOutlinedIcon sx={{ fontSize: 21 }} />} label="Returns" subtitle="Pending items" variant="amber" onClick={() => onNavigate?.('return-material')} />
+                  <Grid size={{ xs: 4 }}>
+                    <QuickActionCard
+                      icon={<PendingActionsOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="Pending Work"
+                      subtitle={`${pendingTasks.length + smart.activePendingNotesCount} open`}
+                      variant="amber"
+                      onClick={scrollToPendingWork}
+                    />
                   </Grid>
                 </Grid>
-              </Box>
-            ) : null}
+              ) : (
+                <Grid container spacing={1}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <QuickActionCard
+                      icon={<ListAltOutlinedIcon sx={{ fontSize: 20 }} />}
+                      label="View Designs"
+                      subtitle="Browse Design Register"
+                      variant="indigo"
+                      onClick={() => onNavigate?.('list')}
+                    />
+                  </Grid>
+                </Grid>
+              )}
+            </Box>
 
-            {/* 3. NEEDS ATTENTION — Standout Tinted Action Cards */}
+            {/* C. PENDING WORK (Fabric Pending Notes + Incomplete Fabric/Issue/Return Work) */}
             {canViewStock && (
-              <Box>
-                <DashboardSectionLabel title="Needs Attention" count={pendingTasks.length} />
-                {pendingTasks.length === 0 ? (
+              <Box ref={pendingSectionRef} sx={{ scrollMarginTop: 72 }}>
+                <DashboardSectionLabel
+                  title="Pending Work"
+                  count={pendingNotes.length + pendingTasks.length}
+                />
+
+                {notesMigrationPending && (
                   <Box
                     sx={{
-                      p: 1.65,
-                      borderRadius: '16px',
-                      backgroundColor: '#ECF8F3',
-                      border: '1px solid #A8E3CD',
+                      p: 1.35,
+                      mb: 1,
+                      borderRadius: '13px',
+                      backgroundColor: '#FEF9EE',
+                      border: '1px solid #EBD09B',
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ color: '#8C5E0F', fontWeight: 700, display: 'block' }}>
+                      Fabric Pending Notes migration pending approval
+                    </Typography>
+                  </Box>
+                )}
+
+                {pendingNotes.length === 0 && pendingTasks.length === 0 ? (
+                  <Box
+                    sx={{
+                      p: 1.5,
+                      borderRadius: '14px',
+                      backgroundColor: '#F2FAF6',
+                      border: '1px solid #AEDAC7',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 1.25,
@@ -603,11 +722,11 @@ export default function DashboardPage({
                   >
                     <Box
                       sx={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: '12px',
-                        backgroundColor: '#15966A',
-                        color: '#ffffff',
+                        width: 36,
+                        height: 36,
+                        borderRadius: '10px',
+                        backgroundColor: '#16845B',
+                        color: '#FFFFFF',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -617,115 +736,19 @@ export default function DashboardPage({
                       <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 20 }} />
                     </Box>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#065f46' }}>
-                        All caught up!
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#0F6344' }}>
+                        {isWorkspaceEmpty ? 'Workspace is clean & ready' : 'All caught up!'}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: '#047857' }}>
-                        No pending fabric entries, issues, or returns right now.
+                      <Typography variant="caption" sx={{ color: '#475569' }}>
+                        {isWorkspaceEmpty
+                          ? 'No pending fabric notes or tasks yet. Create your first Design to begin.'
+                          : 'No active Fabric Pending Notes, issues, or returns right now.'}
                       </Typography>
                     </Box>
                   </Box>
                 ) : (
-                  <Stack spacing={1.05}>
-                    {pendingTasks.map((t) => (
-                      <Box
-                        key={t.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => onNavigate?.(t.target)}
-                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onNavigate?.(t.target)}
-                        sx={{
-                          p: { xs: 1.35, sm: 1.6 },
-                          borderRadius: '16px',
-                          backgroundColor: t.bg,
-                          border: `1px solid ${t.border}`,
-                          borderLeft: `4px solid ${t.accent}`,
-                          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1.25,
-                          cursor: 'pointer',
-                          transition: 'transform 100ms ease',
-                          '&:active': { transform: 'scale(0.99)' },
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: '12px',
-                            backgroundColor: t.btnBg,
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {t.icon}
-                        </Box>
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', lineHeight: 1.25, fontSize: '0.84rem' }}>
-                            {t.title}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: '#475569', display: 'block', lineHeight: 1.28, mt: 0.2 }}>
-                            {t.subtitle}
-                          </Typography>
-                        </Box>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNavigate?.(t.target);
-                          }}
-                          sx={{
-                            minHeight: 32,
-                            px: 1.4,
-                            borderRadius: '9999px',
-                            fontSize: '0.73rem',
-                            fontWeight: 700,
-                            background: t.btnBg,
-                            boxShadow: 'none',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                            '&:hover': { background: t.btnBg, filter: 'brightness(0.92)' },
-                          }}
-                        >
-                          {t.actionLabel}
-                        </Button>
-                      </Box>
-                    ))}
-                  </Stack>
-                )}
-              </Box>
-            )}
-
-            {/* 3B. FABRIC PENDING NOTES — Active Reminders Across Designs (ADMIN / OWNER only) */}
-            {canViewStock && (notesMigrationPending || pendingNotes.length > 0) && (
-              <Box>
-                <DashboardSectionLabel
-                  title="Fabric Pending Notes"
-                  count={pendingNotes.length}
-                />
-                {notesMigrationPending ? (
-                  <Box
-                    sx={{
-                      p: 1.5,
-                      borderRadius: '14px',
-                      backgroundColor: '#FEF9EE',
-                      border: '1px solid #EBD09B',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ color: '#8C5E0F', fontWeight: 700, display: 'block', fontSize: '0.78rem' }}>
-                      Migration pending approval
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748B', fontSize: '0.72rem' }}>
-                      Apply the draft Fabric Pending Notes migration on Supabase to enable reminders here.
-                    </Typography>
-                  </Box>
-                ) : (
                   <Stack spacing={0.9}>
+                    {/* Active Fabric Pending Notes */}
                     {pendingNotes.map((note) => {
                       const colorLabel = note.color_name
                         ? `${note.color_no ? `#${note.color_no} · ` : ''}${note.color_name}`
@@ -738,31 +761,28 @@ export default function DashboardPage({
                           onClick={() => onSelectDesign?.(note.program_id)}
                           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(note.program_id)}
                           sx={{
-                            p: { xs: 1.3, sm: 1.5 },
-                            borderRadius: '14px',
+                            p: { xs: 1.25, sm: 1.45 },
+                            borderRadius: '13px',
                             backgroundColor: '#FFFDF8',
                             border: '1px solid #EBD09B',
                             borderLeft: '4px solid #D99A28',
-                            boxShadow: '0 2px 8px rgba(217, 154, 40, 0.08)',
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 1.2,
+                            gap: 1.15,
                             cursor: 'pointer',
-                            transition: 'transform 100ms ease, box-shadow 130ms ease',
-                            '&:hover': { boxShadow: '0 5px 14px rgba(217, 154, 40, 0.14)' },
                             '&:active': { transform: 'scale(0.99)' },
                           }}
                         >
                           <Box
                             sx={{
-                              minWidth: 50,
-                              height: 44,
-                              px: 0.85,
-                              borderRadius: '11px',
+                              minWidth: 48,
+                              height: 40,
+                              px: 0.8,
+                              borderRadius: '10px',
                               backgroundColor: '#F9EBD0',
                               color: '#8C5E0F',
                               fontWeight: 800,
-                              fontSize: '0.82rem',
+                              fontSize: '0.8rem',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -772,17 +792,16 @@ export default function DashboardPage({
                           >
                             {note.program_code || '—'}
                           </Box>
-
                           <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Stack direction="row" spacing={0.65} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.25 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', fontSize: '0.86rem', lineHeight: 1.2 }}>
+                            <Stack direction="row" spacing={0.65} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.2 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: '#172033', fontSize: '0.85rem' }}>
                                 {note.fabric_type}
                               </Typography>
                               {colorLabel && (
                                 <Box
                                   component="span"
                                   sx={{
-                                    px: 0.75,
+                                    px: 0.7,
                                     py: 0.1,
                                     borderRadius: '6px',
                                     backgroundColor: '#EAE3FA',
@@ -795,62 +814,127 @@ export default function DashboardPage({
                                 </Box>
                               )}
                             </Stack>
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                color: '#475569',
-                                display: 'block',
-                                mt: 0.28,
-                                fontSize: '0.75rem',
-                                lineHeight: 1.3,
-                                wordBreak: 'break-word',
-                              }}
-                            >
+                            <Typography variant="caption" sx={{ color: '#475569', display: 'block', mt: 0.2, fontSize: '0.74rem', wordBreak: 'break-word' }}>
                               {note.pending_details}
                             </Typography>
                           </Box>
-
-                          <Stack direction="row" spacing={0.4} sx={{ alignItems: 'center', flexShrink: 0 }}>
+                          <Stack direction="row" spacing={0.35} sx={{ alignItems: 'center', flexShrink: 0 }}>
                             <StatusPill label="Pending" tone="amber" />
                             <ChevronRightOutlinedIcon sx={{ fontSize: 18, color: '#94A3B8' }} />
                           </Stack>
                         </Box>
                       );
                     })}
+
+                    {/* Other Pending Fabric / Issue / Return Work */}
+                    {pendingTasks.map((t) => (
+                      <Box
+                        key={t.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onNavigate?.(t.target)}
+                        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onNavigate?.(t.target)}
+                        sx={{
+                          p: { xs: 1.25, sm: 1.45 },
+                          borderRadius: '13px',
+                          backgroundColor: t.bg,
+                          border: `1px solid ${t.border}`,
+                          borderLeft: `4px solid ${t.accent}`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.15,
+                          cursor: 'pointer',
+                          '&:active': { transform: 'scale(0.99)' },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: '10px',
+                            backgroundColor: t.accent,
+                            color: '#FFFFFF',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {t.icon}
+                        </Box>
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', fontSize: '0.83rem', lineHeight: 1.22 }}>
+                            {t.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#475569', display: 'block', mt: 0.18, fontSize: '0.72rem' }}>
+                            {t.subtitle}
+                          </Typography>
+                        </Box>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onNavigate?.(t.target);
+                          }}
+                          sx={{
+                            minHeight: 30,
+                            px: 1.3,
+                            borderRadius: '9999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            backgroundColor: t.accent,
+                            boxShadow: 'none',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                            '&:hover': { backgroundColor: t.accent, filter: 'brightness(0.92)' },
+                          }}
+                        >
+                          {t.actionLabel}
+                        </Button>
+                      </Box>
+                    ))}
                   </Stack>
                 )}
               </Box>
             )}
 
-            {/* 4. RECENT DESIGNS & RECENT ISSUES */}
-            <Grid container spacing={2.25}>
-              <Grid size={{ xs: 12, lg: canViewStock ? 7 : 12 }}>
+            {/* D. DESIGN OVERVIEW & E. RECENT ACTIVITY */}
+            <Grid container spacing={2}>
+              {/* Design Overview (Recently Updated Designs) */}
+              <Grid size={{ xs: 12, lg: 6 }}>
                 <DashboardSectionLabel
-                  title="Recent Designs"
-                  count={designStockOverview.length}
+                  title="Design Overview"
+                  count={smart.recentlyUpdatedDesigns.length}
                   action={
                     <Button
                       size="small"
                       endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
                       onClick={() => onNavigate?.('list')}
-                      sx={{ minHeight: 26, py: 0, px: 0.75, fontSize: '0.75rem', fontWeight: 700 }}
+                      sx={{ minHeight: 26, py: 0, px: 0.75, fontSize: '0.74rem', fontWeight: 700 }}
                     >
                       View all
                     </Button>
                   }
                 />
 
-                {designStockOverview.length === 0 ? (
-                  <Box sx={{ borderRadius: '16px', backgroundColor: '#ffffff', border: '1px solid #e6e8ec' }}>
+                <Box
+                  sx={{
+                    borderRadius: '14px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E4E8F0',
+                    boxShadow: '0 2px 8px rgba(23, 32, 51, 0.035)',
+                    overflow: 'clip',
+                  }}
+                >
+                  {smart.recentlyUpdatedDesigns.length === 0 ? (
                     <EmptyState
                       icon={<StyleOutlinedIcon />}
                       title="No Designs Yet"
-                      description="Create a Design to track colors and fabric stock."
+                      description={isAdmin ? 'Tap Create Design to add your first Job Card.' : 'Designs will appear here once created.'}
                     />
-                  </Box>
-                ) : (
-                  <Stack spacing={1}>
-                    {designStockOverview.map((d) => (
+                  ) : (
+                    smart.recentlyUpdatedDesigns.slice(0, 8).map((d, idx, arr) => (
                       <Box
                         key={d.program_id}
                         role="button"
@@ -858,31 +942,26 @@ export default function DashboardPage({
                         onClick={() => onSelectDesign?.(d.program_id)}
                         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(d.program_id)}
                         sx={{
-                          p: { xs: 1.25, sm: 1.4 },
-                          borderRadius: '14px',
-                          backgroundColor: '#ffffff',
-                          border: '1px solid #e6e8ec',
-                          borderLeft: `3.5px solid ${d.has_stock ? '#168C83' : '#D99024'}`,
-                          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.038)',
+                          px: 1.4,
+                          py: 1.15,
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 1.25,
+                          gap: 1.15,
                           cursor: 'pointer',
-                          transition: 'transform 100ms ease, box-shadow 130ms ease',
-                          '&:hover': { boxShadow: '0 5px 14px rgba(15, 23, 42, 0.07)' },
-                          '&:active': { transform: 'scale(0.99)' },
+                          borderBottom: idx < arr.length - 1 ? '1px solid #EAEEF5' : 'none',
+                          '&:hover': { backgroundColor: '#F6F8FE' },
                         }}
                       >
                         <Box
                           sx={{
-                            minWidth: 50,
-                            height: 44,
-                            px: 0.85,
-                            borderRadius: '12px',
-                            backgroundColor: d.has_stock ? '#EDF8F7' : '#EEF1FB',
-                            color: d.has_stock ? '#117069' : '#27378B',
+                            minWidth: 48,
+                            height: 38,
+                            px: 0.75,
+                            borderRadius: '10px',
+                            backgroundColor: d.has_stock ? '#DAF2F0' : '#E6EBFA',
+                            color: d.has_stock ? '#065F5A' : '#24358F',
                             fontWeight: 800,
-                            fontSize: '0.82rem',
+                            fontSize: '0.8rem',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -892,150 +971,109 @@ export default function DashboardPage({
                         >
                           {d.program_code}
                         </Box>
-
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', lineHeight: 1.25, fontSize: '0.86rem' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', fontSize: '0.85rem', lineHeight: 1.2 }}>
                             {d.party_name || `Design ${d.program_code}`}
                           </Typography>
-                          <Stack direction="row" spacing={0.6} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.35, mt: 0.35 }}>
-                            <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', fontSize: '0.7rem' }}>
-                              {d.color_count} {d.color_count === 1 ? 'Color' : 'Colors'}
-                            </Typography>
-                            {d.fabric_types.slice(0, 2).map((ft) => (
-                              <Box
-                                key={ft}
-                                sx={{
-                                  px: 0.75,
-                                  py: 0.1,
-                                  borderRadius: '6px',
-                                  backgroundColor: '#EAEEF5',
-                                  color: '#334155',
-                                  fontSize: '0.66rem',
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {ft}
-                              </Box>
-                            ))}
-                            {d.fabric_types.length > 2 && (
-                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.66rem' }}>
-                                +{d.fabric_types.length - 2}
-                              </Typography>
-                            )}
-                            {d.fabric_types.length === 0 && (
-                              <Typography variant="caption" sx={{ color: '#b45309', fontSize: '0.68rem', fontWeight: 600 }}>
-                                No fabric yet
-                              </Typography>
-                            )}
-                          </Stack>
+                          <Typography variant="caption" sx={{ color: '#64748B', fontSize: '0.72rem' }}>
+                            {d.color_count} {d.color_count === 1 ? 'Color' : 'Colors'}
+                            {d.updated_at ? ` · ${formatDisplayDate(String(d.updated_at).slice(0, 10))}` : ''}
+                          </Typography>
                         </Box>
-
-                        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
-                          <StatusPill
-                            label={d.has_stock ? 'Ready' : 'Need Fabric'}
-                            tone={d.has_stock ? 'green' : 'amber'}
-                          />
-                          <ChevronRightOutlinedIcon sx={{ fontSize: 18, color: '#94a3b8' }} />
-                        </Stack>
+                        <ChevronRightOutlinedIcon sx={{ fontSize: 18, color: '#94A3B8' }} />
                       </Box>
-                    ))}
-                  </Stack>
-                )}
+                    ))
+                  )}
+                </Box>
               </Grid>
 
-              {canViewStock && (
-                <Grid size={{ xs: 12, lg: 5 }}>
-                  <DashboardSectionLabel
-                    title="Recent Issues"
-                    action={
-                      <Button
-                        size="small"
-                        endIcon={<ArrowForwardOutlinedIcon sx={{ fontSize: 14 }} />}
-                        onClick={() => onNavigate?.('issue-material')}
-                        sx={{ minHeight: 26, py: 0, px: 0.75, fontSize: '0.75rem', fontWeight: 700 }}
-                      >
-                        View all
-                      </Button>
-                    }
-                  />
+              {/* Recent Activity */}
+              <Grid size={{ xs: 12, lg: 6 }}>
+                <DashboardSectionLabel
+                  title="Recent Activity"
+                  count={smart.recentActivities.length > 0 ? smart.recentActivities.length : null}
+                />
 
-                  <Box
-                    sx={{
-                      borderRadius: '16px',
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e6e8ec',
-                      boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
-                      overflow: 'clip',
-                    }}
-                  >
-                    {recentActivities.length === 0 ? (
-                      <Box sx={{ py: 4, px: 2, textAlign: 'center' }}>
-                        <Typography variant="caption" color="text.secondary">
-                          No recent material issues yet.
-                        </Typography>
-                      </Box>
-                    ) : (
-                      recentActivities.map((item, idx) => {
-                        const isDup = item.material_type === 'DUPATTA';
-                        return (
-                          <Stack
-                            key={item.id}
-                            direction="row"
-                            spacing={1.15}
+                <Box
+                  sx={{
+                    borderRadius: '14px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E4E8F0',
+                    boxShadow: '0 2px 8px rgba(23, 32, 51, 0.035)',
+                    overflow: 'clip',
+                  }}
+                >
+                  {smart.recentActivities.length === 0 ? (
+                    <Box sx={{ py: 4, px: 2, textAlign: 'center' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#475569' }}>
+                        No recent activity yet
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.35 }}>
+                        New Designs, fabric receipts, notes, and transactions will appear here automatically.
+                      </Typography>
+                    </Box>
+                  ) : (
+                    smart.recentActivities.map((act, idx) => {
+                      const t = ACTIVITY_TONES[act.tone] || ACTIVITY_TONES.indigo;
+                      const clickable = Boolean(act.program_id);
+                      return (
+                        <Box
+                          key={act.id}
+                          role={clickable ? 'button' : undefined}
+                          tabIndex={clickable ? 0 : undefined}
+                          onClick={clickable ? () => onSelectDesign?.(act.program_id) : undefined}
+                          onKeyDown={clickable ? (e) => (e.key === 'Enter' || e.key === ' ') && onSelectDesign?.(act.program_id) : undefined}
+                          sx={{
+                            px: 1.4,
+                            py: 1.15,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.1,
+                            cursor: clickable ? 'pointer' : 'default',
+                            borderBottom: idx < smart.recentActivities.length - 1 ? '1px solid #EAEEF5' : 'none',
+                            '&:hover': clickable ? { backgroundColor: '#F6F8FE' } : undefined,
+                          }}
+                        >
+                          <Box
+                            component="span"
                             sx={{
-                              px: 1.4,
-                              py: 1.15,
-                              alignItems: 'center',
-                              borderBottom: idx < recentActivities.length - 1 ? '1px solid #EAEEF5' : 'none',
+                              px: 0.85,
+                              py: 0.25,
+                              borderRadius: '7px',
+                              backgroundColor: t.bg,
+                              color: t.color,
+                              fontSize: '0.66rem',
+                              fontWeight: 800,
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
                             }}
                           >
-                            <Box
-                              sx={{
-                                width: 34,
-                                height: 34,
-                                borderRadius: '11px',
-                                backgroundColor: isDup ? '#168C83' : '#3346A8',
-                                color: '#FFFFFF',
-                                fontWeight: 800,
-                                fontSize: '0.74rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                              }}
+                            {act.badge}
+                          </Box>
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', fontSize: '0.82rem', lineHeight: 1.25 }}>
+                              {act.title}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#64748B', fontSize: '0.7rem', display: 'block', mt: 0.15 }}>
+                              {act.subtitle ? `${act.subtitle} · ` : ''}
+                              {act.date ? formatDisplayDate(String(act.date).slice(0, 10)) : '—'}
+                              {act.userName ? ` · ${act.userName}` : ''}
+                            </Typography>
+                          </Box>
+                          {act.value && (
+                            <Typography
+                              variant="caption"
+                              sx={{ fontWeight: 800, color: t.color, fontSize: '0.76rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}
                             >
-                              {isDup ? 'D' : 'N'}
-                            </Box>
-                            <Box sx={{ minWidth: 0, flex: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: '#172033', lineHeight: 1.25, fontSize: '0.82rem' }}>
-                                {item.program_code} · {item.color_name || '—'}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.69rem' }}>
-                                {isDup ? 'Dupatta' : 'Neck'} → {item.destination === 'KHATLI' ? 'Khatli' : 'Embroidery'} · {formatDisplayDate(item.issue_date)}
-                              </Typography>
-                            </Box>
-                            <Box
-                              sx={{
-                                px: 0.9,
-                                py: 0.35,
-                                borderRadius: '8px',
-                                backgroundColor: isDup ? '#EDF8F7' : '#EEF1FB',
-                                color: isDup ? '#117069' : '#27378B',
-                                fontWeight: 800,
-                                fontSize: '0.76rem',
-                                fontVariantNumeric: 'tabular-nums',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {formatMeters(item.meter_qty)}
-                            </Box>
-                          </Stack>
-                        );
-                      })
-                    )}
-                  </Box>
-                </Grid>
-              )}
+                              {act.value}
+                            </Typography>
+                          )}
+                        </Box>
+                      );
+                    })
+                  )}
+                </Box>
+              </Grid>
             </Grid>
           </>
         )}

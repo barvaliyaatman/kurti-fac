@@ -26,11 +26,13 @@ import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import OutboundOutlinedIcon from '@mui/icons-material/OutboundOutlined';
+import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import { IconButton, Tooltip } from '@mui/material';
 import { ERP_TONES, StatusPill } from './components/ErpUi.jsx';
 import BrandMark from './components/BrandMark.jsx';
+import GlobalSearchDialog from './components/GlobalSearchDialog.jsx';
 import DashboardPage from './features/dashboard/DashboardPage';
 import ProgramList from './features/programs/ProgramList';
 import ProgramForm from './features/programs/ProgramForm';
@@ -78,6 +80,7 @@ export default function App({ user, profile, role, onSignOut }) {
   const [programsVersion, setProgramsVersion] = useState(0);
   const [stockVersion, setStockVersion] = useState(0);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
 
   useEffect(() => {
@@ -346,7 +349,57 @@ export default function App({ user, profile, role, onSignOut }) {
             </Box>
           </Box>
 
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <Stack direction="row" spacing={{ xs: 0.65, sm: 1 }} sx={{ alignItems: 'center', flexShrink: 0 }}>
+            <Tooltip title="Search designs, colors, bills...">
+              <IconButton
+                size="small"
+                aria-label="Open global search"
+                onClick={() => setSearchOpen(true)}
+                sx={{
+                  display: { xs: 'inline-flex', sm: 'none' },
+                  border: '1px solid #C9D3F2',
+                  backgroundColor: '#EEF1FB',
+                  color: '#3448B5',
+                  width: 36,
+                  height: 36,
+                  borderRadius: '10px',
+                }}
+              >
+                <SearchOutlinedIcon sx={{ fontSize: 19 }} />
+              </IconButton>
+            </Tooltip>
+            <Box
+              component="button"
+              type="button"
+              aria-label="Open global search"
+              onClick={() => setSearchOpen(true)}
+              sx={{
+                display: { xs: 'none', sm: 'flex' },
+                alignItems: 'center',
+                gap: 0.9,
+                height: 36,
+                minWidth: { sm: 165, md: 220 },
+                px: 1.35,
+                borderRadius: '10px',
+                border: '1px solid #DCE2EE',
+                backgroundColor: '#F5F7FB',
+                color: '#64748B',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                fontSize: '0.8rem',
+                fontWeight: 500,
+                transition: 'border-color 140ms ease, background-color 140ms ease',
+                '&:hover': {
+                  borderColor: '#3448B5',
+                  backgroundColor: '#FFFFFF',
+                  color: '#172033',
+                },
+              }}
+            >
+              <SearchOutlinedIcon sx={{ fontSize: 17, color: '#5B43B8' }} />
+              <span>Search...</span>
+            </Box>
+
             {role && (
               <Box sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
                 <StatusPill label={roleBadge.label} tone={roleBadge.tone} />
@@ -867,6 +920,15 @@ export default function App({ user, profile, role, onSignOut }) {
           ))}
         </BottomNavigation>
       </Paper>
+
+      <GlobalSearchDialog
+        open={searchOpen}
+        role={role}
+        refreshKey={programsVersion + stockVersion}
+        onClose={() => setSearchOpen(false)}
+        onSelectDesign={navigateToDetail}
+        onNavigate={handleDashboardNavigate}
+      />
     </Box>
   );
 }
